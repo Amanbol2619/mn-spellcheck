@@ -40,7 +40,17 @@
   .backdrop mark { color: transparent; border-radius: 2px; background: transparent; border-bottom: 2px solid var(--err); }
   .backdrop mark.spelling { background: var(--errbg); }
   .backdrop mark.latin, .backdrop mark.repeat { border-bottom-color: var(--warn); background: var(--warnbg); }
+  .backdrop mark.name { border-bottom: 2px dotted #9a978d; background: transparent; }
   .backdrop mark.active { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .pop { position: absolute; z-index: 3; min-width: 200px; max-width: 320px; background: #fff; border: 1px solid var(--line);
+    border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 10px; display: none; }
+  .pop.show { display: block; }
+  .pop .msg { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .pop .acts { margin-top: 8px; display: flex; gap: 6px; }
+  .pop .acts button { font-size: 12px; padding: 3px 8px; color: var(--muted); }
+  .group-title { font-size: 12px; color: var(--muted); padding: 10px 12px 2px; }
+  .issue.name .word { text-decoration: none; border-bottom: 2px dotted #9a978d; }
 
   aside { display: flex; flex-direction: column; gap: 12px; }
   .side-head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
@@ -86,6 +96,7 @@
     <div class="editor">
       <div class="backdrop" id="backdrop" aria-hidden="true"></div>
       <textarea id="text" spellcheck="false" placeholder="Энд текстээ бичих эсвэл буулгана уу…"></textarea>
+      <div class="pop" id="pop"></div>
     </div>
   </section>
   <aside>
@@ -129,25 +140,49 @@ function renderBackdrop() {
   backdrop.scrollTop = ta.scrollTop
 }
 
+function issueBody(i, n) {
+  const sugs = i.suggestions.length
+    ? i.suggestions.map((s, k) => `<button data-n="${n}" data-s="${k}">${s === '' ? 'Устгах' : esc(s)}</button>`).join('')
+    : '<span class="none">Санал олдсонгүй</span>'
+  const acts = (i.type === 'spelling' || i.type === 'name')
+    ? `<div class="acts"><button data-n="${n}" data-act="add">Толинд нэмэх</button><button data-n="${n}" data-act="skip">Алгасах</button></div>`
+    : `<div class="acts"><button data-n="${n}" data-act="skip">Алгасах</button></div>`
+  return `<div class="msg">${i.message}</div><div class="sugs">${sugs}</div>${acts}`
+}
+
 function renderIssues() {
   const list = visibleIssues()
+  const errors = list.filter((i) => i.type !== 'name').length
   const c = $('count')
-  c.textContent = list.length
-  c.classList.toggle('ok', list.length === 0)
+  c.textContent = errors
+  c.classList.toggle('ok', errors === 0)
   if (!ta.value.trim()) { issuesEl.innerHTML = '<div class="empty">Текст оруулахад алдаа энд харагдана.</div>'; return }
   if (!list.length) { issuesEl.innerHTML = '<div class="empty">Алдаа олдсонгүй 👍</div>'; return }
-  issuesEl.innerHTML = list.map((i, n) => {
-    const sugs = i.suggestions.length
-      ? i.suggestions.map((s, k) => `<button data-n="${n}" data-s="${k}">${s === '' ? 'Устгах' : esc(s)}</button>`).join('')
-      : '<span class="none">Санал олдсонгүй</span>'
-    const acts = i.type === 'spelling'
-      ? `<div class="acts"><button data-n="${n}" data-act="add">Толинд нэмэх</button><button data-n="${n}" data-act="skip">Алгасах</button></div>`
-      : `<div class="acts"><button data-n="${n}" data-act="skip">Алгасах</button></div>`
-    return `<div class="issue ${i.type}${n === activeIdx ? ' active' : ''}" data-n="${n}">
-      <div class="word">${esc(i.word.trim())}</div><div class="msg">${i.message}</div>
-      <div class="sugs">${sugs}</div>${acts}</div>`
-  }).join('')
+  const card = (i, n) => `<div class="issue ${i.type}${n === activeIdx ? ' active' : ''}" data-n="${n}">
+      <div class="word">${esc(i.word.trim())}</div>${issueBody(i, n)}</div>`
+  const errHtml = list.map((i, n) => i.type !== 'name' ? card(i, n) : '').join('')
+  const nameHtml = list.map((i, n) => i.type === 'name' ? card(i, n) : '').join('')
+  issuesEl.innerHTML = (errHtml || '<div class="empty">Алдаа олдсонгүй 👍</div>') +
+    (nameHtml ? `<div class="group-title">Толинд байхгүй нэр, нэр томьёо</div>${nameHtml}` : '')
 }
+
+// Үг дээр дарахад гарах жижиг цонх
+const pop = $('pop')
+function showPop(n) {
+  const i = visibleIssues()[n]
+  const mark = backdrop.querySelectorAll('mark')[n]
+  if (!i || !mark) return hidePop()
+  pop.innerHTML = issueBody(i, n)
+  pop.dataset.n = n
+  pop.classList.add('show')
+  const editor = ta.parentElement
+  const top = mark.offsetTop - ta.scrollTop + mark.offsetHeight + 6
+  const left = Math.min(Math.max(8, mark.offsetLeft), editor.clientWidth - pop.offsetWidth - 8)
+  pop.style.top = (top + pop.offsetHeight > editor.clientHeight && top - mark.offsetHeight - pop.offsetHeight - 12 > 0
+    ? top - mark.offsetHeight - pop.offsetHeight - 12 : top) + 'px'
+  pop.style.left = left + 'px'
+}
+function hidePop() { pop.classList.remove('show') }
 
 function renderStats() {
   const words = (ta.value.match(/[^\s]+/g) || []).length
@@ -206,30 +241,39 @@ function focusIssue(n) {
   backdrop.scrollTop = ta.scrollTop
 }
 
-ta.addEventListener('input', () => { renderStats(); schedule() })
-ta.addEventListener('scroll', () => { backdrop.scrollTop = ta.scrollTop })
-// Курсор байгаа алдааг баруун талд идэвхжүүлэх
+ta.addEventListener('input', () => { hidePop(); renderStats(); schedule() })
+ta.addEventListener('scroll', () => { backdrop.scrollTop = ta.scrollTop; hidePop() })
+// Алдаатай үг дээр дарвал саналын цонх гаргах
 ta.addEventListener('click', () => {
   const p = ta.selectionStart
-  const n = visibleIssues().findIndex((i) => p >= i.start && p <= i.end)
-  if (n !== activeIdx) { activeIdx = n; renderBackdrop(); renderIssues(); issuesEl.querySelector('.issue.active')?.scrollIntoView({ block: 'nearest' }) }
+  if (ta.selectionEnd !== p) return
+  const n = visibleIssues().findIndex((i) => p > i.start && p < i.end)
+  activeIdx = n
+  renderBackdrop(); renderIssues()
+  if (n >= 0) { showPop(n); issuesEl.querySelector('.issue.active')?.scrollIntoView({ block: 'nearest' }) } else hidePop()
 })
+ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') hidePop() })
 
-issuesEl.addEventListener('click', (e) => {
-  const btn = e.target.closest('button'), card = e.target.closest('.issue')
+function onIssueClick(e) {
+  const btn = e.target.closest('button'), card = e.target.closest('.issue, .pop')
   if (!card) return
-  const n = +card.dataset.n, issue = visibleIssues()[n]
+  const n = +(btn?.dataset.n ?? card.dataset.n), issue = visibleIssues()[n]
+  if (!issue) return
   if (!btn) return focusIssue(n)
+  hidePop()
   if (btn.dataset.s !== undefined) return replaceAt(issue, issue.suggestions[+btn.dataset.s])
   if (btn.dataset.act === 'skip') { skipped.add(issue.start + ':' + issue.word); activeIdx = -1; render() }
   if (btn.dataset.act === 'add') {
     const w = issue.word.toLowerCase()
     if (!userDict.includes(w)) userDict.push(w)
     localStorage.setItem(DICT_KEY, JSON.stringify(userDict))
-    issues = issues.filter((i) => i.type !== 'spelling' || i.word.toLowerCase() !== w)
+    issues = issues.filter((i) => !(i.type === 'spelling' || i.type === 'name') || i.word.toLowerCase() !== w)
     activeIdx = -1; render(); renderDict()
   }
-})
+}
+issuesEl.addEventListener('click', onIssueClick)
+pop.addEventListener('click', onIssueClick)
+document.addEventListener('click', (e) => { if (!e.target.closest('.pop, textarea')) hidePop() })
 
 $('dictList').addEventListener('click', (e) => {
   const w = e.target.dataset.w
@@ -246,7 +290,9 @@ $('copyBtn').onclick = async () => {
 }
 $('clearBtn').onclick = () => { ta.value = ''; skipped.clear(); issues = []; render(); localStorage.removeItem(TEXT_KEY); ta.focus() }
 $('sampleBtn').onclick = () => {
-  ta.value = 'Монгол улсын эдийн засгийн хогжил сүүлийн жилүүдэд эрчимтэй байна байна. Гэрын хунээс сургуль руу oчлоо.\n\nМУИС-ийн оюутнууд Улаанбаатар хотод зохион байгуулагдсан уралдаанд амжилттай оролцжээ.'
+  ta.value = 'Монгол улсын эдийн засгийн хогжил сүүлийн жилүүдэд эрчимтэй байна байна. Өнөдөр би хүхэдтэйгээ сургуль руу oчлоо.\n\n' +
+    'МУИС-ийн оютанууд Уланбаатар хотод зохион байгуулагдсан тэмцээнд амжилтай оролцжээ. 2024 онд тус байгуулага 15-аад шинэ ажилтн авсан.\n\n' +
+    'Хотийн захиргаанаас иргэдэд мэдэлэл хүргэх үйлчилгэ нээсэн.'
   skipped.clear(); render(); runCheck()
 }
 
