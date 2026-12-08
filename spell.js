@@ -228,6 +228,11 @@ function suspicious(lower) {
   return bestW
 }
 
+// Зураасаар тусад нь бичигддэг тул давтамжид орсон дагаварууд: үг гэж тооцохгүй
+const SUFFIX_WORDS = new Set(['ийн', 'ын', 'ны', 'ний', 'ыг', 'ийг', 'аас', 'ээс', 'оос', 'өөс', 'аар', 'ээр', 'оор',
+  'өөр', 'тай', 'тэй', 'той', 'ууд', 'үүд', 'нд', 'ид', 'ад', 'эд', 'од', 'өд', 'аа', 'ээ', 'оо', 'өө', 'ийнх', 'ынх',
+  'аад', 'ээд', 'оод', 'өөд', 'дугаар', 'дүгээр', 'дахь', 'дэх', 'ийнхээ', 'ынхаа', 'чид', 'ч'])
+
 const suggestCache = new Map()
 function suggest(word, fast = false) {
   let r = suggestCache.get(word) ?? (fast ? suggestCache.get('fast:' + word) : undefined)
@@ -263,6 +268,19 @@ function suggest(word, fast = false) {
     const opts = [stem, stem + 'а', stem + 'э', stem + 'о', stem + 'ө'].filter((s) => s.length > 1 && FREQ.has(s))
     const s = opts.sort((a, b) => FREQ.get(b) - FREQ.get(a))[0]
     if (s) add(s + ' ' + part, -1.5)
+  }
+  // Хоёр үгийг нийлүүлж бичсэн: сайнбайна→сайн байна. Хоёр хэсэг хоёулаа түгээмэл байх ёстой,
+  // мөн ойрын нэг үгийн засвар олдоогүй үед л
+  const nearSingle = [...cands.keys()].some((c) => !c.includes(' ') && wdist(lower, c.toLowerCase()) <= 0.6)
+  if (lower.length >= 6 && !nearSingle) {
+    let bestSplit = null, bestF = 0
+    for (let i = 2; i <= lower.length - 2; i++) {
+      const a = lower.slice(0, i), b = lower.slice(i)
+      if (SUFFIX_WORDS.has(b)) continue // "татвар ийн" биш
+      const f = Math.min(FREQ.get(a) ?? 0, FREQ.get(b) ?? 0)
+      if (f > bestF) { bestF = f; bestSplit = a + ' ' + b }
+    }
+    if (bestSplit && bestF >= 200) add(bestSplit, -1.2)
   }
   const best = () => Math.min(Infinity, ...cands.values())
   // Хоёр алхмын засвар: зөвхөн монгол хэлэнд түгээмэл хямд алхмуудаар
@@ -325,7 +343,8 @@ export function check(text, ignore = []) {
 
     if (spell(word)) {
       // Толь зөвшөөрдөг ч бодит хэрэглээнд гардаггүй, маш түгээмэл үгтэй ойрхон үг: агарын→агаарын
-      const alt = parts.length === 1 && word[0] === lower[0] && suspicious(lower)
+      const atStart = AFTER_SENT_END.test(text.slice(Math.max(0, start - 4), start))
+      const alt = parts.length === 1 && (word[0] === lower[0] || (atStart && word.slice(1) === lower.slice(1))) && suspicious(lower)
       if (alt) issues.push({ start, end, word, type: 'suspect', message: `“${matchCase(word, alt)}” гэж бичих үү?`, suggestions: [matchCase(word, alt)] })
       continue
     }
@@ -344,7 +363,9 @@ export function check(text, ignore = []) {
       }
     }
     // Том үсгээр эхэлсэн, ойрын санал байхгүй үг бол нэр байх магадлалтай (өгүүлбэрийн эхэнд ч)
-    if (isCap && !sugs.some((s) => wdist(lower, s.toLowerCase()) <= 0.7)) {
+    // Монгол нэр ихэвчлэн нийлмэл (Одонтуяа, Энхнасан) тул салгах санал нь зөвхөн "байна" шиг маш түгээмэл үгтэй бол л тооцно
+    const splitClose = (s) => s.toLowerCase().replace(' ', '') === lower && (FREQ.get(s.toLowerCase().split(' ')[1]) ?? 0) >= 20000
+    if (isCap && !sugs.some((s) => splitClose(s) || (!s.includes(' ') && wdist(lower, s.toLowerCase()) <= 0.7))) {
       issues.push({ start, end, word, type: 'name', message: 'Толинд байхгүй нэр байж магадгүй', suggestions: sugs })
       continue
     }
