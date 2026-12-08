@@ -238,6 +238,8 @@ const SUFFIX_RULES = [
   // гэрэнд→гэрт, хотонд→хотод
   [/([^аэиоөуүыйь])[аэоө]нд$/, '$1т', SUFFIX_RATIO], [/([аэоө])нд$/, '$1д', SUFFIX_RATIO],
   [/өөрөй$/, 'өөрэй', SUFFIX_RATIO],
+  // давхар олон тоо: охидууд→охид
+  [/ид(ууд|үүд)$/, 'ид', SUFFIX_RATIO],
   // гийгүүлэгчээр эхэлсэн нөхцөлийн өмнө эгшиг шилжинэ: эхлэнэ→эхэлнэ, батласан→баталсан, мэдрэнэ→мэдэрнэ
   [VSHIFT, '$1$3$2$4'], [VSHIFT, '$1и$2$4'], [VSHIFT_V, '$1$3$2б$4'], [VSHIFT_V, '$1и$2б$4'],
   // л, р, м, н-ийн ард -бал/-бэл: хэлвэл→хэлбэл, тулвал→тулбал
@@ -297,6 +299,16 @@ function pickSuggestions(cands, lower) {
 // маш түгээмэл (SUSPECT_MIN+) бол тэр хувилбарыг буцаана
 const SUSPECT_MIN = +(process.env.SUSPECT_MIN ?? 100)
 const SUSPECT_RATIO = +(process.env.SUSPECT_RATIO ?? 200)
+const EDIT_MIN = +(process.env.EDIT_MIN ?? 1000), EDIT_RATIO = +(process.env.EDIT_RATIO ?? 300), EDIT_OWN = +(process.env.EDIT_OWN ?? 15)
+const EV = 'аэоөуүиы'
+function vowelOrSwapEdits(w) {
+  const out = new Set()
+  for (let i = 0; i < w.length; i++) {
+    if (i + 1 < w.length && w[i] !== w[i + 1] && w[i - 1] !== w[i] && w[i + 2] !== w[i + 1]) out.add(w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2))
+    if (EV.includes(w[i])) for (const c of EV) if (c !== w[i]) out.add(w.slice(0, i) + c + w.slice(i + 1))
+  }
+  return out
+}
 const suspectCache = new Map()
 function suspicious(lower) {
   if (lower.length < 4) return null
@@ -315,6 +327,13 @@ function suspicious(lower) {
     for (const v of keyboardSwaps(lower)) tryW(v, 9) // бүх у/ү, о/ө солих нь тод шинж: холог→хөлөг
   }
   for (const [re, rep, r] of SUFFIX_RULES) if (re.test(lower)) tryW(lower.replace(re, rep), 9, r ?? SUSPECT_RATIO)
+  // Хөрш хоёр үсэг солигдсон эсвэл нэг эгшиг өөр эгшгээр бичигдсэн, маш олон гардаг үг: танилцуулаг→танилцуулга, кампани→компани
+  if (!bestW && own <= EDIT_OWN) {
+    for (const v of vowelOrSwapEdits(lower)) {
+      const f = FREQ.get(v)
+      if (f >= Math.max(EDIT_MIN, own * EDIT_RATIO) && f > bestF) { bestW = v; bestF = f }
+    }
+  }
   if (suspectCache.size > 50000) suspectCache.clear()
   suspectCache.set(lower, bestW)
   return bestW
@@ -537,6 +556,12 @@ export function check(text, ignore = []) {
     // Википедиад олон гардаг үг: ойрын санал нь илүү түгээмэл биш бол зөв гэж үзнэ
     const known = KNOWN.get(lower)
     if (known) {
+      // Цөөн удаа гарсан ч илт алдаа: байгууллагийн→байгууллагын, сурж→сурч
+      const sa = (!isCap || atStart) && suspicious(lower)
+      if (sa) {
+        issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: [matchCase(word, sa), ...sugs.filter((s) => s.toLowerCase() !== sa)].slice(0, 5) })
+        continue
+      }
       const close = sugs.find((s) => !s.includes(' ') && wdist(lower, s.toLowerCase()) <= 0.6)
       if (!close || known >= (FREQ.get(close.toLowerCase()) ?? 0)) continue
       if (isCap && !atStart) { // өгүүлбэрийн эхний том үсэг нэрийн шинж биш (Манаи → Манай)
