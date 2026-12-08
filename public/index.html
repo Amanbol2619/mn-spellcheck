@@ -42,7 +42,7 @@
   .backdrop mark.latin, .backdrop mark.repeat { border-bottom-color: var(--warn); background: var(--warnbg); }
   .backdrop mark.name { border-bottom: 2px dotted #9a978d; background: transparent; }
   .backdrop mark.suspect { border-bottom: 2px dotted var(--warn); background: transparent; }
-  .issue.suspect .word { text-decoration: none; border-bottom: 2px dotted var(--warn); }
+  .issue.suspect .word { text-decoration: none; border-bottom: 2px dotted var(--warn); display: inline-block; }
   .backdrop mark.active { outline: 2px solid var(--accent); outline-offset: 1px; }
 
   .pop { position: absolute; z-index: 3; min-width: 200px; max-width: 320px; background: #fff; border: 1px solid var(--line);
@@ -52,7 +52,7 @@
   .pop .acts { margin-top: 8px; display: flex; gap: 6px; }
   .pop .acts button { font-size: 12px; padding: 3px 8px; color: var(--muted); }
   .group-title { font-size: 12px; color: var(--muted); padding: 10px 12px 2px; }
-  .issue.name .word { text-decoration: none; border-bottom: 2px dotted #9a978d; }
+  .issue.name .word { text-decoration: none; border-bottom: 2px dotted #9a978d; display: inline-block; }
 
   aside { display: flex; flex-direction: column; gap: 12px; }
   .side-head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
