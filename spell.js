@@ -29,14 +29,23 @@ if (fs.existsSync(new URL('./data/context.tsv', import.meta.url))) {
     else if (f.length === 4) CTX.set(f[0] + ' ' + f[1] + ' ' + f[2], +f[3])
   }
 }
-const CTX_T = +(process.env.CTX_T ?? 30), CTX_E = +(process.env.CTX_E ?? 20)
+const CTX_T = +(process.env.CTX_T ?? 30), CTX_E = +(process.env.CTX_E ?? 20), CTX_S = +(process.env.CTX_S ?? 1.5) // тоологдоогүй (<3) хөршийн тоо
+let FREQ_TOTAL = 0
 function contextAlt(w, p, n) {
   const alts = PAIRS.get(w)
   if (!alts) return null
+  if (!FREQ_TOTAL) for (const v of FREQ.values()) FREQ_TOTAL += v
+  // Хадгалаагүй хөрш (ялгах чадваргүй гэж хасагдсан, эсвэл ховор): хамааралгүй гэж үзээд
+  // U(x)·P(хөрш) гэж тооцно, ингэснээр хоёр үгэнд адил нөлөөлж, шийдвэрийг гуйвуулахгүй
+  const pr = (c) => (c === '<s>' || c === '</s>' ? 0.06 : (FREQ.get(c) ?? 0) / FREQ_TOTAL)
+  const pp = pr(p), pn = pr(n)
   const sc = (x) => {
     const u = CTX.get('U ' + x) ?? 0
-    const l = CTX.get('L ' + p + ' ' + x) ?? 0, r = CTX.get('R ' + x + ' ' + n) ?? 0
-    return { s: Math.log(l + 0.5) + Math.log(r + 0.5) - Math.log(u + 1), e: l + r }
+    const l = CTX.get('L ' + p + ' ' + x), r = CTX.get('R ' + x + ' ' + n)
+    return {
+      s: Math.log(l ?? Math.max(CTX_S, u * pp)) + Math.log(r ?? Math.max(CTX_S, u * pn)) - Math.log(u + 1),
+      e: (l ?? 0) + (r ?? 0),
+    }
   }
   const own = sc(w)
   let best = null, bestS = own.s + Math.log(CTX_T)
@@ -503,7 +512,7 @@ export function check(text, ignore = []) {
       if (PAIRS.has(lower) && parts.length === 1) {
         const before = k > 0 && !/\n/.test(text.slice(toks[k - 1].index + toks[k - 1][0].length, start)) ? nb(k - 1) : null
         const after = k + 1 < toks.length && !/\n/.test(text.slice(end, toks[k + 1].index)) ? nb(k + 1) : null
-        const c = contextAlt(lower, before ?? '<s>', after ?? '</s>')
+        const c = (before || after) && contextAlt(lower, before ?? '<s>', after ?? '</s>') // ганц үгэнд контекст байхгүй
         if (c) issues.push({ start, end, word, type: 'suspect', message: `Энд “${matchCase(word, c)}” гэх үү?`, suggestions: [matchCase(word, c)] })
       }
       continue
