@@ -24,6 +24,8 @@ check(text, ['Батаа'])  // 2 дахь аргумент: алдаа гэж �
 
 `type`: `spelling` алдаа · `suspect` толинд байгаа ч буруу байх магадлалтай · `name` толинд байхгүй нэр · `repeat` давхардсан үг · `latin` кирилл үгэнд латин үсэг.
 
+**Хаана ашиглах вэ:** Node.js backend (Express, NestJS), Next.js/Nuxt-ийн серверийн хэсэг (API route). Хөтөч дотор (React, Vue frontend) ажиллахгүй — тэнд вэб API-г дуудна эсвэл өөрийн backend-ээ дамжуулна. Жишээнүүд: https://mn-spellcheck.onrender.com/api-docs
+
 ## Командын мөр
 
 ```
