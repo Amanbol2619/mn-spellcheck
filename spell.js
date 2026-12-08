@@ -46,15 +46,27 @@ const EXTRA = new Set(['руу', 'рүү', 'интернэт', 'вэбсайт',
   'апп', 'чат', 'лайк', 'коммент', 'стори', 'тикток', 'ноутбук', 'блютүүт', 'селфи', 'стрийм', 'блогер',
   'инфлюэнсер', 'купон', 'пост', 'онлайн', 'офлайн', 'линк', 'контент', 'стартап', 'подкаст', 'аккаунт',
   'хэштэг', 'мэйл', 'гаджет', 'фолловер', 'вайбер', 'мессенжер', 'зум', 'вэбинар', 'ковид', 'шэйр', 'скрин',
-  'скриншот', 'тэг', 'лайв', 'фид', 'профайл'])
+  'скриншот', 'тэг', 'лайв', 'фид', 'профайл', 'блог', 'вэб', 'вэбкам', 'топ', 'босс', 'чип', 'фарма', 'хакер',
+  'номинац', 'конференц', 'трейдинг', 'дилер', 'имиж', 'инвест', 'корпорейшн', 'бикини', 'пастор', 'эмпати',
+  'жендэр', 'трэйлер', 'апартмент', 'индустриал', 'лимитед', 'хостинг', 'брошур', 'трансфер', 'хайпермаркет',
+  'рейтинг', 'бюро', 'коллекц', 'анекдот', 'латекс', 'сэндвич', 'солюшн', 'холдингс', 'артишок', 'транспондер',
+  'лесбиян', 'спам', 'фитнес', 'стрийм', 'маркетер', 'бизнесмен', 'фанат', 'сенсац', 'геноцид',
+  // толинд дутуу монгол үгс
+  'авлига', 'үнсэх', 'үнсэж', 'үнсээд', 'үнсэн', 'үнссэн', 'үнсье', 'үнсэлт'])
 // Харь үгэнд залгагдах түгээмэл дагавар: лайкаа, чатаар, блогерууд
-const EXTRA_SUFFIX = /^(.+?)(ын|ийн|ны|ний|ыг|ийг|д|т|аас|ээс|оос|өөс|аар|ээр|оор|өөр|тай|тэй|той|ууд|үүд|ийнхээ|ынхаа|аа|ээ|оо|өө|дэх|дах)$/
+const EXTRA_SUFFIX = /^(ын|ийн|ны|ний|ыг|ийг|д|т|аас|ээс|оос|өөс|аар|ээр|оор|өөр|тай|тэй|той|ууд|үүд|ийнхээ|ынхаа|аа|ээ|оо|өө|дэх|дах|гүй|тоо|тээ|таа|төө|даа|дээ|доо|дөө|чид|чдын|чдийн|чин|чийн|ийгээ|ыгаа|уудын|үүдийн|уудыг|үүдийг|ууд[аы]аа|ийнх|ынх|тайгаа|тэйгээ|тойгоо|оороо|ээрээ|аараа|оосоо|ээсээ|аасаа)$/
 // Харь үгнээс үйл үг: постлох, постлосон, шэйрлээрэй, лайклаагүй, чатлаж
-const EXTRA_VERB = /^(.+?)л[аэоө]?(х|ж|на|нэ|но|нө|сан|сэн|сон|сөн|аарай|ээрэй|оорой|өөрэй|аагүй|ээгүй|оогүй|өөгүй|аад|ээд|оод|өөд|ая|ье|ъя|ёо|чих|сон)$/
+const EXTRA_VERB = /^[лд][аэоө]?(х|ж|на|нэ|но|нө|сан|сэн|сон|сөн|аарай|ээрэй|оорой|өөрэй|аагүй|ээгүй|оогүй|өөгүй|аад|ээд|оод|өөд|ая|ье|ъя|ёо|чих|сон)$/
 function extraWord(lw) {
   if (EXTRA.has(lw)) return true
-  const m = lw.match(EXTRA_SUFFIX) || lw.match(EXTRA_VERB)
-  return !!m && EXTRA.has(m[1])
+  // үндэс + дагавар: бүх хуваалтыг шалгана (авлига+аас, блог+чид)
+  for (let i = 2; i < lw.length; i++) {
+    // эгшгээр төгссөн үндэс дагавартай нийлнэ: авлига+аас → авлигаас
+    if (!EXTRA.has(lw.slice(0, i)) && !('аэоө'.includes(lw[i]) && EXTRA.has(lw.slice(0, i + 1)))) continue
+    const rest = lw.slice(i)
+    if (EXTRA_SUFFIX.test(rest) || EXTRA_VERB.test(rest)) return true
+  }
+  return false
 }
 
 const spellCache = new Map()
@@ -72,7 +84,10 @@ function rawSpell(w) {
 function spell(w) {
   if (rawSpell(w)) return true
   const m = w.match(/^(.*с)ч(.*)$/i)
-  if (m) for (const v of 'аэоө') if (rawSpell(m[1] + v + 'ж' + m[2])) return true
+  if (m) {
+    for (const v of 'аэоө') if (rawSpell(m[1] + v + 'ж' + m[2])) return true
+    if (rawSpell(m[1] + 'ж' + m[2])) return true // дуусчээ (толинд дуусжээ)
+  }
   return false
 }
 
@@ -167,9 +182,14 @@ function matchCase(src, w) {
 }
 
 // Дагаварын түгээмэл алдаа: гэрын→гэрийн, хотийн→хотын, компаний→компанийн, шалгалд→шалгалт
+const IMP = /(?:[ая]я|[ьъ][яеё]|[эъ]е)$/
 const SUFFIX_RULES = [
   [/ын$/, 'ийн'], [/ийн$/, 'ын'], [/ыг$/, 'ийг'], [/ийг$/, 'ыг'],
   [/ий$/, 'ийн'], [/ы$/, 'ын'], [/д$/, 'т'], [/т$/, 'д'],
+  // захиран хүсэх: уулзая/уулзья→уулзъя, ирэе/үзъе→ирье/үзье, болья→болъё, хийя→хийе (толь аль нь зөвийг шийднэ)
+  [IMP, 'ъя'], [IMP, 'ье'], [IMP, 'ъё'], [/йя$/, 'йе'],
+  // далд г: цалинаа→цалингаа, цалинийн→цалингийн
+  [/н(аа|ээ|оо|өө)$/, 'нг$1'], [/ний(н)?$/, 'нгийн'],
 ]
 
 // у/ү, о/ө-г бүхэлд нь солих хувилбарууд (тус тусдаа ба хамтад нь)
@@ -180,12 +200,18 @@ function keyboardSwaps(w) {
     out.add(x)
     for (const y of variants(x, 'о', 'ө')) out.add(y)
   }
+  // Латинаар бичдэг зуршлаас u→ө: мунгу→мөнгө, учигдур→өчигдөр
+  const uo = w.replaceAll('у', 'ө')
+  out.add(uo)
+  out.add(uo.replaceAll('о', 'ө'))
   out.delete(w)
   return out
 }
 
 // Hunspell дагаварын дүрмээр "зөв" гэж үзсэн ч бодит хэрэглээнд байдаггүй хиймэл үгсийг
 // (очизно, хуудууд, Маргаг) харуулахгүй: бодит текстэд гардаг үгийг л санал болгоно
+const CHEAP_MIN = +(process.env.CHEAP_MIN ?? 100)
+const NEAR = process.env.NEAR === '1'
 function pickSuggestions(cands, lower) {
   const sorted = [...cands.entries()].sort((a, b) => a[1] - b[1])
   if (!sorted.length) return []
@@ -196,13 +222,15 @@ function pickSuggestions(cands, lower) {
   // Википедиад ховор ярианы хэлбэр (унтлаа, ирлээ) маш ойрын засвар бол давтамжгүй ч зөвшөөрнө
   // гэхдээ ойрын бодит үг байвал хиймэл хэлбэрийг (Өнөдөр → Өнөдөөр) огт харуулахгүй
   const nearReal = sorted.some(([w]) => freqOf(w) > 0 && wdist(lower, w.toLowerCase()) <= 0.5)
-  const near = (w) => !nearReal && !w.includes(' ') && wdist(lower, w.toLowerCase()) <= 0.35
+  const near = (w) => NEAR && !nearReal && !w.includes(' ') && wdist(lower, w.toLowerCase()) <= 0.35
   const real = sorted.filter(([w]) => freqOf(w) > 0 || near(w))
   const pool = real.length ? real : sorted.slice(0, 2)
   const top = pool[0]
   const topFreq = freqOf(top[0])
+  // эгшиг давхарлах мэт маш ойрын засвар нь түгээмэл үг бол (гэжэ → гэж, гэжээ) хоёуланг нь харуулна
+  const cheap = (w) => freqOf(w) >= CHEAP_MIN && wdist(lower, w.toLowerCase()) <= 0.3
   return pool
-    .filter(([w, s], i) => i === 0 || (s <= top[1] + 0.6 && (near(w) || freqOf(w) * 20 >= topFreq)))
+    .filter(([w, s], i) => i === 0 || (s <= top[1] + 0.6 && (near(w) || freqOf(w) * 20 >= topFreq || cheap(w))))
     .slice(0, 4)
     .map(([w]) => w)
 }
@@ -223,7 +251,7 @@ function suspicious(lower) {
     if (v.length >= lower.length && f >= bestF && wdist(lower, v) <= maxD) { bestW = v; bestF = f }
   }
   for (const v of cheapEdits(lower)) tryW(v)
-  for (const v of keyboardSwaps(lower)) tryW(v)
+  for (const v of keyboardSwaps(lower)) tryW(v, 9) // бүх у/ү, о/ө солих нь тод шинж: холог→хөлөг
   for (const [re, rep] of SUFFIX_RULES) if (re.test(lower)) tryW(lower.replace(re, rep), 9)
   if (suspectCache.size > 50000) suspectCache.clear()
   suspectCache.set(lower, bestW)
@@ -233,7 +261,8 @@ function suspicious(lower) {
 // Зураасаар тусад нь бичигддэг тул давтамжид орсон дагаварууд: үг гэж тооцохгүй
 const SUFFIX_WORDS = new Set(['ийн', 'ын', 'ны', 'ний', 'ыг', 'ийг', 'аас', 'ээс', 'оос', 'өөс', 'аар', 'ээр', 'оор',
   'өөр', 'тай', 'тэй', 'той', 'ууд', 'үүд', 'нд', 'ид', 'ад', 'эд', 'од', 'өд', 'аа', 'ээ', 'оо', 'өө', 'ийнх', 'ынх',
-  'аад', 'ээд', 'оод', 'өөд', 'дугаар', 'дүгээр', 'дахь', 'дэх', 'ийнхээ', 'ынхаа', 'чид', 'ч'])
+  'аад', 'ээд', 'оод', 'өөд', 'дугаар', 'дүгээр', 'дахь', 'дэх', 'ийнхээ', 'ынхаа', 'чид', 'ч',
+  'анд', 'энд', 'онд', 'өнд', 'даа', 'дээ', 'доо', 'дөө', 'таа', 'тээ', 'тоо', 'төө'])
 
 const suggestCache = new Map()
 function suggest(word, fast = false) {
@@ -348,9 +377,9 @@ export function check(text, ignore = []) {
     if (parts[0].length > 1 && parts[0].length <= 6 && parts[0] === parts[0].toUpperCase()) continue
     if (parts.length > 1 && parts[0].length <= 3) continue
 
+    const atStart = AFTER_SENT_END.test(text.slice(Math.max(0, start - 4), start))
     if (spell(word)) {
       // Толь зөвшөөрдөг ч бодит хэрэглээнд гардаггүй, маш түгээмэл үгтэй ойрхон үг: агарын→агаарын
-      const atStart = AFTER_SENT_END.test(text.slice(Math.max(0, start - 4), start))
       const alt = parts.length === 1 && (word[0] === lower[0] || (atStart && word.slice(1) === lower.slice(1))) && suspicious(lower)
       if (alt) issues.push({ start, end, word, type: 'suspect', message: `“${matchCase(word, alt)}” гэж бичих үү?`, suggestions: [matchCase(word, alt)] })
       continue
@@ -364,7 +393,7 @@ export function check(text, ignore = []) {
     if (known) {
       const close = sugs.find((s) => !s.includes(' ') && wdist(lower, s.toLowerCase()) <= 0.6)
       if (!close || known >= (FREQ.get(close.toLowerCase()) ?? 0)) continue
-      if (isCap) {
+      if (isCap && !atStart) { // өгүүлбэрийн эхний том үсэг нэрийн шинж биш (Манаи → Манай)
         issues.push({ start, end, word, type: 'name', message: 'Толинд байхгүй нэр байж магадгүй', suggestions: sugs })
         continue
       }
