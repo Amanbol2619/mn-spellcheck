@@ -182,14 +182,30 @@ function matchCase(src, w) {
 }
 
 // Дагаварын түгээмэл алдаа: гэрын→гэрийн, хотийн→хотын, компаний→компанийн, шалгалд→шалгалт
+const SUFFIX_RATIO = +(process.env.SUFFIX_RATIO ?? 20)
+const CSUF = '(на|нэ|но|нө|сан|сэн|сон|сөн|даг|дэг|дог|дөг|сны|сний|снаас|снээс|сныг|снийг|тал|тэл|хгүй|сангүй|сэнгүй)'
+const VSHIFT = new RegExp(`([^аэоөиуүыйь])([лрг])([аэоө])${CSUF}$`)
+const VSHIFT_V = new RegExp('([^аэоөиуүыйь])([лр])([аэоө])[вб]([аэоө]л)$')
+const IVERB = new RegExp(`([^аэоөиуүыйь])и${CSUF.replace('(', '(лаа|лээ|лоо|лөө|вал|вэл|бал|бэл|')}$`)
 const IMP = /(?:[ая]я|[ьъ][яеё]|[эъ]е)$/
 const SUFFIX_RULES = [
   [/ын$/, 'ийн'], [/ийн$/, 'ын'], [/ыг$/, 'ийг'], [/ийг$/, 'ыг'],
+  // -ийн/-ийг нь ж, ч, ш, г, и, ь-ийн ард л: малийн→малын, номийг→номыг (сэжиглэхэд бага харьцаа хангалттай)
+  [/([^жчшгиьйкх])ийн$/, '$1ын', SUFFIX_RATIO], [/([^жчшгиьйкх])ийг$/, '$1ыг', SUFFIX_RATIO],
   [/ий$/, 'ийн'], [/ы$/, 'ын'], [/д$/, 'т'], [/т$/, 'д'],
   // захиран хүсэх: уулзая/уулзья→уулзъя, ирэе/үзъе→ирье/үзье, болья→болъё, хийя→хийе (толь аль нь зөвийг шийднэ)
   [IMP, 'ъя'], [IMP, 'ье'], [IMP, 'ъё'], [/йя$/, 'йе'],
   // далд г: цалинаа→цалингаа, цалинийн→цалингийн
   [/н(аа|ээ|оо|өө)$/, 'нг$1'], [/ний(н)?$/, 'нгийн'],
+  // гэрэнд→гэрт, хотонд→хотод
+  [/([^аэиоөуүыйь])[аэоө]нд$/, '$1т', SUFFIX_RATIO], [/([аэоө])нд$/, '$1д', SUFFIX_RATIO],
+  [/өөрөй$/, 'өөрэй', SUFFIX_RATIO],
+  // гийгүүлэгчээр эхэлсэн нөхцөлийн өмнө эгшиг шилжинэ: эхлэнэ→эхэлнэ, батласан→баталсан, мэдрэнэ→мэдэрнэ
+  [VSHIFT, '$1$3$2$4'], [VSHIFT, '$1и$2$4'], [VSHIFT_V, '$1$3$2б$4'], [VSHIFT_V, '$1и$2б$4'],
+  // л, р, м, н-ийн ард -бал/-бэл: хэлвэл→хэлбэл, тулвал→тулбал
+  [/([лрмн])в([аэоө]л)$/, '$1б$2'],
+  // -их үйл үг: солисон→сольсон, танидаг→таньдаг, хожино→хожно, уншисан→уншсан
+  [IVERB, '$1ь$2'], [IVERB, '$1$2'],
 ]
 
 // у/ү, о/ө-г бүхэлд нь солих хувилбарууд (тус тусдаа ба хамтад нь)
@@ -204,6 +220,8 @@ function keyboardSwaps(w) {
   const uo = w.replaceAll('у', 'ө')
   out.add(uo)
   out.add(uo.replaceAll('о', 'ө'))
+  // ө-тэй үгийн захирах төлөв: огоорой→өгөөрөй→өгөөрэй
+  for (const v of [...out]) if (/өөрөй$/.test(v)) out.add(v.replace(/өөрөй$/, 'өөрэй'))
   out.delete(w)
   return out
 }
@@ -243,16 +261,20 @@ const suspectCache = new Map()
 function suspicious(lower) {
   if (lower.length < 4) return null
   const own = FREQ.get(lower) ?? KNOWN.get(lower) ?? 0
-  if (own * SUSPECT_RATIO >= SUSPECT_MIN * 100) return null // хангалттай түгээмэл үг
+  // дагаварын дүрэм нь хүчтэй нотолгоо тул бага харьцаа хангалттай (малийн→малын)
+  if (own * SUFFIX_RATIO >= SUSPECT_MIN * 100) return null // хангалттай түгээмэл үг
   if (suspectCache.has(lower)) return suspectCache.get(lower)
-  let bestW = null, bestF = Math.max(SUSPECT_MIN, own * SUSPECT_RATIO)
-  const tryW = (v, maxD = 0.5) => {
+  let bestW = null, bestF = 0
+  const tryW = (v, maxD = 0.5, ratio = SUSPECT_RATIO) => {
+    if (v === lower) return
     const f = FREQ.get(v)
-    if (v.length >= lower.length && f >= bestF && wdist(lower, v) <= maxD) { bestW = v; bestF = f }
+    if (f >= Math.max(SUSPECT_MIN, own * ratio) && f > bestF && (maxD > 1 || (v.length >= lower.length && wdist(lower, v) <= maxD))) { bestW = v; bestF = f }
   }
-  for (const v of cheapEdits(lower)) tryW(v)
-  for (const v of keyboardSwaps(lower)) tryW(v, 9) // бүх у/ү, о/ө солих нь тод шинж: холог→хөлөг
-  for (const [re, rep] of SUFFIX_RULES) if (re.test(lower)) tryW(lower.replace(re, rep), 9)
+  if (own * SUSPECT_RATIO < SUSPECT_MIN * 100) {
+    for (const v of cheapEdits(lower)) tryW(v)
+    for (const v of keyboardSwaps(lower)) tryW(v, 9) // бүх у/ү, о/ө солих нь тод шинж: холог→хөлөг
+  }
+  for (const [re, rep, r] of SUFFIX_RULES) if (re.test(lower)) tryW(lower.replace(re, rep), 9, r ?? SUSPECT_RATIO)
   if (suspectCache.size > 50000) suspectCache.clear()
   suspectCache.set(lower, bestW)
   return bestW
@@ -265,6 +287,42 @@ const SUFFIX_WORDS = new Set(['ийн', 'ын', 'ны', 'ний', 'ыг', 'ий�
   'анд', 'энд', 'онд', 'өнд', 'даа', 'дээ', 'доо', 'дөө', 'таа', 'тээ', 'тоо', 'төө'])
 
 const suggestCache = new Map()
+// Нөхцөлийн бүлгүүд (алдаатай хувилбартай нь)
+const CASE_FAMILIES = [
+  ['ын', 'ийн', 'ны', 'ний', 'н', 'ий', 'ы', 'иний', 'ины', 'ыны'],
+  ['ыг', 'ийг', 'г', 'ныг', 'ийиг'],
+  ['д', 'т', 'нд', 'анд', 'энд', 'онд', 'ад', 'эд', 'од', 'өд'],
+  ['аас', 'ээс', 'оос', 'өөс', 'наас', 'нээс', 'ноос', 'нөөс', 'иас', 'иэс', 'гаас', 'гээс'],
+  ['аар', 'ээр', 'оор', 'өөр', 'гаар', 'гээр', 'иар', 'иэр'],
+  ['тай', 'тэй', 'той', 'тэи', 'таи', 'тои'],
+  ['ууд', 'үүд', 'нууд', 'нүүд', 'уд', 'үд'],
+]
+const VOWEL_RE = /[аэоөиуүы]/
+function paradigmRepairs(lower) {
+  const out = new Set()
+  for (const fam of CASE_FAMILIES) {
+    const good = fam.filter((x) => !/(эи|аи|ои|иэ|ийи|иний|ины|ыны|иа|^уд|^үд)$/.test(x))
+    for (const suf of fam) {
+      if (!lower.endsWith(suf)) continue
+      const stem = lower.slice(0, -suf.length)
+      if (stem.length < 2) continue
+      // үндсийн хэлбэрүүд: яг, эгшиг гээгдсэн (тэтгэвэр→тэтгэвр), эцсийн эгшигтэй (бага)
+      const stems = new Set([stem])
+      const isV = (c) => c && 'аэоөиуүы'.includes(c)
+      for (let i = 1; i < stem.length - 1; i++) {
+        if (isV(stem[i]) && !isV(stem[i - 1]) && !isV(stem[i + 1]) && stem[i - 1] !== 'ь') stems.add(stem.slice(0, i) + stem.slice(i + 1))
+      }
+      for (const st of [...stems]) {
+        for (const g of good) {
+          const v = st + g
+          if (v !== lower && (FREQ.get(v) ?? 0) >= 20) out.add(v)
+        }
+      }
+    }
+  }
+  return out
+}
+
 function suggest(word, fast = false) {
   let r = suggestCache.get(word) ?? (fast ? suggestCache.get('fast:' + word) : undefined)
   if (r) return r
@@ -309,13 +367,16 @@ function suggest(word, fast = false) {
     let bestSplit = null, bestF = 0
     for (let i = 2; i <= lower.length - 2; i++) {
       const a = lower.slice(0, i), b = lower.slice(i)
-      if (SUFFIX_WORDS.has(b)) continue // "татвар ийн" биш
+      if (SUFFIX_WORDS.has(b) || (b.length < 3 && b !== "нь" && b !== "ба")) continue // "татвар ийн", "эхлэв эл" биш
       const f = Math.min(FREQ.get(a) ?? 0, FREQ.get(b) ?? 0)
       if (f > bestF) { bestF = f; bestSplit = a + ' ' + b }
     }
     if (bestSplit && bestF >= 200) add(bestSplit, -1.2)
   }
   const best = () => Math.min(Infinity, ...cands.values())
+  // Үндэс + нөхцөл хоёуланд алдаатай: банкиний→банкны, тэтгэвэрийн→тэтгэврийн.
+  // Үндсийг таниад тухайн нөхцөлийн бодит хэлбэрүүдээс сонгоно
+  if (best() > 0.6 && lower.length >= 5) for (const v of paradigmRepairs(lower)) add(v, -0.3)
   // Хоёр алхмын засвар: зөвхөн монгол хэлэнд түгээмэл хямд алхмуудаар
   if (best() > 0.7 && lower.length >= 4) {
     for (const v of cheapEdits(lower)) for (const v2 of cheapEdits(v)) if (FREQ.has(v2)) add(v2)
