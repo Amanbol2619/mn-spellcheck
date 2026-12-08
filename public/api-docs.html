@@ -34,6 +34,51 @@
 <header><h1>API ба npm сан</h1><a href="/">← Алдаа шалгагч руу</a></header>
 <p>Монгол хэлний зөв бичгийн шалгагчийг өөрийн сайт, апп, системдээ хоёр янзаар ашиглаж болно: <b>вэб API</b> (суулгах шаардлагагүй) эсвэл <b>npm сан</b> (өөрийн сервер дээр, интернетгүй ажиллана).</p>
 
+<h2>Аль нь надад тохирох вэ?</h2>
+<div class="card">
+<table>
+<tr><th>Хаана</th><th>Юуг ашиглах</th></tr>
+<tr><td><b>Frontend</b>: React, Vue, Angular, энгийн HTML/JS (хөтөч дотор)</td><td>Вэб API-г <code>fetch</code>-ээр дуудна. npm сан хөтөч дотор ажиллахгүй (Node.js-ийн файл систем ашигладаг, өгөгдөл нь 12MB).</td></tr>
+<tr><td><b>Backend</b>: Node.js, Express, NestJS</td><td>npm сан. Сервер дотроо шууд, интернетгүй, хязгааргүй ажиллана.</td></tr>
+<tr><td><b>Next.js, Nuxt</b></td><td>Серверийн хэсэгт (API route, server action) npm сан, хөтөч талаас тэр route-аа дуудна.</td></tr>
+<tr><td><b>Бусад хэл</b>: Python, PHP, Java, гар утасны апп</td><td>Вэб API.</td></tr>
+</table>
+
+<h3>Frontend (React) — вэб API дуудах</h3>
+<pre><code>async function checkText(text) {
+  const r = await fetch('https://mn-spellcheck.onrender.com/api/v1/check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text })
+  })
+  return (await r.json()).issues
+}
+
+// компонент дотор
+const issues = await checkText(value)   // [{ word, start, end, suggestions }, ...]</code></pre>
+
+<h3>Backend (Node.js / Express) — npm сан</h3>
+<pre><code>import express from 'express'
+import { check } from 'mongolian-spellcheck'
+
+const app = express()
+app.use(express.json())
+app.post('/check', (req, res) =&gt; res.json({ issues: check(req.body.text) }))
+app.listen(3000)</code></pre>
+
+<h3>Next.js — серверийн route дээр npm сан</h3>
+<pre><code>// app/api/check/route.js
+import { check } from 'mongolian-spellcheck'
+
+export async function POST(req) {
+  const { text } = await req.json()
+  return Response.json({ issues: check(text) })
+}
+
+// хөтөч талд: fetch('/api/check', { method: 'POST', body: JSON.stringify({ text }) })</code></pre>
+<p class="muted">npm санг ачаалахад ~0.5 секунд, ~250MB санах ой шаардана. Тиймээс серверт нэг удаа ачаалаад дахин ашиглана (дээрх жишээнүүд ингэж ажилладаг).</p>
+</div>
+
 <h2>1. Вэб API</h2>
 <div class="card">
 <h3>Текст шалгах</h3>
