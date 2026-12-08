@@ -1,79 +1,213 @@
-// Hunspell (WASM) + монгол хэлний түгээмэл алдааны дүрэм
+// Hunspell (WASM) + монгол хэлний алдааны онцлогт тохирсон санал эрэмбэлэлт
 import { loadModule } from 'hunspell-asm'
 import dict from 'dictionary-mn'
+import fs from 'node:fs'
+
+// Монгол Википедиагаас тоолсон үгийн давтамж
+function loadTsv(file) {
+  const m = new Map()
+  for (const l of fs.readFileSync(new URL(file, import.meta.url), 'utf8').split('\n')) {
+    const t = l.indexOf('\t')
+    if (t > 0) m.set(l.slice(0, t), +l.slice(t + 1))
+  }
+  return m
+}
+// Толинд байгаа үгсийн давтамж (санал эрэмбэлэхэд)
+const FREQ = loadTsv('./data/freq.tsv')
+// Толинд байхгүй ч Википедиад 15+ удаа гарсан үгс (нэр, толинд орж амжаагүй хэлбэр)
+const KNOWN = loadTsv('./data/known.tsv')
+const FREQ_W = +(process.env.FREQ_W ?? 0.15)
 
 const factory = await loadModule()
 const aff = factory.mountBuffer(dict.aff, 'mn.aff')
 const dic = factory.mountBuffer(dict.dic, 'mn.dic')
 const hs = factory.create(aff, dic)
 
-// Ихэвчлэн андуурдаг үсгүүд
-const CONFUSE = { 'о': 'ө', 'ө': 'о', 'у': 'ү', 'ү': 'у', 'е': 'ё', 'ё': 'е', 'и': 'й', 'й': 'и', 'ь': 'ъ', 'ъ': 'ь' }
-// Кирилл үгийн дунд орсон латин үсэг
-const LATIN = { a: 'а', c: 'с', e: 'е', o: 'о', p: 'р', x: 'х', y: 'у', A: 'А', B: 'В', C: 'С', E: 'Е', H: 'Н', K: 'К', M: 'М', O: 'О', P: 'Р', T: 'Т', X: 'Х' }
+const ALPHABET = 'абвгдеёжзийклмноөпрстуүфхцчшщъыьэюя'
+const VOWELS = new Set('аэиоөуүеёюяы')
+
+// Ихэвчлэн андуурдаг хос (орос гараар бичих, дуудлагаас)
+const CONFUSE_PAIRS = ['оө', 'уү', 'её', 'иы', 'ий', 'йы', 'ьъ', 'эе', 'шщ', 'кх']
+const confuse = new Set()
+for (const [a, b] of CONFUSE_PAIRS) { confuse.add(a + b); confuse.add(b + a) }
+
+// Монгол гарын байрлал (MNS 4330)
+const ROWS = ['фцужэнгшүзкъ', 'йыбөахролдп', 'ячёсмитьвю']
+const keyPos = {}
+ROWS.forEach((r, y) => [...r].forEach((c, x) => { keyPos[c] = [x + y * 0.5, y] }))
+function adjacent(a, b) {
+  const p = keyPos[a], q = keyPos[b]
+  if (!p || !q) return false
+  return Math.abs(p[1] - q[1]) <= 1 && Math.abs(p[0] - q[0]) <= 1.01
+}
 
 // Толинд дутуу байгаа, зөв бичигддэг үгс
-const EXTRA = new Set(['руу', 'рүү'])
+const EXTRA = new Set(['руу', 'рүү', 'интернэт', 'вэбсайт', 'имэйл', 'фэйсбүүк', 'ютуб', 'смартфон'])
 
 const spellCache = new Map()
-const suggestCache = new Map()
-
-function spell(w) {
+function rawSpell(w) {
   let r = spellCache.get(w)
   if (r === undefined) {
     r = EXTRA.has(w.toLowerCase()) || hs.spell(w)
-    if (spellCache.size > 200000) spellCache.clear()
+    if (spellCache.size > 300000) spellCache.clear()
     spellCache.set(w, r)
   }
   return r
 }
 
-// Андуурдаг үсгүүдийг сольж үзээд зөв болох хувилбаруудыг олно (2 хүртэл солилт)
-function confusionVariants(word) {
-  const lower = word.toLowerCase()
-  const idx = []
-  for (let i = 0; i < lower.length; i++) if (CONFUSE[lower[i]]) idx.push(i)
-  if (idx.length > 12) return []
-  const out = new Set()
-  const apply = (positions) => {
-    const chars = [...word]
-    for (const i of positions) {
-      const c = chars[i], lc = c.toLowerCase(), rep = CONFUSE[lc]
-      chars[i] = c === lc ? rep : rep.toUpperCase()
-    }
-    const v = chars.join('')
-    if (spell(v)) out.add(v)
-  }
-  for (let a = 0; a < idx.length; a++) {
-    apply([idx[a]])
-    for (let b = a + 1; b < idx.length; b++) apply([idx[a], idx[b]])
-  }
-  // "ын" ↔ "ийн" (гэрын → гэрийн)
-  for (const [from, to] of [['ын', 'ийн'], ['ийн', 'ын'], ['ыг', 'ийг'], ['ийг', 'ыг']]) {
-    if (lower.endsWith(from)) {
-      const v = word.slice(0, -from.length) + to
-      if (spell(v)) out.add(v)
-    }
-  }
-  return [...out]
+// "өсч", "үүсчээ" зэрэг -ч хэлбэр: "өсөж" зөв бол зөв гэж үзнэ
+function spell(w) {
+  if (rawSpell(w)) return true
+  const m = w.match(/^(.*с)ч(.*)$/i)
+  if (m) for (const v of 'аэоө') if (rawSpell(m[1] + v + 'ж' + m[2])) return true
+  return false
 }
 
-function suggest(word) {
-  let r = suggestCache.get(word)
+// Жигнэсэн засварын зай (Damerau-Levenshtein): монгол алдааг хямд үнэлнэ
+function subCost(a, b) {
+  if (a === b) return 0
+  if (confuse.has(a + b)) return 0.35
+  if (adjacent(a, b)) return 0.6
+  if (VOWELS.has(a) && VOWELS.has(b)) return 0.8
+  return 1
+}
+function indelCost(s, i, c) {
+  // s дотор i байрлалд c тэмдэгт нэмэх/хасах үнэ
+  if (s[i - 1] === c || s[i + 1] === c) return 0.3 // давхар үсэг: сургуль→сургууль, ажилаж→ажиллаж
+  if (c === 'ь' || c === 'й' || c === 'ъ') return 0.4
+  if (VOWELS.has(c)) return 0.5 // жийргэвч эгшиг: засагийн→засгийн
+  return 1
+}
+function wdist(a, b) {
+  const n = a.length, m = b.length
+  const d = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0))
+  for (let i = 1; i <= n; i++) d[i][0] = d[i - 1][0] + indelCost(a, i - 1, a[i - 1])
+  for (let j = 1; j <= m; j++) d[0][j] = d[0][j - 1] + indelCost(b, j - 1, b[j - 1])
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= m; j++) {
+      let v = Math.min(
+        d[i - 1][j] + indelCost(a, i - 1, a[i - 1]),
+        d[i][j - 1] + indelCost(b, j - 1, b[j - 1]),
+        d[i - 1][j - 1] + subCost(a[i - 1], b[j - 1]),
+      )
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, d[i - 2][j - 2] + 0.5)
+      d[i][j] = v
+    }
+  }
+  return d[n][m]
+}
+
+// Нэг алхмын засвараар гарах бүх хувилбар
+function edits1(w) {
+  const out = new Set()
+  for (let i = 0; i <= w.length; i++) {
+    const L = w.slice(0, i), R = w.slice(i)
+    if (R) out.add(L + R.slice(1))
+    if (R.length > 1) out.add(L + R[1] + R[0] + R.slice(2))
+    for (const c of ALPHABET) {
+      out.add(L + c + R)
+      if (R) out.add(L + c + R.slice(1))
+    }
+  }
+  out.delete(w)
+  return out
+}
+// Андуурдаг үсгийг 3 хүртэл солих
+function confusionVariants(w) {
+  const pos = []
+  for (let i = 0; i < w.length; i++) for (const p of confuse) if (p[0] === w[i]) pos.push([i, p[1]])
+  const res = new Set()
+  const rec = (k, s, depth) => {
+    if (depth > 0) res.add(s)
+    if (depth === 3) return
+    for (let t = k; t < pos.length; t++) {
+      const [i, c] = pos[t]
+      if (s[i] !== w[i]) continue
+      rec(t + 1, s.slice(0, i) + c + s.slice(i + 1), depth + 1)
+    }
+  }
+  if (pos.length <= 14) rec(0, w, 0)
+  return res
+}
+
+// Хямд засварууд: андуурдаг үсэг, давхар үсэг, эгшиг/ь/й нэмэх-хасах
+const CHEAP_INS = 'аэиоөуүыйь'
+function cheapEdits(w) {
+  const out = new Set()
+  for (let i = 0; i <= w.length; i++) {
+    const L = w.slice(0, i), R = w.slice(i)
+    if (R) {
+      if (VOWELS.has(R[0]) || R[0] === 'ь' || R[0] === 'й' || R[0] === L.slice(-1) || R[0] === R[1]) out.add(L + R.slice(1))
+      for (const p of confuse) if (p[0] === R[0]) out.add(L + p[1] + R.slice(1))
+      out.add(L + R[0] + R)
+    }
+    for (const c of CHEAP_INS) out.add(L + c + R)
+  }
+  out.delete(w)
+  return out
+}
+
+function matchCase(src, w) {
+  if (src === src.toUpperCase() && src.length > 1) return w.toUpperCase()
+  if (src[0] === src[0].toUpperCase()) return w[0].toUpperCase() + w.slice(1)
+  return w
+}
+
+// Дагаварын түгээмэл алдаа: гэрын→гэрийн, хотийн→хотын, компаний→компанийн, шалгалд→шалгалт
+const SUFFIX_RULES = [
+  [/ын$/, 'ийн'], [/ийн$/, 'ын'], [/ыг$/, 'ийг'], [/ийг$/, 'ыг'],
+  [/ий$/, 'ийн'], [/ы$/, 'ын'], [/д$/, 'т'], [/т$/, 'д'],
+]
+
+const suggestCache = new Map()
+function suggest(word, fast = false) {
+  let r = suggestCache.get(word) ?? (fast ? suggestCache.get('fast:' + word) : undefined)
   if (r) return r
-  const first = confusionVariants(word)
-  const rest = hs.suggest(word)
-  r = [...new Set([...first, ...rest])].slice(0, 6)
+  const lower = word.toLowerCase()
+  const cands = new Map() // үг → оноо (бага нь сайн)
+  const add = (c, bonus = 0) => {
+    const lc = c.toLowerCase()
+    if (lc === lower) return
+    let s = c.includes(' ') ? wdist(lower, lc.replace(/ /g, '')) + 0.9 : wdist(lower, lc)
+    if (lc[0] !== lower[0]) s += 0.3
+    s += bonus - FREQ_W * Math.log10(1 + (FREQ.get(lc) ?? 0))
+    const key = matchCase(word, c)
+    if (!cands.has(key) || cands.get(key) > s) cands.set(key, s)
+  }
+  for (const v of confusionVariants(lower)) if (spell(v)) add(v)
+  for (const v of edits1(lower)) if (spell(v)) add(v)
+  // Дагаварын түгээмэл алдаа (андуурсан үсэгтэй хамт)
+  for (const [re, rep] of SUFFIX_RULES) {
+    if (!re.test(lower)) continue
+    const base = lower.replace(re, rep)
+    for (const v of [base, ...confusionVariants(base)]) if (spell(v)) add(v, -0.3)
+  }
+  const best = () => Math.min(Infinity, ...cands.values())
+  // Хоёр алхмын засвар: зөвхөн монгол хэлэнд түгээмэл хямд алхмуудаар
+  if (!fast && best() > 0.7 && lower.length >= 4) {
+    for (const v of cheapEdits(lower)) for (const v2 of cheapEdits(v)) if (spell(v2)) add(v2)
+  }
+  // Hunspell-ийн санал удаан тул өөрийн сайн санал олдоогүй үед л дуудна
+  if (!fast && (cands.size < 3 || best() > 0.9)) hs.suggest(lower).slice(0, 8).forEach((s, k) => add(s, 0.1 + k * 0.03))
+  const sorted = [...cands.entries()].sort((a, b) => a[1] - b[1])
+  r = sorted.filter(([, s]) => s <= sorted[0][1] + 1.2).slice(0, 6).map(([w]) => w)
   if (suggestCache.size > 20000) suggestCache.clear()
-  suggestCache.set(word, r)
+  suggestCache.set(fast ? 'fast:' + word : word, r)
   return r
 }
 
-const WORD_RE = /[А-Яа-яЁёӨөҮүA-Za-z]+(?:-[А-Яа-яЁёӨөҮүA-Za-z]+)*/g
+// Кирилл үгийн дунд орсон латин үсэг
+const LATIN = { a: 'а', c: 'с', e: 'е', o: 'о', p: 'р', x: 'х', y: 'у', A: 'А', B: 'В', C: 'С', E: 'Е', H: 'Н', K: 'К', M: 'М', O: 'О', P: 'Р', T: 'Т', X: 'Х' }
 const CYR = /[А-Яа-яЁёӨөҮү]/
 const LAT = /[A-Za-z]/
+const WORD_RE = /[А-Яа-яЁёӨөҮүA-Za-z0-9]+(?:[-‑][А-Яа-яЁёӨөҮүA-Za-z0-9]+)*/g
+const AFTER_SENT_END = /(^|[.!?…:;"«»(\n]\s*)$/
+
+// Нэг хүсэлтэд удаан санал хайх хугацааны хязгаар (мс)
+const BUDGET_MS = 1500
 
 export function check(text, ignore = []) {
+  const t0 = Date.now()
   const ignoreSet = new Set(ignore.map((w) => w.toLowerCase()))
   const issues = []
   let prev = null
@@ -82,30 +216,56 @@ export function check(text, ignore = []) {
     const start = m.index, end = start + word.length
     const lower = word.toLowerCase()
 
-    // Давхар үг: "байна байна"
-    if (prev && prev.lower === lower && /^\s+$/.test(text.slice(prev.end, start)) && word.length > 1) {
+    // Давхар үг: "байна байна" (тоо биш)
+    if (prev && prev.lower === lower && !/\d/.test(word) && word.length > 1 && /^[ \t]+$/.test(text.slice(prev.end, start))) {
       issues.push({ start: prev.end, end, word: text.slice(prev.end, end), type: 'repeat', message: 'Үг давхардсан', suggestions: [''] })
     }
     prev = { lower, end }
 
     if (ignoreSet.has(lower)) continue
-    const hasCyr = CYR.test(word), hasLat = LAT.test(word)
-    if (!hasCyr) continue // латин үгийг шалгахгүй
+    if (/\d/.test(word)) continue // 1990-ээд, 5-нд, 2-р
+    if (!CYR.test(word)) continue // латин үг
 
-    if (hasLat) {
+    if (LAT.test(word)) {
       const fixed = [...word].map((c) => LATIN[c] ?? c).join('')
-      issues.push({ start, end, word, type: 'latin', message: 'Кирилл үгэнд латин үсэг орсон', suggestions: [fixed] })
+      if (!LAT.test(fixed)) {
+        issues.push({ start, end, word, type: 'latin', message: 'Кирилл үгэнд латин үсэг орсон', suggestions: [fixed] })
+      }
       continue
     }
 
-    // Товчилсон үг (МУИС, ААН)
-    if (word.length <= 6 && word === word.toUpperCase() && word.length > 1) continue
+    if (word.length === 1) continue // нэрийн эхний үсэг, жагсаалтын "в)"
+    if (/[-‑]$/.test(text.slice(Math.max(0, start - 1), start))) continue // "Монгол"-ыг, (...)-ээс
+
+    const parts = word.split(/[-‑]/)
+    // Товчлол болон түүний дагавар: МУИС, ЕЗЗ-ийн, кг-н
+    if (parts[0].length > 1 && parts[0].length <= 6 && parts[0] === parts[0].toUpperCase()) continue
+    if (parts.length > 1 && parts[0].length <= 3) continue
 
     if (spell(word)) continue
-    // Зураастай үгийн хэсэг бүр зөв бол зөвшөөрнө
-    if (word.includes('-') && word.split('-').every((p) => spell(p))) continue
+    if (parts.length > 1 && parts.every((p) => spell(p))) continue
 
-    issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: suggest(word) })
+    const sugs = suggest(word, Date.now() - t0 > BUDGET_MS)
+    const isCap = word[0] !== lower[0]
+    const sentenceStart = AFTER_SENT_END.test(text.slice(Math.max(0, start - 4), start))
+    // Википедиад олон гардаг үг: ойрын санал нь илүү түгээмэл биш бол зөв гэж үзнэ
+    const known = KNOWN.get(lower)
+    if (known) {
+      const close = sugs.find((s) => !s.includes(' ') && wdist(lower, s.toLowerCase()) <= 0.6)
+      if (!close || known >= (FREQ.get(close.toLowerCase()) ?? 0)) continue
+      if (isCap) {
+        issues.push({ start, end, word, type: 'name', message: 'Толинд байхгүй нэр байж магадгүй', suggestions: sugs })
+        continue
+      }
+    }
+    // Өгүүлбэрийн дунд том үсгээр эхэлсэн, ойрын санал байхгүй үг бол нэр байх магадлалтай
+    if (isCap && !sentenceStart && !sugs.some((s) => wdist(lower, s.toLowerCase()) <= 0.7)) {
+      issues.push({ start, end, word, type: 'name', message: 'Толинд байхгүй нэр байж магадгүй', suggestions: sugs })
+      continue
+    }
+    issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: sugs })
   }
   return issues
 }
+
+export { suggest, spell, wdist }
