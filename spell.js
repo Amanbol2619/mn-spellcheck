@@ -249,6 +249,8 @@ function keyboardSwaps(w) {
   const uo = w.replaceAll('у', 'ө')
   out.add(uo)
   out.add(uo.replaceAll('о', 'ө'))
+  // Латин ia/iu/io → я/ю/ё: иагаад→яагаад, иум→юм, иалгаа→ялгаа
+  if (/[иый][ауо]/.test(w)) out.add(w.replace(/[иый]а/g, 'я').replace(/[иый]у/g, 'ю').replace(/[иый]о/g, 'ё'))
   // ө-тэй үгийн захирах төлөв: огоорой→өгөөрөй→өгөөрэй
   for (const v of [...out]) if (/өөрөй$/.test(v)) out.add(v.replace(/өөрөй$/, 'өөрэй'))
   out.delete(w)
@@ -507,6 +509,19 @@ export function check(text, ignore = []) {
       continue
     }
     if (parts.length > 1 && parts.every((p) => spell(p))) continue
+    // Оноосон нэрийг жижиг үсгээр: улаанбаатар→Улаанбаатар, сүхбаатарын→Сүхбаатарын
+    if (word === lower && parts.length === 1) {
+      const cap = lower[0].toUpperCase() + lower.slice(1)
+      if (spell(cap)) {
+        // баатарын (Баатар нэр) → ойрын энгийн үг (баатрын) илүү түгээмэл бол жирийн алдаа
+        const sugs = suggest(word, Date.now() - t0 > BUDGET_MS).filter((s) => s.toLowerCase() !== lower)
+        const own = FREQ.get(lower) ?? 0
+        const close = sugs.find((s) => !s.includes(' ') && wdist(lower, s) <= 0.6 && (FREQ.get(s) ?? 0) >= own)
+        if (close) issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: [...sugs.slice(0, 3), cap] })
+        else issues.push({ start, end, word, type: 'spelling', message: 'Оноосон нэрийг том үсгээр эхэлж бичнэ', suggestions: [cap] })
+        continue
+      }
+    }
 
     const sugs = suggest(word, Date.now() - t0 > BUDGET_MS)
     const isCap = word[0] !== lower[0]
