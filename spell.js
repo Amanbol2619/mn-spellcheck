@@ -194,13 +194,15 @@ function pickSuggestions(cands, lower) {
     return Math.min(...parts.map((p) => FREQ.get(p) ?? 0))
   }
   // Википедиад ховор ярианы хэлбэр (унтлаа, ирлээ) маш ойрын засвар бол давтамжгүй ч зөвшөөрнө
-  const near = (w) => !w.includes(' ') && wdist(lower, w.toLowerCase()) <= 0.35
+  // гэхдээ ойрын бодит үг байвал хиймэл хэлбэрийг (Өнөдөр → Өнөдөөр) огт харуулахгүй
+  const nearReal = sorted.some(([w]) => freqOf(w) > 0 && wdist(lower, w.toLowerCase()) <= 0.5)
+  const near = (w) => !nearReal && !w.includes(' ') && wdist(lower, w.toLowerCase()) <= 0.35
   const real = sorted.filter(([w]) => freqOf(w) > 0 || near(w))
   const pool = real.length ? real : sorted.slice(0, 2)
   const top = pool[0]
   const topFreq = freqOf(top[0])
   return pool
-    .filter(([w, s], i) => i === 0 || (s <= top[1] + 0.6 && (near(w) || freqOf(w) * 50 >= topFreq)))
+    .filter(([w, s], i) => i === 0 || (s <= top[1] + 0.6 && (near(w) || freqOf(w) * 20 >= topFreq)))
     .slice(0, 4)
     .map(([w]) => w)
 }
@@ -250,7 +252,9 @@ function suggest(word, fast = false) {
   }
   for (const v of confusionVariants(lower)) if (spell(v)) add(v)
   // Орос гараар бичихэд бүх ү→у, ө→о болдог: хуухдууд→хүүхдүүд
-  for (const v of keyboardSwaps(lower)) if (spell(v)) add(v, -0.3)
+  // Бүх у/ү, о/ө-г нэг дор солих нь санамсаргүй давхцал биш, орос гараар бичсэний тод шинж: хүчтэй давуу тал
+  const swapHits = [...keyboardSwaps(lower)].filter((v) => spell(v))
+  for (const v of swapHits) add(v, -0.4 - 0.25 * [...v].filter((c, i) => c !== lower[i]).length)
   // Hunspell-ээр шалгах нь шинэ үг бүрт удаан тул: магадлал өндөр засварыг Hunspell-ээр,
   // бусад бүх нэг алхмын засварыг зөвхөн давтамжийн жагсаалтаас шалгана
   for (const v of cheapEdits(lower)) if (spell(v)) add(v)
@@ -259,7 +263,7 @@ function suggest(word, fast = false) {
   for (const [re, rep] of SUFFIX_RULES) {
     if (!re.test(lower)) continue
     const base = lower.replace(re, rep)
-    for (const v of [base, ...confusionVariants(base)]) if (spell(v)) add(v, -0.3)
+    for (const v of [base, ...confusionVariants(base)]) if (spell(v)) add(v, v === base ? -0.6 : -0.3)
   }
   // Асуух сул үгийг нийлүүлж бичсэн: байнуу→байна уу, сайнуу→сайн уу, юмуу→юм уу
   const q = lower.match(/^(.+?)(уу|үү|юу|юү)$/)
@@ -271,7 +275,7 @@ function suggest(word, fast = false) {
   }
   // Хоёр үгийг нийлүүлж бичсэн: сайнбайна→сайн байна. Хоёр хэсэг хоёулаа түгээмэл байх ёстой,
   // мөн ойрын нэг үгийн засвар олдоогүй үед л
-  const nearSingle = [...cands.keys()].some((c) => !c.includes(' ') && wdist(lower, c.toLowerCase()) <= 0.6)
+  const nearSingle = swapHits.length > 0 || [...cands.keys()].some((c) => !c.includes(' ') && wdist(lower, c.toLowerCase()) <= 0.6)
   if (lower.length >= 6 && !nearSingle) {
     let bestSplit = null, bestF = 0
     for (let i = 2; i <= lower.length - 2; i++) {
@@ -287,6 +291,9 @@ function suggest(word, fast = false) {
   if (best() > 0.7 && lower.length >= 4) {
     for (const v of cheapEdits(lower)) for (const v2 of cheapEdits(v)) if (FREQ.has(v2)) add(v2)
   }
+  // Урт дагавартай хэлбэр (коронавигустэй, зорчхигүй) давтамжийн жагсаалтад байдаггүй тул
+  // ойрын санал олдоогүй үед л бүх нэг алхмын засварыг Hunspell-ээр шалгана (удаан тул ховор)
+  if (!fast && best() > 0.9) for (const v of edits1(lower)) if (!cands.has(v) && spell(v)) add(v)
   // Hunspell-ийн өөрийн suggest-ийг ашиглахгүй: удаан (100-500 мс) бөгөөд ойрын үг байхгүй үед
   // хиймэл үгс санал болгодог. Санал олдохгүй бол "Санал олдсонгүй" гэж харуулна.
   r = pickSuggestions(cands, lower)
