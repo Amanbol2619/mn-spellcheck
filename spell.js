@@ -18,6 +18,35 @@ const FREQ = loadTsv('./data/freq.tsv')
 const KNOWN = loadTsv('./data/known.tsv')
 const FREQ_W = +(process.env.FREQ_W ?? 0.15)
 
+// Бодит үгтэй давхцсан алдаа (хол→хоол, бух→бүх): вэб текстийн хөрш үгийн тоогоор шийднэ
+// data/context.tsv: P a b (a-г b гэж андуурч бичдэг), U w n, L өмнөх w n, R w дараах n
+const PAIRS = new Map(), CTX = new Map()
+if (fs.existsSync(new URL('./data/context.tsv', import.meta.url))) {
+  for (const l of fs.readFileSync(new URL('./data/context.tsv', import.meta.url), 'utf8').split('\n')) {
+    const f = l.split('\t')
+    if (f[0] === 'P') { if (!PAIRS.has(f[1])) PAIRS.set(f[1], []); PAIRS.get(f[1]).push(f[2]) }
+    else if (f[0] === 'U') CTX.set('U ' + f[1], +f[2])
+    else if (f.length === 4) CTX.set(f[0] + ' ' + f[1] + ' ' + f[2], +f[3])
+  }
+}
+const CTX_T = +(process.env.CTX_T ?? 30), CTX_E = +(process.env.CTX_E ?? 20)
+function contextAlt(w, p, n) {
+  const alts = PAIRS.get(w)
+  if (!alts) return null
+  const sc = (x) => {
+    const u = CTX.get('U ' + x) ?? 0
+    const l = CTX.get('L ' + p + ' ' + x) ?? 0, r = CTX.get('R ' + x + ' ' + n) ?? 0
+    return { s: Math.log(l + 0.5) + Math.log(r + 0.5) - Math.log(u + 1), e: l + r }
+  }
+  const own = sc(w)
+  let best = null, bestS = own.s + Math.log(CTX_T)
+  for (const b of alts) {
+    const o = sc(b)
+    if (o.e >= CTX_E && o.s >= bestS) { best = b; bestS = o.s }
+  }
+  return best
+}
+
 const factory = await loadModule()
 const aff = factory.mountBuffer(dict.aff, 'mn.aff')
 const dic = factory.mountBuffer(dict.dic, 'mn.dic')
@@ -397,6 +426,14 @@ const LATIN = { a: 'а', c: 'с', e: 'е', o: 'о', p: 'р', x: 'х', y: 'у', A
 const CYR = /[А-Яа-яЁёӨөҮү]/
 const LAT = /[A-Za-z]/
 const WORD_RE = /[А-Яа-яЁёӨөҮүA-Za-z0-9]+(?:[-‑][А-Яа-яЁёӨөҮүA-Za-z0-9]+)*/g
+const CYRW = /^[А-Яа-яЁёӨөҮү]+$/
+const CHAT_ABBR = {
+  'бн': 'байна', 'бна': 'байна', 'бнуу': 'байна уу', 'бгаа': 'байгаа', 'бгаад': 'байгаад', 'бсан': 'байсан',
+  'бх': 'байх', 'бхгүй': 'байхгүй', 'бхаа': 'байхаа', 'бдаг': 'байдаг', 'бйна': 'байна', 'бйгаа': 'байгаа',
+  'мэдкү': 'мэдэхгүй', 'мэдкүй': 'мэдэхгүй', 'мэдэхгүээ': 'мэдэхгүй ээ',
+  'хд': 'хэд', 'сн': 'сайн', 'ок': 'за', 'оки': 'за', 'тгээд': 'тэгээд', 'тгвэл': 'тэгвэл', 'тгэхээр': 'тэгэхээр',
+  'ямр': 'ямар', 'юмуу': 'юм уу',
+}
 const AFTER_SENT_END = /(^|[.!?…:;"«»(\n]\s*)$/
 
 // Нэг хүсэлтэд удаан санал хайх хугацааны хязгаар (мс)
@@ -407,7 +444,14 @@ export function check(text, ignore = []) {
   const ignoreSet = new Set(ignore.map((w) => w.toLowerCase()))
   const issues = []
   let prev = null
-  for (const m of text.matchAll(WORD_RE)) {
+  const toks = [...text.matchAll(WORD_RE)]
+  // хөрш үг: нэг мөрөнд, зөвхөн кирилл (вэб текстийг тоолсонтой ижил)
+  const nb = (k) => {
+    const t = toks[k]
+    return t && CYRW.test(t[0]) ? t[0].toLowerCase() : null
+  }
+  for (let k = 0; k < toks.length; k++) {
+    const m = toks[k]
     const word = m[0]
     const start = m.index, end = start + word.length
     const lower = word.toLowerCase()
@@ -431,6 +475,12 @@ export function check(text, ignore = []) {
     }
 
     if (word.length === 1) continue // нэрийн эхний үсэг, жагсаалтын "в)"
+    // Чатын товчлол: бн→байна, бгаа→байгаа
+    const ab = CHAT_ABBR[lower]
+    if (ab && word[0] === lower[0]) {
+      issues.push({ start, end, word, type: 'spelling', message: 'Товчилсон бичлэг', suggestions: [ab] })
+      continue
+    }
     if (/[-‑]$/.test(text.slice(Math.max(0, start - 1), start))) continue // "Монгол"-ыг, (...)-ээс
 
     const parts = word.split(/[-‑]/)
@@ -442,7 +492,13 @@ export function check(text, ignore = []) {
     if (spell(word)) {
       // Толь зөвшөөрдөг ч бодит хэрэглээнд гардаггүй, маш түгээмэл үгтэй ойрхон үг: агарын→агаарын
       const alt = parts.length === 1 && (word[0] === lower[0] || (atStart && word.slice(1) === lower.slice(1))) && suspicious(lower)
-      if (alt) issues.push({ start, end, word, type: 'suspect', message: `“${matchCase(word, alt)}” гэж бичих үү?`, suggestions: [matchCase(word, alt)] })
+      if (alt) { issues.push({ start, end, word, type: 'suspect', message: `“${matchCase(word, alt)}” гэж бичих үү?`, suggestions: [matchCase(word, alt)] }); continue }
+      if (PAIRS.has(lower) && parts.length === 1) {
+        const before = k > 0 && !/\n/.test(text.slice(toks[k - 1].index + toks[k - 1][0].length, start)) ? nb(k - 1) : null
+        const after = k + 1 < toks.length && !/\n/.test(text.slice(end, toks[k + 1].index)) ? nb(k + 1) : null
+        const c = contextAlt(lower, before ?? '<s>', after ?? '</s>')
+        if (c) issues.push({ start, end, word, type: 'suspect', message: `Энд “${matchCase(word, c)}” гэх үү?`, suggestions: [matchCase(word, c)] })
+      }
       continue
     }
     if (parts.length > 1 && parts.every((p) => spell(p))) continue
