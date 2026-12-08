@@ -1,0 +1,15 @@
+# Render-ийн үнэгүй сервер 15 минут хүсэлтгүй бол унтдаг. 10 минут тутам сэрээж байна.
+# GitHub-ийн cron заримдаа хэдэн минут хоцордог тул хааяа унтаж магадгүй.
+name: keep-awake
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping
+        run: curl -sS --max-time 90 --retry 2 https://mn-spellcheck.onrender.com/api/health
