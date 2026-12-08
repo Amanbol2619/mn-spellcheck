@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API ба npm сан — Зөв бичиг</title>
+<style>
+  :root { --bg: #f6f5f1; --panel: #fff; --ink: #1d1d1b; --muted: #6b6a65; --line: #e4e2db; --accent: #1f5fbf;
+    --font: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; --mono: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); line-height: 1.55; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 22px 20px 60px; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+  header h1 { font-size: 22px; margin: 0; }
+  header a { color: var(--accent); font-size: 14px; }
+  h2 { font-size: 18px; margin: 30px 0 8px; }
+  h3 { font-size: 15px; margin: 20px 0 6px; }
+  p, li { font-size: 15px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 12px 0; }
+  pre { background: #1d1d1b; color: #f3f1ea; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font: 13px/1.5 var(--mono); margin: 8px 0; }
+  code { font-family: var(--mono); font-size: 13px; background: #efede6; padding: 1px 5px; border-radius: 4px; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .try { display: flex; gap: 8px; margin-top: 8px; }
+  .try input { flex: 1; font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .try button { font: inherit; font-size: 14px; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>API ба npm сан</h1><a href="/">← Алдаа шалгагч руу</a></header>
+<p>Монгол хэлний зөв бичгийн шалгагчийг өөрийн сайт, апп, системдээ хоёр янзаар ашиглаж болно: <b>вэб API</b> (суулгах шаардлагагүй) эсвэл <b>npm сан</b> (өөрийн сервер дээр, интернетгүй ажиллана).</p>
+
+<h2>1. Вэб API</h2>
+<div class="card">
+<h3>Текст шалгах</h3>
+<pre><code>POST https://mn-spellcheck.onrender.com/api/v1/check
+Content-Type: application/json
+
+{ "text": "Өнөдөр би сургуль руу явлаа", "ignore": ["Батаа"] }</code></pre>
+<p>Хариу:</p>
+<pre><code>{
+  "issues": [
+    { "start": 0, "end": 6, "word": "Өнөдөр", "type": "spelling",
+      "message": "Үсгийн алдаатай байж магадгүй", "suggestions": ["Өнөөдөр", "Өндөр"] },
+    { "start": 10, "end": 17, "word": "сургуль", "type": "spelling",
+      "message": "Үсгийн алдаатай байж магадгүй", "suggestions": ["сургууль"] }
+  ],
+  "ms": 3
+}</code></pre>
+<table>
+<tr><th>Талбар</th><th>Утга</th></tr>
+<tr><td><code>text</code></td><td>Шалгах текст, 50,000 тэмдэгт хүртэл</td></tr>
+<tr><td><code>ignore</code></td><td>Алдаа гэж тооцохгүй үгс (хэрэглэгчийн толь), заавал биш</td></tr>
+<tr><td><code>start</code>, <code>end</code></td><td>Үгийн байрлал (JavaScript string index)</td></tr>
+<tr><td><code>type</code></td><td><code>spelling</code> алдаа · <code>suspect</code> толинд байгаа ч буруу байх магадлалтай · <code>name</code> толинд байхгүй нэр · <code>repeat</code> давхардсан үг · <code>latin</code> кирилл үгэнд латин үсэг</td></tr>
+<tr><td><code>suggestions</code></td><td>Засварын санал, эхнийх нь хамгийн магадлалтай. <code>repeat</code>-ийн хоосон санал нь “устгах” гэсэн үг</td></tr>
+</table>
+
+<h3>Нэг үг шалгах</h3>
+<pre><code>GET https://mn-spellcheck.onrender.com/api/v1/suggest?word=мунгу
+
+{ "word": "мунгу", "correct": false, "type": "spelling", "suggestions": ["мөнгө"] }</code></pre>
+<div class="try"><input id="w" value="мунгу" aria-label="Шалгах үг"><button id="go">Турших</button></div>
+<pre id="out" hidden></pre>
+
+<h3>JavaScript жишээ</h3>
+<pre><code>const r = await fetch('https://mn-spellcheck.onrender.com/api/v1/check', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ text: 'Сайнбайна уу' })
+})
+const { issues } = await r.json()</code></pre>
+
+<h3>Python жишээ</h3>
+<pre><code>import requests
+r = requests.post('https://mn-spellcheck.onrender.com/api/v1/check', json={'text': 'Сайнбайна уу'})
+print(r.json()['issues'])</code></pre>
+
+<p class="muted">Хязгаар: нэг IP-ээс минутад 120 хүсэлт. Бусад домэйноос (CORS) шууд дуудаж болно. Үнэгүй сервер тул удаан идэвхгүй байсны дараах эхний хүсэлт 30–50 секунд хүлээлгэж болно. Их хэмжээгээр ашиглах бол доорх npm санг өөрийн сервер дээр ажиллуулна уу.</p>
+</div>
+
+<h2>2. npm сан</h2>
+<div class="card">
+<pre><code>npm install mongolian-spellcheck</code></pre>
+<pre><code>import { check, suggest, spell } from 'mongolian-spellcheck'
+
+check('Өнөдөр би сургуль руу явлаа')   // API-тай ижил issues массив
+suggest('мунгу')                     // ['мөнгө']
+spell('мөнгө')                       // true</code></pre>
+<p>Командын мөрөөс:</p>
+<pre><code>npx mongolian-spellcheck "Өнөдөр би сургуль руу явлаа"
+npx mongolian-spellcheck --json file.txt</code></pre>
+<p class="muted">Node.js 20+, ES module. Интернетгүй, өөрийн сервер дээр ажилладаг тул хязгааргүй.</p>
+</div>
+
+<h2>Нууцлал</h2>
+<p>API-д илгээсэн текстийг хадгалахгүй. Вэб хуудсан дээр засвар сонгох, алгасах, толинд нэмэх үед зөвхөн тухайн нэг үг, сонголтыг нэргүйгээр хадгалж толь, дүрмээ сайжруулахад ашигладаг.</p>
+
+<h2>Эх сурвалж</h2>
+<p>Код: <a href="https://github.com/Amanbol2619/mn-spellcheck">github.com/Amanbol2619/mn-spellcheck</a>. Толь: <a href="https://zuv.bichig.dev">zuv.bichig.dev</a> (Hunspell mn_MN, LPPL-1.3c).</p>
+</div>
+<script>
+const go = async () => {
+  const out = document.getElementById('out')
+  out.hidden = false; out.textContent = '…'
+  try {
+    const r = await fetch('/api/v1/suggest?word=' + encodeURIComponent(document.getElementById('w').value.trim()))
+    out.textContent = JSON.stringify(await r.json(), null, 2)
+  } catch { out.textContent = 'Сервертэй холбогдож чадсангүй' }
+}
+document.getElementById('go').onclick = go
+document.getElementById('w').onkeydown = (e) => { if (e.key === 'Enter') go() }
+</script>
+</body>
+</html>

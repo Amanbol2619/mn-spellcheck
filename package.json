@@ -1,18 +1,51 @@
 {
-  "name": "mn-spellcheck",
+  "name": "mongolian-spellcheck",
   "version": "1.0.0",
-  "description": "Монгол хэлний зөв бичгийн шалгагч",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "description": "Монгол хэлний зөв бичгийн шалгагч: алдаа илрүүлж, засварын санал гаргана (Mongolian spell checker)",
   "type": "module",
+  "main": "./spell.js",
+  "exports": {
+    ".": "./spell.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "mongolian-spellcheck": "cli.js"
+  },
+  "files": [
+    "spell.js",
+    "cli.js",
+    "data/freq.tsv",
+    "data/known.tsv",
+    "data/context.tsv",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/bench.mjs"
+  },
+  "keywords": [
+    "mongolian",
+    "spellcheck",
+    "spell-checker",
+    "spelling",
+    "hunspell",
+    "mn",
+    "монгол",
+    "зөв бичиг"
+  ],
+  "author": "Amanbol2619",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Amanbol2619/mn-spellcheck.git"
+  },
+  "homepage": "https://mn-spellcheck.onrender.com",
+  "bugs": {
+    "url": "https://github.com/Amanbol2619/mn-spellcheck/issues"
+  },
   "dependencies": {
     "dictionary-mn": "^3.0.0",
-    "express": "^5.3.0",
     "hunspell-asm": "^4.0.2"
   },
   "engines": {
