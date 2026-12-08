@@ -41,14 +41,27 @@ function adjacent(a, b) {
   return Math.abs(p[1] - q[1]) <= 1 && Math.abs(p[0] - q[0]) <= 1.01
 }
 
-// Толинд дутуу байгаа, зөв бичигддэг үгс
-const EXTRA = new Set(['руу', 'рүү', 'интернэт', 'вэбсайт', 'имэйл', 'фэйсбүүк', 'ютуб', 'смартфон'])
+// Толинд дутуу байгаа, зөв бичигддэг үгс (ихэнх нь шинэ харь үг)
+const EXTRA = new Set(['руу', 'рүү', 'интернэт', 'вэбсайт', 'имэйл', 'фэйсбүүк', 'ютуб', 'смартфон',
+  'апп', 'чат', 'лайк', 'коммент', 'стори', 'тикток', 'ноутбук', 'блютүүт', 'селфи', 'стрийм', 'блогер',
+  'инфлюэнсер', 'купон', 'пост', 'онлайн', 'офлайн', 'линк', 'контент', 'стартап', 'подкаст', 'аккаунт',
+  'хэштэг', 'мэйл', 'гаджет', 'фолловер', 'вайбер', 'мессенжер', 'зум', 'вэбинар', 'ковид', 'шэйр', 'скрин',
+  'скриншот', 'тэг', 'лайв', 'фид', 'профайл'])
+// Харь үгэнд залгагдах түгээмэл дагавар: лайкаа, чатаар, блогерууд
+const EXTRA_SUFFIX = /^(.+?)(ын|ийн|ны|ний|ыг|ийг|д|т|аас|ээс|оос|өөс|аар|ээр|оор|өөр|тай|тэй|той|ууд|үүд|ийнхээ|ынхаа|аа|ээ|оо|өө|дэх|дах)$/
+// Харь үгнээс үйл үг: постлох, постлосон, шэйрлээрэй, лайклаагүй, чатлаж
+const EXTRA_VERB = /^(.+?)л[аэоө]?(х|ж|на|нэ|но|нө|сан|сэн|сон|сөн|аарай|ээрэй|оорой|өөрэй|аагүй|ээгүй|оогүй|өөгүй|аад|ээд|оод|өөд|ая|ье|ъя|ёо|чих|сон)$/
+function extraWord(lw) {
+  if (EXTRA.has(lw)) return true
+  const m = lw.match(EXTRA_SUFFIX) || lw.match(EXTRA_VERB)
+  return !!m && EXTRA.has(m[1])
+}
 
 const spellCache = new Map()
 function rawSpell(w) {
   let r = spellCache.get(w)
   if (r === undefined) {
-    r = EXTRA.has(w.toLowerCase()) || hs.spell(w)
+    r = extraWord(w.toLowerCase()) || hs.spell(w)
     if (spellCache.size > 300000) spellCache.clear()
     spellCache.set(w, r)
   }
@@ -173,21 +186,46 @@ function keyboardSwaps(w) {
 
 // Hunspell дагаварын дүрмээр "зөв" гэж үзсэн ч бодит хэрэглээнд байдаггүй хиймэл үгсийг
 // (очизно, хуудууд, Маргаг) харуулахгүй: бодит текстэд гардаг үгийг л санал болгоно
-function pickSuggestions(cands) {
+function pickSuggestions(cands, lower) {
   const sorted = [...cands.entries()].sort((a, b) => a[1] - b[1])
   if (!sorted.length) return []
   const freqOf = (w) => {
     const parts = w.toLowerCase().split(' ')
     return Math.min(...parts.map((p) => FREQ.get(p) ?? 0))
   }
-  const real = sorted.filter(([w]) => freqOf(w) > 0)
+  // Википедиад ховор ярианы хэлбэр (унтлаа, ирлээ) маш ойрын засвар бол давтамжгүй ч зөвшөөрнө
+  const near = (w) => !w.includes(' ') && wdist(lower, w.toLowerCase()) <= 0.35
+  const real = sorted.filter(([w]) => freqOf(w) > 0 || near(w))
   const pool = real.length ? real : sorted.slice(0, 2)
   const top = pool[0]
   const topFreq = freqOf(top[0])
   return pool
-    .filter(([w, s], i) => i === 0 || (s <= top[1] + 0.6 && freqOf(w) * 50 >= topFreq))
+    .filter(([w, s], i) => i === 0 || (s <= top[1] + 0.6 && (near(w) || freqOf(w) * 50 >= topFreq)))
     .slice(0, 4)
     .map(([w]) => w)
+}
+
+// Толь зөвшөөрдөг боловч 14 сая үгт нэг ч удаа (3-аас доош) гараагүй үгийн ойрын хувилбар
+// маш түгээмэл (SUSPECT_MIN+) бол тэр хувилбарыг буцаана
+const SUSPECT_MIN = +(process.env.SUSPECT_MIN ?? 100)
+const SUSPECT_RATIO = +(process.env.SUSPECT_RATIO ?? 200)
+const suspectCache = new Map()
+function suspicious(lower) {
+  if (lower.length < 4) return null
+  const own = FREQ.get(lower) ?? KNOWN.get(lower) ?? 0
+  if (own * SUSPECT_RATIO >= SUSPECT_MIN * 100) return null // хангалттай түгээмэл үг
+  if (suspectCache.has(lower)) return suspectCache.get(lower)
+  let bestW = null, bestF = Math.max(SUSPECT_MIN, own * SUSPECT_RATIO)
+  const tryW = (v, maxD = 0.5) => {
+    const f = FREQ.get(v)
+    if (v.length >= lower.length && f >= bestF && wdist(lower, v) <= maxD) { bestW = v; bestF = f }
+  }
+  for (const v of cheapEdits(lower)) tryW(v)
+  for (const v of keyboardSwaps(lower)) tryW(v)
+  for (const [re, rep] of SUFFIX_RULES) if (re.test(lower)) tryW(lower.replace(re, rep), 9)
+  if (suspectCache.size > 50000) suspectCache.clear()
+  suspectCache.set(lower, bestW)
+  return bestW
 }
 
 const suggestCache = new Map()
@@ -233,7 +271,7 @@ function suggest(word, fast = false) {
   }
   // Hunspell-ийн өөрийн suggest-ийг ашиглахгүй: удаан (100-500 мс) бөгөөд ойрын үг байхгүй үед
   // хиймэл үгс санал болгодог. Санал олдохгүй бол "Санал олдсонгүй" гэж харуулна.
-  r = pickSuggestions(cands)
+  r = pickSuggestions(cands, lower)
   if (suggestCache.size > 20000) suggestCache.clear()
   suggestCache.set(fast ? 'fast:' + word : word, r)
   return r
@@ -285,12 +323,16 @@ export function check(text, ignore = []) {
     if (parts[0].length > 1 && parts[0].length <= 6 && parts[0] === parts[0].toUpperCase()) continue
     if (parts.length > 1 && parts[0].length <= 3) continue
 
-    if (spell(word)) continue
+    if (spell(word)) {
+      // Толь зөвшөөрдөг ч бодит хэрэглээнд гардаггүй, маш түгээмэл үгтэй ойрхон үг: агарын→агаарын
+      const alt = parts.length === 1 && word[0] === lower[0] && suspicious(lower)
+      if (alt) issues.push({ start, end, word, type: 'suspect', message: `“${matchCase(word, alt)}” гэж бичих үү?`, suggestions: [matchCase(word, alt)] })
+      continue
+    }
     if (parts.length > 1 && parts.every((p) => spell(p))) continue
 
     const sugs = suggest(word, Date.now() - t0 > BUDGET_MS)
     const isCap = word[0] !== lower[0]
-    const sentenceStart = AFTER_SENT_END.test(text.slice(Math.max(0, start - 4), start))
     // Википедиад олон гардаг үг: ойрын санал нь илүү түгээмэл биш бол зөв гэж үзнэ
     const known = KNOWN.get(lower)
     if (known) {
@@ -301,8 +343,8 @@ export function check(text, ignore = []) {
         continue
       }
     }
-    // Өгүүлбэрийн дунд том үсгээр эхэлсэн, ойрын санал байхгүй үг бол нэр байх магадлалтай
-    if (isCap && !sentenceStart && !sugs.some((s) => wdist(lower, s.toLowerCase()) <= 0.7)) {
+    // Том үсгээр эхэлсэн, ойрын санал байхгүй үг бол нэр байх магадлалтай (өгүүлбэрийн эхэнд ч)
+    if (isCap && !sugs.some((s) => wdist(lower, s.toLowerCase()) <= 0.7)) {
       issues.push({ start, end, word, type: 'name', message: 'Толинд байхгүй нэр байж магадгүй', suggestions: sugs })
       continue
     }

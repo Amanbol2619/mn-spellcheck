@@ -41,6 +41,8 @@
   .backdrop mark.spelling { background: var(--errbg); }
   .backdrop mark.latin, .backdrop mark.repeat { border-bottom-color: var(--warn); background: var(--warnbg); }
   .backdrop mark.name { border-bottom: 2px dotted #9a978d; background: transparent; }
+  .backdrop mark.suspect { border-bottom: 2px dotted var(--warn); background: transparent; }
+  .issue.suspect .word { text-decoration: none; border-bottom: 2px dotted var(--warn); }
   .backdrop mark.active { outline: 2px solid var(--accent); outline-offset: 1px; }
 
   .pop { position: absolute; z-index: 3; min-width: 200px; max-width: 320px; background: #fff; border: 1px solid var(--line);
@@ -144,7 +146,7 @@ function issueBody(i, n) {
   const sugs = i.suggestions.length
     ? i.suggestions.map((s, k) => `<button data-n="${n}" data-s="${k}">${s === '' ? 'Устгах' : esc(s)}</button>`).join('')
     : '<span class="none">Санал олдсонгүй</span>'
-  const acts = (i.type === 'spelling' || i.type === 'name')
+  const acts = ['spelling', 'name', 'suspect'].includes(i.type)
     ? `<div class="acts"><button data-n="${n}" data-act="add">Толинд нэмэх</button><button data-n="${n}" data-act="skip">Алгасах</button></div>`
     : `<div class="acts"><button data-n="${n}" data-act="skip">Алгасах</button></div>`
   return `<div class="msg">${i.message}</div><div class="sugs">${sugs}</div>${acts}`
@@ -267,7 +269,7 @@ function onIssueClick(e) {
     const w = issue.word.toLowerCase()
     if (!userDict.includes(w)) userDict.push(w)
     localStorage.setItem(DICT_KEY, JSON.stringify(userDict))
-    issues = issues.filter((i) => !(i.type === 'spelling' || i.type === 'name') || i.word.toLowerCase() !== w)
+    issues = issues.filter((i) => !['spelling', 'name', 'suspect'].includes(i.type) || i.word.toLowerCase() !== w)
     activeIdx = -1; render(); renderDict()
   }
 }
