@@ -474,6 +474,34 @@ const AFTER_SENT_END = /(^|[.!?…:;"«»(\n]\s*)$/
 // Нэг хүсэлтэд удаан санал хайх хугацааны хязгаар (мс)
 const BUDGET_MS = 1500
 
+// Асуух сул үг: м, н, в-ийн ард бэ, бусад үед вэ (хэн бэ, юу вэ);
+// уу/үү үгийн эгшгийг дагана (явах уу, ирэх үү), хос эгшиг/й-ийн ард юу/юү (байгаа юу)
+const QPART = new Set(['бэ', 'вэ', 'уу', 'үү', 'юу', 'юү'])
+// Нийлмэл үг, гадаад үгэнд сул үг сүүлийн эгшгийг дагана (Сүрэнхор уу, компьютер үү); -гүй дагавар саармаг
+function harmony(w) {
+  for (const ch of [...w.replace(/х?гүй$/, '')].reverse()) {
+    if ('аоуяёю'.includes(ch)) return 'back'
+    if ('эөүе'.includes(ch)) return 'front'
+  }
+  return null // зөвхөн и (нь, бид): аль нь ч болно
+}
+function particleFix(pw, part, rest) {
+  if (part === 'бэ' || part === 'вэ') {
+    const want = /[мнв]$/.test(pw) ? 'бэ' : 'вэ'
+    return want !== part ? want : null
+  }
+  if (part === 'юу') return null // "юу" нь бас асуух төлөөний үг
+  // "уу" нь уух үйл үг ч байж болно (сүү уу), тиймээс зөвхөн асуултын тэмдэг эсвэл мөрийн төгсгөлийн өмнө
+  if (!(part === 'уу' ? /^[ \t]*\?/ : /^[ \t]*(\?|\r?\n|$)/).test(rest)) return null
+  const h = harmony(pw)
+  if (!h) return null
+  const vv = /[аэиоөуүыяеё][аэиоөуүыйь]$/.test(pw)
+  if (part === 'юү') return vv ? null : h === 'back' ? 'уу' : 'үү'
+  if (vv) return h === 'back' ? 'юу' : 'юү'
+  const want = h === 'back' ? 'уу' : 'үү'
+  return want !== part ? want : null
+}
+
 export function check(text, ignore = []) {
   const t0 = Date.now()
   const ignoreSet = new Set(ignore.map((w) => w.toLowerCase()))
@@ -498,6 +526,12 @@ export function check(text, ignore = []) {
     prev = { lower, end }
 
     if (ignoreSet.has(lower)) continue
+    if (QPART.has(lower) && k > 0) {
+      const p = toks[k - 1], pw = p[0].toLowerCase()
+      const fix = /^[ \t]+$/.test(text.slice(p.index + p[0].length, start)) && CYRW.test(pw) && particleFix(pw, lower, text.slice(end))
+      if (fix) issues.push({ start, end, word, type: 'spelling', message: 'Асуух сул үг', suggestions: [matchCase(word, fix)] })
+      continue
+    }
     if (/\d/.test(word)) continue // 1990-ээд, 5-нд, 2-р
     if (!CYR.test(word)) continue // латин үг
 
