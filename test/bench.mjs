@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { check } from '../spell.js'
 
-const lines = fs.readFileSync(new URL('./cases.txt', import.meta.url), 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#'))
+const lines = fs.readFileSync(new URL(process.env.CASES ?? './cases.txt', import.meta.url), 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#'))
 let n = 0, top1 = 0, top3 = 0, any = 0, missed = [], realWord = [], okFlagged = [], okTotal = 0
 let t = Date.now()
 for (const l of lines) {
