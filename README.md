@@ -2,6 +2,8 @@
 
 Монгол хэлний зөв бичгийн шалгагч. Алдаатай үгийг илрүүлж, засварын санал гаргана. Онлайн: https://mn-spellcheck.onrender.com
 
+**Mongolian spell checker** for Node.js (Cyrillic script). Detects misspellings, wrong case endings, merged words and real-word errors (хол → хоол), and suggests corrections that occur in real Mongolian text. Works offline; also available as a free web API.
+
 ```
 npm install mongolian-spellcheck
 ```

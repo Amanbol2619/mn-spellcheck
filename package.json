@@ -1,7 +1,7 @@
 {
   "name": "mongolian-spellcheck",
-  "version": "1.0.0",
-  "description": "Монгол хэлний зөв бичгийн шалгагч: алдаа илрүүлж, засварын санал гаргана (Mongolian spell checker)",
+  "version": "1.0.1",
+  "description": "Mongolian spell checker (Cyrillic): finds misspellings and suggests corrections. Монгол хэлний зөв бичгийн шалгагч",
   "type": "module",
   "main": "./spell.js",
   "exports": {
@@ -26,10 +26,20 @@
   },
   "keywords": [
     "mongolian",
+    "mongolian-spellcheck",
     "spellcheck",
+    "spellchecker",
     "spell-checker",
+    "spell",
     "spelling",
+    "typo",
+    "proofreading",
+    "cyrillic",
+    "mongolia",
+    "mongol",
+    "khalkha",
     "hunspell",
+    "nlp",
     "mn",
     "монгол",
     "зөв бичиг"
