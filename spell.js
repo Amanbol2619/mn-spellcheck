@@ -159,6 +159,37 @@ const SUFFIX_RULES = [
   [/ий$/, 'ийн'], [/ы$/, 'ын'], [/д$/, 'т'], [/т$/, 'д'],
 ]
 
+// у/ү, о/ө-г бүхэлд нь солих хувилбарууд (тус тусдаа ба хамтад нь)
+function keyboardSwaps(w) {
+  const out = new Set()
+  const variants = (s, a, b) => [s.replaceAll(a, b), s.replaceAll(b, a)]
+  for (const x of variants(w, 'у', 'ү')) {
+    out.add(x)
+    for (const y of variants(x, 'о', 'ө')) out.add(y)
+  }
+  out.delete(w)
+  return out
+}
+
+// Hunspell дагаварын дүрмээр "зөв" гэж үзсэн ч бодит хэрэглээнд байдаггүй хиймэл үгсийг
+// (очизно, хуудууд, Маргаг) харуулахгүй: бодит текстэд гардаг үгийг л санал болгоно
+function pickSuggestions(cands) {
+  const sorted = [...cands.entries()].sort((a, b) => a[1] - b[1])
+  if (!sorted.length) return []
+  const freqOf = (w) => {
+    const parts = w.toLowerCase().split(' ')
+    return Math.min(...parts.map((p) => FREQ.get(p) ?? 0))
+  }
+  const real = sorted.filter(([w]) => freqOf(w) > 0)
+  const pool = real.length ? real : sorted.slice(0, 2)
+  const top = pool[0]
+  const topFreq = freqOf(top[0])
+  return pool
+    .filter(([w, s], i) => i === 0 || (s <= top[1] + 0.6 && freqOf(w) * 50 >= topFreq))
+    .slice(0, 4)
+    .map(([w]) => w)
+}
+
 const suggestCache = new Map()
 function suggest(word, fast = false) {
   let r = suggestCache.get(word) ?? (fast ? suggestCache.get('fast:' + word) : undefined)
@@ -175,7 +206,12 @@ function suggest(word, fast = false) {
     if (!cands.has(key) || cands.get(key) > s) cands.set(key, s)
   }
   for (const v of confusionVariants(lower)) if (spell(v)) add(v)
-  for (const v of edits1(lower)) if (spell(v)) add(v)
+  // Орос гараар бичихэд бүх ү→у, ө→о болдог: хуухдууд→хүүхдүүд
+  for (const v of keyboardSwaps(lower)) if (spell(v)) add(v, -0.3)
+  // Hunspell-ээр шалгах нь шинэ үг бүрт удаан тул: магадлал өндөр засварыг Hunspell-ээр,
+  // бусад бүх нэг алхмын засварыг зөвхөн давтамжийн жагсаалтаас шалгана
+  for (const v of cheapEdits(lower)) if (spell(v)) add(v)
+  for (const v of edits1(lower)) if (FREQ.has(v)) add(v)
   // Дагаварын түгээмэл алдаа (андуурсан үсэгтэй хамт)
   for (const [re, rep] of SUFFIX_RULES) {
     if (!re.test(lower)) continue
@@ -184,13 +220,12 @@ function suggest(word, fast = false) {
   }
   const best = () => Math.min(Infinity, ...cands.values())
   // Хоёр алхмын засвар: зөвхөн монгол хэлэнд түгээмэл хямд алхмуудаар
-  if (!fast && best() > 0.7 && lower.length >= 4) {
-    for (const v of cheapEdits(lower)) for (const v2 of cheapEdits(v)) if (spell(v2)) add(v2)
+  if (best() > 0.7 && lower.length >= 4) {
+    for (const v of cheapEdits(lower)) for (const v2 of cheapEdits(v)) if (FREQ.has(v2)) add(v2)
   }
-  // Hunspell-ийн санал удаан тул өөрийн сайн санал олдоогүй үед л дуудна
-  if (!fast && (cands.size < 3 || best() > 0.9)) hs.suggest(lower).slice(0, 8).forEach((s, k) => add(s, 0.1 + k * 0.03))
-  const sorted = [...cands.entries()].sort((a, b) => a[1] - b[1])
-  r = sorted.filter(([, s]) => s <= sorted[0][1] + 1.2).slice(0, 6).map(([w]) => w)
+  // Hunspell-ийн өөрийн suggest-ийг ашиглахгүй: удаан (100-500 мс) бөгөөд ойрын үг байхгүй үед
+  // хиймэл үгс санал болгодог. Санал олдохгүй бол "Санал олдсонгүй" гэж харуулна.
+  r = pickSuggestions(cands)
   if (suggestCache.size > 20000) suggestCache.clear()
   suggestCache.set(fast ? 'fast:' + word : word, r)
   return r
