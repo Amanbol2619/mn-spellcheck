@@ -218,6 +218,14 @@ function suggest(word, fast = false) {
     const base = lower.replace(re, rep)
     for (const v of [base, ...confusionVariants(base)]) if (spell(v)) add(v, -0.3)
   }
+  // Асуух сул үгийг нийлүүлж бичсэн: байнуу→байна уу, сайнуу→сайн уу, юмуу→юм уу
+  const q = lower.match(/^(.+?)(уу|үү|юу|юү)$/)
+  if (q) {
+    const [, stem, part] = q
+    const opts = [stem, stem + 'а', stem + 'э', stem + 'о', stem + 'ө'].filter((s) => s.length > 1 && FREQ.has(s))
+    const s = opts.sort((a, b) => FREQ.get(b) - FREQ.get(a))[0]
+    if (s) add(s + ' ' + part, -1.5)
+  }
   const best = () => Math.min(Infinity, ...cands.values())
   // Хоёр алхмын засвар: зөвхөн монгол хэлэнд түгээмэл хямд алхмуудаар
   if (best() > 0.7 && lower.length >= 4) {
