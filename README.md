@@ -60,7 +60,7 @@ node test/fp.mjs <зөв текстийн хавтас>      # зөв текст
 
 ## Эх сурвалж
 
-- Толь: [dictionary-mn](https://www.npmjs.com/package/dictionary-mn) / [zuv.bichig.dev](https://zuv.bichig.dev) (Hunspell mn_MN, LPPL-1.3c), [hunspell-asm](https://www.npmjs.com/package/hunspell-asm)
+- Толь: [dictionary-mn](https://www.npmjs.com/package/dictionary-mn) / [zuv.bichig.dev](https://zuv.bichig.dev) (Hunspell mn_MN, LPPL-1.3c), [hunspell-asm](https://www.npmjs.com/package/hunspell-asm)-ийн WASM build (MIT, `vendor/` дотор хуулсан; Hunspell нь MPL-1.1/GPL-2.0/LGPL-2.1)
 - Үгийн давтамж: Монгол Википедиа, Leipzig Corpora (mon_news_2020), CC-100 вэб текст
 
 ## Холбоо барих
