@@ -1,0 +1,21 @@
+{
+  "name": "mn-spellcheck",
+  "version": "1.0.0",
+  "description": "Монгол хэлний зөв бичгийн шалгагч",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "dictionary-mn": "^3.0.0",
+    "express": "^5.3.0",
+    "hunspell-asm": "^4.0.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Зөв бичиг — монгол хэлний алдаа шалгагч</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #fff; --ink: #1d1d1b; --muted: #6b6a65; --line: #e4e2db;
+    --accent: #1f5fbf; --err: #d23b2f; --errbg: rgba(210, 59, 47, .14);
+    --warn: #c27a00; --warnbg: rgba(194, 122, 0, .16);
+    --font: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); }
+  header { max-width: 1180px; margin: 0 auto; padding: 22px 20px 8px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  header h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 12px 20px 40px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  .editor-card { display: flex; flex-direction: column; min-height: 520px; }
+  .toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .toolbar .stats { margin-left: auto; font-size: 13px; color: var(--muted); }
+  button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 6px 11px; cursor: pointer; }
+  button:hover { border-color: #c9c6bc; background: #faf9f6; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #194f9f; }
+
+  .editor { position: relative; flex: 1; }
+  .editor textarea, .editor .backdrop {
+    position: absolute; inset: 0; margin: 0; padding: 18px 20px; border: 0;
+    font: 17px/1.7 var(--font); white-space: pre-wrap; overflow-wrap: break-word; word-wrap: break-word;
+    overflow-y: auto; letter-spacing: normal;
+  }
+  .editor .backdrop { color: transparent; pointer-events: none; scrollbar-width: none; }
+  .editor .backdrop::-webkit-scrollbar { display: none; }
+  .editor textarea { background: transparent; color: var(--ink); resize: none; outline: none; z-index: 1; }
+  .backdrop mark { color: transparent; border-radius: 2px; background: transparent; border-bottom: 2px solid var(--err); }
+  .backdrop mark.spelling { background: var(--errbg); }
+  .backdrop mark.latin, .backdrop mark.repeat { border-bottom-color: var(--warn); background: var(--warnbg); }
+  .backdrop mark.active { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  aside { display: flex; flex-direction: column; gap: 12px; }
+  .side-head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+  .side-head b { font-size: 14px; }
+  .count { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--errbg); color: var(--err); font-weight: 600; }
+  .count.ok { background: #e3f3e6; color: #1f7a35; }
+  .issues { max-height: 600px; overflow-y: auto; padding: 8px; }
+  .empty { padding: 26px 14px; text-align: center; color: var(--muted); font-size: 14px; }
+  .issue { padding: 10px 12px; border-radius: 9px; border: 1px solid transparent; cursor: pointer; }
+  .issue + .issue { margin-top: 4px; }
+  .issue:hover, .issue.active { background: #f7f6f2; border-color: var(--line); }
+  .issue .word { font-weight: 600; text-decoration: line-through; text-decoration-color: var(--err); }
+  .issue.latin .word, .issue.repeat .word { text-decoration-color: var(--warn); }
+  .issue .msg { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
+  .sugs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sugs button { padding: 4px 10px; color: var(--accent); font-weight: 600; border-color: #cfdcf2; background: #f2f6fd; }
+  .sugs button:hover { background: #e4edfb; }
+  .sugs .none { font-size: 12px; color: var(--muted); }
+  .issue .acts { margin-top: 8px; display: flex; gap: 6px; }
+  .issue .acts button { font-size: 12px; padding: 3px 8px; color: var(--muted); }
+
+  .info { padding: 12px 14px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .info b { color: var(--ink); }
+  .dict-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .dict-list span { background: #f1f0eb; border-radius: 6px; padding: 2px 6px; font-size: 12px; color: var(--ink); cursor: pointer; }
+  .dict-list span:hover { text-decoration: line-through; }
+  .status { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Зөв бичиг</h1>
+  <p>Монгол хэлний үсгийн алдаа шалгагч. Бичих явцад алдааг шууд олно.</p>
+</header>
+<main>
+  <section class="card editor-card">
+    <div class="toolbar">
+      <button class="primary" id="copyBtn">Хуулах</button>
+      <button id="clearBtn">Цэвэрлэх</button>
+      <button id="sampleBtn">Жишээ</button>
+      <span class="stats" id="stats">0 үг</span>
+    </div>
+    <div class="editor">
+      <div class="backdrop" id="backdrop" aria-hidden="true"></div>
+      <textarea id="text" spellcheck="false" placeholder="Энд текстээ бичих эсвэл буулгана уу…"></textarea>
+    </div>
+  </section>
+  <aside>
+    <div class="card">
+      <div class="side-head"><b>Засах зүйлс</b><span class="count ok" id="count">0</span></div>
+      <div class="issues" id="issues"><div class="empty">Текст оруулахад алдаа энд харагдана.</div></div>
+    </div>
+    <div class="card info">
+      <b>Миний толь</b> <span class="status">(энэ хөтөч дээр хадгалагдана)</span>
+      <div class="dict-list" id="dictList"></div>
+      <div id="dictEmpty">Нэр, нэр томьёо зэргийг “Толинд нэмэх” дарж нэмнэ.</div>
+    </div>
+    <div class="info">Толь бичиг: <a href="https://zuv.bichig.dev" target="_blank" rel="noopener">zuv.bichig.dev</a> (Hunspell mn_MN, LPPL). <span class="status" id="timing"></span></div>
+  </aside>
+</main>
+<script>
+const $ = (id) => document.getElementById(id)
+const ta = $('text'), backdrop = $('backdrop'), issuesEl = $('issues')
+const DICT_KEY = 'mn-spell-dict', TEXT_KEY = 'mn-spell-text'
+let userDict = JSON.parse(localStorage.getItem(DICT_KEY) || '[]')
+let skipped = new Set()
+let issues = [], activeIdx = -1, timer = null, reqId = 0
+
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
+
+function visibleIssues() {
+  return issues.filter((i) => !skipped.has(i.start + ':' + i.word))
+}
+
+function renderBackdrop() {
+  const text = ta.value
+  let html = '', pos = 0
+  visibleIssues().forEach((i, n) => {
+    if (i.start < pos) return
+    html += esc(text.slice(pos, i.start))
+    html += `<mark class="${i.type}${n === activeIdx ? ' active' : ''}">${esc(text.slice(i.start, i.end))}</mark>`
+    pos = i.end
+  })
+  // Төгсгөлийн шинэ мөрийг textarea-тай тэнцүүлэх
+  backdrop.innerHTML = html + esc(text.slice(pos)) + '\n'
+  backdrop.scrollTop = ta.scrollTop
+}
+
+function renderIssues() {
+  const list = visibleIssues()
+  const c = $('count')
+  c.textContent = list.length
+  c.classList.toggle('ok', list.length === 0)
+  if (!ta.value.trim()) { issuesEl.innerHTML = '<div class="empty">Текст оруулахад алдаа энд харагдана.</div>'; return }
+  if (!list.length) { issuesEl.innerHTML = '<div class="empty">Алдаа олдсонгүй 👍</div>'; return }
+  issuesEl.innerHTML = list.map((i, n) => {
+    const sugs = i.suggestions.length
+      ? i.suggestions.map((s, k) => `<button data-n="${n}" data-s="${k}">${s === '' ? 'Устгах' : esc(s)}</button>`).join('')
+      : '<span class="none">Санал олдсонгүй</span>'
+    const acts = i.type === 'spelling'
+      ? `<div class="acts"><button data-n="${n}" data-act="add">Толинд нэмэх</button><button data-n="${n}" data-act="skip">Алгасах</button></div>`
+      : `<div class="acts"><button data-n="${n}" data-act="skip">Алгасах</button></div>`
+    return `<div class="issue ${i.type}${n === activeIdx ? ' active' : ''}" data-n="${n}">
+      <div class="word">${esc(i.word.trim())}</div><div class="msg">${i.message}</div>
+      <div class="sugs">${sugs}</div>${acts}</div>`
+  }).join('')
+}
+
+function renderStats() {
+  const words = (ta.value.match(/[^\s]+/g) || []).length
+  $('stats').textContent = `${words} үг · ${ta.value.length} тэмдэгт`
+}
+
+function renderDict() {
+  $('dictList').innerHTML = userDict.map((w) => `<span title="Хасах" data-w="${esc(w)}">${esc(w)}</span>`).join('')
+  $('dictEmpty').style.display = userDict.length ? 'none' : ''
+}
+
+function render() { renderBackdrop(); renderIssues(); renderStats() }
+
+async function runCheck() {
+  const text = ta.value, id = ++reqId
+  localStorage.setItem(TEXT_KEY, text)
+  if (!text.trim()) { issues = []; render(); return }
+  try {
+    const r = await fetch('/api/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ignore: userDict }) })
+    const data = await r.json()
+    if (id !== reqId || text !== ta.value) return // хуучирсан хариу
+    if (!r.ok) { issuesEl.innerHTML = `<div class="empty">${esc(data.error || 'Алдаа гарлаа')}</div>`; return }
+    issues = data.issues
+    activeIdx = -1
+    $('timing').textContent = `· ${data.ms} мс`
+    render()
+  } catch {
+    if (id === reqId) issuesEl.innerHTML = '<div class="empty">Сервертэй холбогдож чадсангүй.</div>'
+  }
+}
+
+function schedule(delay = 450) { clearTimeout(timer); timer = setTimeout(runCheck, delay) }
+
+function replaceAt(issue, replacement) {
+  const text = ta.value
+  if (text.slice(issue.start, issue.end) !== issue.word) return runCheck()
+  ta.value = text.slice(0, issue.start) + replacement + text.slice(issue.end)
+  const delta = replacement.length - (issue.end - issue.start)
+  // Бусад алдааны байрлалыг шилжүүлж, хариу ирэх хүртэл харагдсаар байна
+  issues = issues.filter((i) => i !== issue).map((i) => i.start > issue.start ? { ...i, start: i.start + delta, end: i.end + delta } : i)
+  activeIdx = -1
+  render()
+  schedule(150)
+}
+
+function focusIssue(n) {
+  const i = visibleIssues()[n]
+  if (!i) return
+  activeIdx = n
+  render()
+  ta.focus()
+  ta.setSelectionRange(i.start, i.end)
+  // Сонгосон үг харагдахуйц гүйлгэх
+  const mark = backdrop.querySelector('mark.active')
+  if (mark) ta.scrollTop = Math.max(0, mark.offsetTop - ta.clientHeight / 3)
+  backdrop.scrollTop = ta.scrollTop
+}
+
+ta.addEventListener('input', () => { renderStats(); schedule() })
+ta.addEventListener('scroll', () => { backdrop.scrollTop = ta.scrollTop })
+// Курсор байгаа алдааг баруун талд идэвхжүүлэх
+ta.addEventListener('click', () => {
+  const p = ta.selectionStart
+  const n = visibleIssues().findIndex((i) => p >= i.start && p <= i.end)
+  if (n !== activeIdx) { activeIdx = n; renderBackdrop(); renderIssues(); issuesEl.querySelector('.issue.active')?.scrollIntoView({ block: 'nearest' }) }
+})
+
+issuesEl.addEventListener('click', (e) => {
+  const btn = e.target.closest('button'), card = e.target.closest('.issue')
+  if (!card) return
+  const n = +card.dataset.n, issue = visibleIssues()[n]
+  if (!btn) return focusIssue(n)
+  if (btn.dataset.s !== undefined) return replaceAt(issue, issue.suggestions[+btn.dataset.s])
+  if (btn.dataset.act === 'skip') { skipped.add(issue.start + ':' + issue.word); activeIdx = -1; render() }
+  if (btn.dataset.act === 'add') {
+    const w = issue.word.toLowerCase()
+    if (!userDict.includes(w)) userDict.push(w)
+    localStorage.setItem(DICT_KEY, JSON.stringify(userDict))
+    issues = issues.filter((i) => i.type !== 'spelling' || i.word.toLowerCase() !== w)
+    activeIdx = -1; render(); renderDict()
+  }
+})
+
+$('dictList').addEventListener('click', (e) => {
+  const w = e.target.dataset.w
+  if (!w) return
+  userDict = userDict.filter((x) => x !== w)
+  localStorage.setItem(DICT_KEY, JSON.stringify(userDict))
+  renderDict(); runCheck()
+})
+
+$('copyBtn').onclick = async () => {
+  await navigator.clipboard.writeText(ta.value)
+  $('copyBtn').textContent = 'Хуулсан ✓'
+  setTimeout(() => ($('copyBtn').textContent = 'Хуулах'), 1200)
+}
+$('clearBtn').onclick = () => { ta.value = ''; skipped.clear(); issues = []; render(); localStorage.removeItem(TEXT_KEY); ta.focus() }
+$('sampleBtn').onclick = () => {
+  ta.value = 'Монгол улсын эдийн засгийн хогжил сүүлийн жилүүдэд эрчимтэй байна байна. Гэрын хунээс сургуль руу oчлоо.\n\nМУИС-ийн оюутнууд Улаанбаатар хотод зохион байгуулагдсан уралдаанд амжилттай оролцжээ.'
+  skipped.clear(); render(); runCheck()
+}
+
+ta.value = localStorage.getItem(TEXT_KEY) || ''
+renderDict(); render()
+if (ta.value) runCheck()
+</script>
+</body>
+</html>
