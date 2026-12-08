@@ -34,7 +34,7 @@
     "монгол",
     "зөв бичиг"
   ],
-  "author": "Amanbol2619",
+  "author": "Amo <amanbolamo@gmail.com>",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -42,7 +42,8 @@
   },
   "homepage": "https://mn-spellcheck.onrender.com",
   "bugs": {
-    "url": "https://github.com/Amanbol2619/mn-spellcheck/issues"
+    "url": "https://github.com/Amanbol2619/mn-spellcheck/issues",
+    "email": "amanbolamo@gmail.com"
   },
   "dependencies": {
     "dictionary-mn": "^3.0.0",

@@ -61,4 +61,8 @@ node test/fp.mjs <зөв текстийн хавтас>      # зөв текст
 - Толь: [dictionary-mn](https://www.npmjs.com/package/dictionary-mn) / [zuv.bichig.dev](https://zuv.bichig.dev) (Hunspell mn_MN, LPPL-1.3c), [hunspell-asm](https://www.npmjs.com/package/hunspell-asm)
 - Үгийн давтамж: Монгол Википедиа, Leipzig Corpora (mon_news_2020), CC-100 вэб текст
 
+## Холбоо барих
+
+Санал хүсэлт, алдаа, хамтран ажиллах: Amo, amanbolamo@gmail.com
+
 MIT лиценз (код). Толь нь тусдаа багц, өөрийн лицензтэй.
