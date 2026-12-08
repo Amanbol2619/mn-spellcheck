@@ -365,8 +365,9 @@ export function check(text, ignore = []) {
     // Том үсгээр эхэлсэн, ойрын санал байхгүй үг бол нэр байх магадлалтай (өгүүлбэрийн эхэнд ч)
     // Монгол нэр ихэвчлэн нийлмэл (Одонтуяа, Энхнасан) тул салгах санал нь зөвхөн "байна" шиг маш түгээмэл үгтэй бол л тооцно
     const splitClose = (s) => s.toLowerCase().replace(' ', '') === lower && (FREQ.get(s.toLowerCase().split(' ')[1]) ?? 0) >= 20000
-    if (isCap && !sugs.some((s) => splitClose(s) || (!s.includes(' ') && wdist(lower, s.toLowerCase()) <= 0.7))) {
-      issues.push({ start, end, word, type: 'name', message: 'Толинд байхгүй нэр байж магадгүй', suggestions: sugs })
+    const swaps = keyboardSwaps(lower)
+    if (isCap && !sugs.some((s) => splitClose(s) || swaps.has(s.toLowerCase()) || (!s.includes(' ') && wdist(lower, s.toLowerCase()) <= 0.7))) {
+      issues.push({ start, end, word, type: 'name', message: 'Толинд байхгүй нэр байж магадгүй', suggestions: sugs.filter((s) => !s.includes(' ')) })
       continue
     }
     issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: sugs })
