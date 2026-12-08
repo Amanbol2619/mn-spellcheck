@@ -1,5 +1,5 @@
 // Hunspell (WASM) + монгол хэлний алдааны онцлогт тохирсон санал эрэмбэлэлт
-import { loadModule } from 'hunspell-asm'
+import { loadHunspell } from './vendor/hunspell.mjs'
 import dict from 'dictionary-mn'
 import fs from 'node:fs'
 
@@ -56,7 +56,7 @@ function contextAlt(w, p, n) {
   return best
 }
 
-const factory = await loadModule()
+const factory = await loadHunspell()
 const aff = factory.mountBuffer(dict.aff, 'mn.aff')
 const dic = factory.mountBuffer(dict.dic, 'mn.dic')
 const hs = factory.create(aff, dic)
