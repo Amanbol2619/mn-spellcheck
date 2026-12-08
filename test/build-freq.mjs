@@ -7,7 +7,7 @@ const ok = [], known = []
 for (const l of fs.readFileSync(process.argv[2], 'utf8').split('\n')) {
   const [w, n] = l.split('\t')
   if (!w || +n < 3 || w.length < 2 || w.length > 40) continue
-  if (spell(w)) ok.push(`${w}\t${n}`)
+  if (spell(w) || spell(w[0].toUpperCase() + w.slice(1))) ok.push(`${w}\t${n}`)
   else if (+n >= 15) known.push(`${w}\t${n}`)
 }
 fs.writeFileSync('data/freq.tsv', ok.join('\n') + '\n')
