@@ -1,0 +1,43 @@
+#!/usr/bin/env node
+// mongolian-spellcheck [--json] [файл | "текст"]   (аргументгүй бол stdin-ээс уншина)
+import fs from 'node:fs'
+import { check } from './spell.js'
+
+const args = process.argv.slice(2)
+const json = args.includes('--json')
+const rest = args.filter((a) => a !== '--json')
+
+if (rest.includes('-h') || rest.includes('--help')) {
+  console.log(`Монгол хэлний зөв бичгийн шалгагч
+
+  mongolian-spellcheck "Өнөдөр би сургуль руу явлаа"
+  mongolian-spellcheck file.txt
+  cat file.txt | mongolian-spellcheck
+  --json   үр дүнг JSON-оор хэвлэх`)
+  process.exit(0)
+}
+
+let text
+if (rest.length === 1 && fs.existsSync(rest[0])) text = fs.readFileSync(rest[0], 'utf8')
+else if (rest.length) text = rest.join(' ')
+else text = fs.readFileSync(0, 'utf8')
+
+const issues = check(text)
+if (json) {
+  console.log(JSON.stringify(issues, null, 2))
+} else {
+  // мөр, баганын дугаартай
+  const lineStarts = [0]
+  for (let i = 0; i < text.length; i++) if (text[i] === '\n') lineStarts.push(i + 1)
+  const where = (pos) => {
+    let l = 0
+    while (l + 1 < lineStarts.length && lineStarts[l + 1] <= pos) l++
+    return `${l + 1}:${pos - lineStarts[l] + 1}`
+  }
+  for (const i of issues) {
+    const sugs = i.suggestions.length ? ' → ' + i.suggestions.map((s) => s || '(устгах)').join(', ') : ''
+    console.log(`${where(i.start)}  ${i.word.trim()}  [${i.type}] ${i.message}${sugs}`)
+  }
+  if (!issues.length) console.log('Алдаа олдсонгүй')
+}
+process.exitCode = issues.some((i) => i.type !== 'name') ? 1 : 0

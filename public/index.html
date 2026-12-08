@@ -112,6 +112,8 @@
       <div id="dictEmpty">Нэр, нэр томьёо зэргийг “Толинд нэмэх” дарж нэмнэ.</div>
     </div>
     <div class="info">Толь бичиг: <a href="https://zuv.bichig.dev" target="_blank" rel="noopener">zuv.bichig.dev</a> (Hunspell mn_MN, LPPL). <span class="status" id="timing"></span></div>
+    <div class="info">Таны текст хадгалагдахгүй. Засвар сонгох, алгасах, толинд нэмэх үед зөвхөн тухайн <b>үг</b> болон сонголтыг нэргүйгээр илгээж шалгагчийг сайжруулахад ашиглана.</div>
+    <div class="info"><a href="/api-docs">API ба npm сан</a>: өөрийн систем, сайтдаа ашиглах</div>
   </aside>
 </main>
 <script>
@@ -203,7 +205,7 @@ async function runCheck() {
   localStorage.setItem(TEXT_KEY, text)
   if (!text.trim()) { issues = []; render(); return }
   try {
-    const r = await fetch('/api/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ignore: userDict }) })
+    const r = await fetch('/api/v1/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ignore: userDict }) })
     const data = await r.json()
     if (id !== reqId || text !== ta.value) return // хуучирсан хариу
     if (!r.ok) { issuesEl.innerHTML = `<div class="empty">${esc(data.error || 'Алдаа гарлаа')}</div>`; return }
@@ -256,6 +258,22 @@ ta.addEventListener('click', () => {
 })
 ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') hidePop() })
 
+// Санал хүсэлт: зөвхөн нэг үг ба сонголт (бүтэн текст илгээхгүй), шалгагчийг сайжруулахад
+let fbQueue = [], fbTimer = null
+function feedback(type, issue, suggestion = '') {
+  if (!issue.word.trim() || /\s/.test(issue.word.trim())) return
+  fbQueue.push({ type, word: issue.word.trim(), suggestion, issue: issue.type })
+  clearTimeout(fbTimer)
+  fbTimer = setTimeout(flushFeedback, 3000)
+}
+function flushFeedback() {
+  if (!fbQueue.length) return
+  const body = JSON.stringify({ events: fbQueue.splice(0, 50) })
+  if (!navigator.sendBeacon?.('/api/v1/feedback', new Blob([body], { type: 'application/json' })))
+    fetch('/api/v1/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {})
+}
+addEventListener('pagehide', flushFeedback)
+
 function onIssueClick(e) {
   const btn = e.target.closest('button'), card = e.target.closest('.issue, .pop')
   if (!card) return
@@ -263,9 +281,14 @@ function onIssueClick(e) {
   if (!issue) return
   if (!btn) return focusIssue(n)
   hidePop()
-  if (btn.dataset.s !== undefined) return replaceAt(issue, issue.suggestions[+btn.dataset.s])
-  if (btn.dataset.act === 'skip') { skipped.add(issue.start + ':' + issue.word); activeIdx = -1; render() }
+  if (btn.dataset.s !== undefined) {
+    const sug = issue.suggestions[+btn.dataset.s]
+    if (issue.type !== 'repeat') feedback('accept', issue, sug)
+    return replaceAt(issue, sug)
+  }
+  if (btn.dataset.act === 'skip') { if (issue.type !== 'repeat') feedback('ignore', issue); skipped.add(issue.start + ':' + issue.word); activeIdx = -1; render() }
   if (btn.dataset.act === 'add') {
+    feedback('add', issue)
     const w = issue.word.toLowerCase()
     if (!userDict.includes(w)) userDict.push(w)
     localStorage.setItem(DICT_KEY, JSON.stringify(userDict))

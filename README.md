@@ -1,12 +1,64 @@
-# Зөв бичиг: монгол хэлний алдаа шалгагч (MVP)
+# mongolian-spellcheck
+
+Монгол хэлний зөв бичгийн шалгагч. Алдаатай үгийг илрүүлж, засварын санал гаргана. Онлайн: https://mn-spellcheck.onrender.com
+
+```
+npm install mongolian-spellcheck
+```
+
+```js
+import { check, suggest, spell } from 'mongolian-spellcheck'
+
+check('Өнөдөр би сургуль руу явлаа')
+// [
+//   { start: 0, end: 6, word: 'Өнөдөр', type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: ['Өнөөдөр', 'Өндөр'] },
+//   { start: 10, end: 17, word: 'сургуль', type: 'spelling', message: '…', suggestions: ['сургууль'] }
+// ]
+
+suggest('мунгу')   // ['мөнгө']
+spell('мөнгө')     // true
+check(text, ['Батаа'])  // 2 дахь аргумент: алдаа гэж тооцохгүй үгс (хэрэглэгчийн толь)
+```
+
+`type`: `spelling` алдаа · `suspect` толинд байгаа ч буруу байх магадлалтай · `name` толинд байхгүй нэр · `repeat` давхардсан үг · `latin` кирилл үгэнд латин үсэг.
+
+## Командын мөр
+
+```
+npx mongolian-spellcheck "Өнөдөр би сургуль руу явлаа"
+npx mongolian-spellcheck file.txt
+npx mongolian-spellcheck --json file.txt
+```
+
+## Вэб API
+
+Суулгахгүйгээр: `POST https://mn-spellcheck.onrender.com/api/v1/check` `{ "text": "…" }`. Дэлгэрэнгүй: https://mn-spellcheck.onrender.com/api-docs
+
+## Юуг барьдаг вэ
+
+- о/ө, у/ү, е/ё, и/й, ь/ъ андуурал, орос гараар бичсэн (хуухдууд → хүүхдүүд), латин зуршил (мунгу → мөнгө, иум → юм)
+- давхар үсэг, эгшиг дутуу/илүү (сургуль → сургууль, мэдэлэл → мэдээлэл)
+- нөхцөл, дагавар (хотийн → хотын, банкиний → банкны, эхлэнэ → эхэлнэ, уулзая → уулзъя)
+- нийлүүлж бичсэн үг (сайнбайна → сайн байна, гэрлүү → гэр лүү, хэзээч → хэзээ ч)
+- чатын товчлол (бн → байна, бгаа → байгаа), жижиг үсгээр бичсэн оноосон нэр (улаанбаатар → Улаанбаатар)
+- толинд байгаа ч бараг хэрэглэгддэггүй хэлбэр (агарын → агаарын)
+
+Зөвхөн бодит текстэд гардаг үгийг санал болгоно (зохиомол хэлбэр гаргахгүй).
+
+## Хөгжүүлэлт
 
 ```
 npm install
-npm start          # http://localhost:3000  (PORT env эсвэл `node server.js 3010`)
+npm start                                 # http://localhost:3000 (вэб + API)
+node test/bench.mjs                        # гараар бэлдсэн алдааны жагсаалт
+CASES=cases2.txt node test/bench.mjs       # тохируулгад ашиглаагүй жагсаалт (cases3-5 мөн)
+node test/synth.mjs <freq.tsv> 3000        # автоматаар алдаа оруулж шалгах
+node test/fp.mjs <зөв текстийн хавтас>      # зөв текстэд буруу тэмдэглэх хувь
 ```
 
-- `spell.js`: Hunspell (hunspell-asm, WASM) + `dictionary-mn` толь, дээр нь о/ө, у/ү, е/ё, и/й, ь/ъ, -ын/-ийн андуурлын дүрэм, латин үсэг холилдсон үг, давхар үг шалгана.
-- `server.js`: `POST /api/check { text, ignore[] }` → `{ issues: [{ start, end, word, type, message, suggestions }] }`
-- `public/index.html`: editor. Хэрэглэгчийн толь localStorage-д хадгалагдана.
+## Эх сурвалж
 
-Толь: https://zuv.bichig.dev (LPPL-1.3c).
+- Толь: [dictionary-mn](https://www.npmjs.com/package/dictionary-mn) / [zuv.bichig.dev](https://zuv.bichig.dev) (Hunspell mn_MN, LPPL-1.3c), [hunspell-asm](https://www.npmjs.com/package/hunspell-asm)
+- Үгийн давтамж: Монгол Википедиа, Leipzig Corpora (mon_news_2020), CC-100 вэб текст
+
+MIT лиценз (код). Толь нь тусдаа багц, өөрийн лицензтэй.
