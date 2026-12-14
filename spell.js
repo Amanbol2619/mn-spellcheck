@@ -797,7 +797,15 @@ export function check(text, ignore = []) {
     }
     issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: sugs })
   }
-  return issues
+  // Нэг текстэд хэд хэдэн удаа ижил бичигдсэн нэр (Уайтхид, Жуффре/Жуффрегийн/Жуффретэй) санаатай бичлэг тул тэмдэглэхгүй
+  const caps = toks.filter((t) => CYR.test(t[0]) && !LAT.test(t[0]) && t[0][0] !== t[0][0].toLowerCase()).map((t) => [t.index, t[0].toLowerCase()])
+  const pre = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i }
+  const sameName = (a, b) => a === b || pre(a, b) >= Math.max(4, Math.min(a.length, b.length) - 1)
+  return issues.filter((i) => {
+    if (i.type !== 'name' || i.word.includes(' ')) return true
+    const w = i.word.toLowerCase()
+    return !caps.some(([at, c]) => at !== i.start && sameName(w, c))
+  })
 }
 
 export { suggest, spell, wdist }
