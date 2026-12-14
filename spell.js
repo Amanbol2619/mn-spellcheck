@@ -29,6 +29,22 @@ if (fs.existsSync(new URL('./data/context.tsv', import.meta.url))) {
     else if (f.length === 4) CTX.set(f[0] + ' ' + f[1] + ' ' + f[2], +f[3])
   }
 }
+// data/latctx.tsv: латинаар ижил бичигддэг үгсийн (дуу/дүү, зуун/зүүн) хөрш үгийн тоо (мэдээ + Википедиа)
+const LATCTX = new Map()
+if (fs.existsSync(new URL('./data/latctx.tsv', import.meta.url))) {
+  for (const l of fs.readFileSync(new URL('./data/latctx.tsv', import.meta.url), 'utf8').split('\n')) {
+    const f = l.split('\t')
+    if (f[0] === 'U') LATCTX.set('U ' + f[1], +f[2])
+    else if (f.length === 4) LATCTX.set(f[0] + ' ' + f[1] + ' ' + f[2], +f[3])
+  }
+}
+// log P(c) + log P(p|c) + log P(n|c): аль хувилбар энэ хөршид илүү таарах вэ
+function latCtxScore(c, p, n) {
+  const u = LATCTX.get('U ' + c)
+  if (!u) return null
+  const l = LATCTX.get('L ' + p + ' ' + c) ?? 0, r = LATCTX.get('R ' + c + ' ' + n) ?? 0
+  return { s: Math.log(u) + Math.log((l + 0.2) / u) + Math.log((r + 0.2) / u), e: l + r }
+}
 const CTX_RARE = +(process.env.CTX_RARE ?? 50), CTX_T_RARE = +(process.env.CTX_T_RARE ?? 3)
 const CTX_T = +(process.env.CTX_T ?? 30), CTX_E = +(process.env.CTX_E ?? 20), CTX_S = +(process.env.CTX_S ?? 1.5) // тоологдоогүй (<3) хөршийн тоо
 let FREQ_TOTAL = 0
@@ -827,6 +843,17 @@ export function check(text, ignore = [], opts = {}) {
       if (lp) { latPrev = lp.split(' ').pop(); issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [lp] }); continue }
       let r = translit(word)
       // hiihu → хийх үү, ochihuu → очих уу: асуух сул үгийг наалдуулж бичсэн
+      // chamruu → чам руу, gerluu → гэр лүү
+      const dm = word.match(/^([A-Za-z]{3,}?)(ruu|luu)$/)
+      if (dm) {
+        const rs = translit(dm[1])
+        // хотруу (вэбд алдаатай бичсэн) → хот руу: салгасан нь хамаагүй түгээмэл бол
+        if (rs && rs.freq >= 100 && !rs.words[0].includes(' ') && (!r || r.freq * 20 < rs.freq)) {
+          const st = rs.words[0], h = harmony(st.toLowerCase()) ?? 'front'
+          const pt = (/[рл]$/.test(st) && !/л$/.test(st) ? 'л' : 'р') + (h === 'back' ? 'уу' : 'үү')
+          r = { words: [st + ' ' + pt], freq: rs.freq }
+        }
+      }
       const gm = !r && word.match(/^([A-Za-z]{3,}?)(uu|u)$/)
       if (gm) {
         const rs = translit(gm[1])
@@ -844,6 +871,12 @@ export function check(text, ignore = [], opts = {}) {
           // зөвхөн и-тэй үгийн ард үү (хийх үү, бичих үү)
           const fx = harmony(latPrev) ? particleFix(latPrev, ws[0], '?') : ws[0] === 'уу' && !/[аэиоөуүыяеё][аэиоөуүыйь]$/.test(latPrev) ? 'үү' : null
           if (fx) ws = [fx, ...ws.filter((x) => x !== fx)]
+        }
+        // gert ruu → гэрт рүү, ger luu → гэр лүү: чиглэлийн нөхцөл өмнөх үгийн эгшиг ба сүүлийн үсгээр
+        if (latPrev && /^(руу|рүү|луу|лүү)$/.test(ws[0])) {
+          const h = harmony(latPrev) ?? 'front'
+          const fx = (/[рл]$/.test(latPrev) && !/л$/.test(latPrev) ? 'л' : 'р') + (h === 'back' ? 'уу' : 'үү')
+          if (FREQ.has(fx)) ws = [fx, ...ws.filter((x) => x !== fx)]
         }
         latPrev = ws[0].toLowerCase()
         const cap = (w) => (word.length > 1 && word === word.toUpperCase() ? w.toUpperCase() : word[0] !== word[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w)
@@ -1004,7 +1037,20 @@ export function check(text, ignore = [], opts = {}) {
       const li = latAt.get(t.index)
       if (!li || li.suggestions.length < 2 || li.suggestions[0].includes(' ')) return
       const cands = li.suggestions.slice(0, 3)
-      if (!cands.every((c) => CTX.has('U ' + c.toLowerCase()))) return
+      const gap0 = (a, b) => /[.!?\n]/.test(text.slice(a.index + a[0].length, b.index))
+      if (!cands.every((c) => CTX.has('U ' + c.toLowerCase()))) {
+        // CTX-д байхгүй бол латин хоёрдмол үгийн статистикаар (дуу сонсож / дүү минь)
+        const p = k && !gap0(toks[k - 1], t) ? form(toks[k - 1]) : '<s>'
+        const n = k + 1 < toks.length && !gap0(t, toks[k + 1]) ? form(toks[k + 1]) : '</s>'
+        // асуух сул үгийг эгшиг зохицлоор аль хэдийн сонгосон
+        if (QPART.has(cands[0].toLowerCase())) return
+        const sc = cands.map((c) => latCtxScore(c.toLowerCase(), p, n))
+        if (!sc[0]) return
+        let b = 0
+        for (let j = 1; j < sc.length; j++) if (sc[j] && sc[j].e >= 2 && sc[j].s >= sc[0].s + Math.log(3) && sc[j].s > sc[b].s) b = j
+        if (b) li.suggestions = [cands[b], ...li.suggestions.filter((x) => x !== cands[b])]
+        return
+      }
       const gap = (a, b) => /[.!?\n]/.test(text.slice(a.index + a[0].length, b.index))
       const p = k && !gap(toks[k - 1], t) ? form(toks[k - 1]) : '<s>'
       const n = k + 1 < toks.length && !gap(t, toks[k + 1]) ? form(toks[k + 1]) : '</s>'
