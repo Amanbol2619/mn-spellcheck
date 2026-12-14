@@ -1113,4 +1113,10 @@ export { suggest, spell, wdist }
 // Монгол бичиг ↔ кирилл. Буцаах чиглэлд үгийн давтамжаар зөв хэлбэрийг сонгоно (газрын/газарын)
 import { toMongolScript as _toMS, fromMongolScript as _fromMS } from './mongol-bichig.js'
 export function toMongolScript(text, opts = {}) { return _toMS(text, opts) }
-export function fromMongolScript(text, opts = {}) { return _fromMS(text, { freq: (w) => FREQ.get(w) ?? (KNOWN.has(w) ? 1 : 0), ...opts }) }
+// Хүн, газрын нэрийг толь (Hunspell) дээр том үсгээр байвал том үсгээр бичнэ: улаанбаатар → Улаанбаатар
+const capName = (w) => w.length > 1 && w === w.toLowerCase() && !spell(w) && spell(w[0].toUpperCase() + w.slice(1)) ? w[0].toUpperCase() + w.slice(1) : w
+export function fromMongolScript(text, opts = {}) {
+  const r = _fromMS(text, { freq: (w) => FREQ.get(w) ?? (KNOWN.has(w) ? 1 : 0), ...opts, details: true })
+  const out = r.text.replace(/[А-ЯЁӨҮа-яёөү]+/g, capName)
+  return opts.details ? { ...r, text: out, words: r.words.map((w) => ({ ...w, to: capName(w.to) })) } : out
+}
