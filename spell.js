@@ -511,6 +511,10 @@ function particleFix(pw, part, rest) {
   return want !== part ? want : null
 }
 
+// Зөвхөн ь/ъ, давхар гийгүүлэгч, е/э, й/и-гээр ялгаатай бол гадаад нэрийн өөр буулгалт
+const translitKey = (w) => w.replace(/[ьъ]/g, '').replace(/е/g, 'э').replace(/й/g, 'и').replace(/([^аэиоөуүы])\1/g, '$1')
+const translitVariant = (a, b) => a !== b && translitKey(a) === translitKey(b)
+
 export function check(text, ignore = []) {
   const t0 = Date.now()
   const ignoreSet = new Set(ignore.map((w) => w.toLowerCase()))
@@ -545,6 +549,8 @@ export function check(text, ignore = []) {
     if (!CYR.test(word)) continue // латин үг
 
     if (LAT.test(word)) {
+      // BBC-гийн, CNN-ий, iPhone-ын: латин хэсэг нь зураасаар тусгаарлагдсан бүтэн үг бол зөв
+      if (word.split('-').every((p) => !LAT.test(p) || !CYR.test(p))) continue
       const fixed = [...word].map((c) => LATIN[c] ?? c).join('')
       if (!LAT.test(fixed)) {
         issues.push({ start, end, word, type: 'latin', message: 'Кирилл үгэнд латин үсэг орсон', suggestions: [fixed] })
@@ -621,6 +627,11 @@ export function check(text, ignore = []) {
     const nameClose = (a, b) => { const d = wdist(a, b); return d <= 0.7 || (d <= 0.85 && (FREQ.get(b) ?? 0) >= 1000) }
     if (isCap && !sugs.some((s) => splitClose(s) || swaps.has(s.toLowerCase()) || (!s.includes(' ') && nameClose(lower, s.toLowerCase())))) {
       issues.push({ start, end, word, type: 'name', message: 'Толинд байхгүй нэр байж магадгүй', suggestions: sugs.filter((s) => !s.includes(' ')) })
+      continue
+    }
+    // Гадаад нэрийн буулгалтын хувилбар (Эндрью/Эндрю, Филлипин/Филиппин): алдаа биш, нэр гэж тэмдэглээд саналыг үлдээнэ
+    if (isCap && sugs[0] && translitVariant(lower, sugs[0].toLowerCase())) {
+      issues.push({ start, end, word, type: 'name', message: 'Нэрийг ингэж бичдэг үү?', suggestions: sugs.filter((s) => !s.includes(' ')) })
       continue
     }
     issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: sugs })
