@@ -580,6 +580,7 @@ export function fromMongolScript(text, opts = {}) {
   // Нөхцлийг энгийн зайгаар тусгаарласан бол нарийн зайгаар солино: ᠬᠣᠲᠠ ᠳᠤ → ᠬᠣᠲᠠ\u202Fᠳᠤ
   text = String(text).replace(/(?<=[\u1820-\u18AF\u180B-\u180F]) ([\u1820-\u18AF\u180B-\u180F]+)(?=[^\u1800-\u18AF\u202F]|$)/g, (x, suf) =>
     SUFKIND.some(([re]) => re.test(mkey(suf))) ? NN + suf : x)
+  const freq = opts.freq
   const words = []
   let out = '', last = 0, sentStart = true, prev = null
   for (const mt of text.matchAll(MWORD)) {
@@ -603,7 +604,7 @@ export function fromMongolScript(text, opts = {}) {
     if (/[0-9A-Za-zА-ЯЁӨҮа-яёөү]/.test(gap)) sentStart = false
     const initial = /^[\u1820-\u1842]$/.test(mkey(mt[0])) && text[mt.index + mt[0].length] === '᠃'
     last = mt.index + mt[0].length
-    let r = reverseWord(mt[0], opts.freq)
+    let r = reverseWord(mt[0], freq)
     // ᠪᠤᠢ асуултын төгсгөлд: вэ/бэ (в, м, н-ийн ард бэ)
     const tail = out.slice(-200), clause = tail.slice(Math.max(tail.lastIndexOf('.'), tail.lastIndexOf('!'), tail.lastIndexOf('?'), tail.lastIndexOf(',')) + 1)
     if (mkey(mt[0]) === 'ᠪᠤᠢ' && (/^\s*[?？]/.test(text.slice(mt.index + mt[0].length)) || QWORD.test(clause) || /^[\s\u202F]*ᠭᠡ(ᠵᠦ|ᠬᠦ|ᠭᠰᠡᠨ|ᠰᠡᠨ)/.test(text.slice(mt.index + mt[0].length)))) r = { to: /[внм] $/.test(out) ? 'бэ' : 'вэ', source: 'rule', alternatives: [] }
@@ -613,7 +614,7 @@ export function fromMongolScript(text, opts = {}) {
       if (/х$/.test(prevNow.to)) merged = prevNow.to + 'гүй'
       else {
         const vs = /ᠭ[ᠠᠡ]$/.test(prevNow.k) ? verbToCyr(prevNow.k + 'ᠦᠭᠡᠢ').map((x) => x.c) : []
-        const sc = (c) => opts.freq ? opts.freq(c) ?? 0 : 0
+        const sc = (c) => freq ? freq(c) ?? 0 : 0
         if (vs.length) merged = vs.sort((a, b) => sc(b) - sc(a))[0]
         else if (/ᠳ[ᠠᠡ]ᠭ$/.test(prevNow.k)) merged = prevNow.to + 'гүй' // болдоггүй
         // Нэр + ᠦᠭᠡᠢ → -гүй (боломжгүй); "ч үгүй", "эсвэл үгүй" тусдаа
