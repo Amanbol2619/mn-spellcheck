@@ -7,7 +7,8 @@
 <meta name="description" content="Монгол текстийн үг үсгийн алдааг онлайнаар үнэгүй шалгана. Зөв бичих дүрмийн алдаа, асуух сул үг (уу, үү, вэ, бэ), давхардсан үг, латин үсэг холилдсоныг илрүүлж, засах санал өгнө. Бүртгэлгүй, текст хадгалагдахгүй.">
 <meta name="keywords" content="үг үсгийн алдаа шалгах, монгол хэл зөв бичих дүрэм, алдаа шалгагч, spellcheck, монгол spell checker, зөв бичгийн дүрэм, кирилл">
 <link rel="canonical" href="https://mn-spellcheck.onrender.com/">
-<meta name="theme-color" content="#1f5fbf">
+<meta name="theme-color" content="#1f5fbf" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1420" media="(prefers-color-scheme: dark)">
 <meta name="google-site-verification" content="dKrnXO8ivtimNv5WBpgcxFS9Nv5BNN-okyHq5XXJHqA">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="mn_MN">
@@ -25,29 +26,63 @@
 </script>
 <style>
   :root {
-    --bg: #f6f5f1; --panel: #fff; --ink: #1d1d1b; --muted: #6b6a65; --line: #e4e2db;
-    --accent: #1f5fbf; --err: #d23b2f; --errbg: rgba(210, 59, 47, .14);
-    --warn: #c27a00; --warnbg: rgba(194, 122, 0, .16);
+    --bg: #f3f5fa; --panel: #fff; --ink: #172033; --muted: #66708a; --line: #e3e7f0; --soft: #f6f8fc;
+    --accent: #1f5fbf; --accent2: #3b7ddd; --accentbg: #eaf1fd; --accentline: #cddcf6;
+    --err: #d9412f; --errbg: rgba(217, 65, 47, .13); --warn: #c27a00; --warnbg: rgba(194, 122, 0, .15);
+    --ok: #1d8a47; --okbg: #e2f5e9; --coral: #ff8a7a;
+    --shadow: 0 1px 2px rgba(23, 32, 51, .04), 0 8px 28px rgba(23, 32, 51, .07);
     --font: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1420; --panel: #171e2d; --ink: #e6eaf3; --muted: #93a0b8; --line: #263049; --soft: #1c2436;
+      --accent: #5b9bf0; --accent2: #7ab0f5; --accentbg: #1b2a45; --accentline: #2c4268;
+      --err: #ff7466; --errbg: rgba(255, 116, 102, .18); --warn: #f0b040; --warnbg: rgba(240, 176, 64, .18);
+      --ok: #4fd18a; --okbg: rgba(79, 209, 138, .14); --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.35);
+    }
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); }
-  header { max-width: 1180px; margin: 0 auto; padding: 22px 20px 8px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-  header h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
-  header p { margin: 0; color: var(--muted); font-size: 14px; }
-  main { max-width: 1180px; margin: 0 auto; padding: 12px 20px 40px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; }
+  body { margin: 0; color: var(--ink); font-family: var(--font); min-height: 100vh; display: flex; flex-direction: column;
+    background: radial-gradient(1200px 420px at 15% -120px, rgba(59,125,221,.16), transparent 70%),
+                radial-gradient(900px 380px at 95% -160px, rgba(255,138,122,.14), transparent 70%), var(--bg); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .ic { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .top { max-width: 1180px; margin: 0 auto; width: 100%; padding: 18px 20px 0; display: flex; align-items: center; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 11px; color: var(--ink); }
+  .brand:hover { text-decoration: none; }
+  .logo { width: 38px; height: 38px; border-radius: 11px; box-shadow: 0 4px 14px rgba(31,95,191,.35); }
+  .brand b { font-size: 19px; letter-spacing: -.01em; display: block; line-height: 1.1; }
+  .brand small { font-size: 12px; color: var(--muted); }
+  nav { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
+  nav a { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--muted); padding: 7px 11px; border-radius: 9px; }
+  nav a:hover { color: var(--ink); background: var(--panel); text-decoration: none; }
+  nav a.cta { color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 3px 10px rgba(31,95,191,.3); }
+  nav a.cta:hover { filter: brightness(1.06); color: #fff; }
+  @media (max-width: 700px) { nav a:not(.cta) span { display: none; } .brand small { display: none; } }
+
+  .hero { max-width: 1180px; margin: 0 auto; width: 100%; padding: 22px 20px 6px; }
+  .hero h1 { margin: 0; font-size: clamp(22px, 3vw, 30px); letter-spacing: -.02em; line-height: 1.2; }
+  .hero h1 em { font-style: normal; background: linear-gradient(transparent 62%, rgba(255,138,122,.45) 62%); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); padding: 5px 10px; border-radius: 99px; }
+  .chip .ic { width: 14px; height: 14px; color: var(--ok); }
+
+  main { max-width: 1180px; width: 100%; margin: 0 auto; padding: 16px 20px 30px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; flex: 1; }
   @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
 
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
-  .editor-card { display: flex; flex-direction: column; min-height: 520px; }
-  .toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
-  .toolbar .stats { margin-left: auto; font-size: 13px; color: var(--muted); }
-  button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 6px 11px; cursor: pointer; }
-  button:hover { border-color: #c9c6bc; background: #faf9f6; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.primary:hover { background: #194f9f; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+  .editor-card { display: flex; flex-direction: column; min-height: 540px; overflow: hidden; }
+  .toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--soft); flex-wrap: wrap; }
+  .toolbar .stats { margin-left: auto; font-size: 12.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 9px; padding: 6px 11px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: background .15s, border-color .15s, transform .05s; }
+  button:hover { border-color: var(--accentline); background: var(--accentbg); }
+  button:active { transform: translateY(1px); }
+  button.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; color: #fff; box-shadow: 0 2px 8px rgba(31,95,191,.28); }
+  button.primary:hover { filter: brightness(1.06); }
 
-  .editor { position: relative; flex: 1; }
+  .editor { position: relative; flex: 1; background: var(--panel); }
   .editor textarea, .editor .backdrop {
     position: absolute; inset: 0; margin: 0; padding: 18px 20px; border: 0;
     font: 17px/1.7 var(--font); white-space: pre-wrap; overflow-wrap: break-word; word-wrap: break-word;
@@ -55,64 +90,99 @@
   }
   .editor .backdrop { color: transparent; pointer-events: none; scrollbar-width: none; }
   .editor .backdrop::-webkit-scrollbar { display: none; }
-  .editor textarea { background: transparent; color: var(--ink); resize: none; outline: none; z-index: 1; }
-  .backdrop mark { color: transparent; border-radius: 2px; background: transparent; border-bottom: 2px solid var(--err); }
+  .editor textarea { background: transparent; color: var(--ink); resize: none; outline: none; z-index: 1; caret-color: var(--accent); }
+  .editor textarea::placeholder { color: var(--muted); opacity: .8; }
+  .backdrop mark { color: transparent; border-radius: 3px; background: transparent; border-bottom: 2px solid var(--err); }
   .backdrop mark.spelling { background: var(--errbg); }
   .backdrop mark.latin, .backdrop mark.repeat { border-bottom-color: var(--warn); background: var(--warnbg); }
-  .backdrop mark.name { border-bottom: 2px dotted #9a978d; background: transparent; }
+  .backdrop mark.name { border-bottom: 2px dotted var(--muted); background: transparent; }
   .backdrop mark.suspect { border-bottom: 2px dotted var(--warn); background: transparent; }
-  .issue.suspect .word { text-decoration: none; border-bottom: 2px dotted var(--warn); display: inline-block; }
   .backdrop mark.active { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-  .pop { position: absolute; z-index: 3; min-width: 200px; max-width: 320px; background: #fff; border: 1px solid var(--line);
-    border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 10px; display: none; }
-  .pop.show { display: block; }
+  .pop { position: absolute; z-index: 3; min-width: 220px; max-width: 320px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; box-shadow: 0 12px 32px rgba(23,32,51,.18); padding: 11px; display: none; }
+  .pop.show { display: block; animation: pop .12s ease-out; }
+  @keyframes pop { from { opacity: 0; transform: translateY(-3px); } }
   .pop .msg { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
-  .pop .acts { margin-top: 8px; display: flex; gap: 6px; }
-  .pop .acts button { font-size: 12px; padding: 3px 8px; color: var(--muted); }
-  .group-title { font-size: 12px; color: var(--muted); padding: 10px 12px 2px; }
-  .issue.name .word { text-decoration: none; border-bottom: 2px dotted #9a978d; display: inline-block; }
+  .pop .acts { margin-top: 9px; display: flex; gap: 6px; }
+  .pop .acts button, .issue .acts button { font-size: 12px; padding: 3px 8px; color: var(--muted); }
+  .pop .acts .ic, .issue .acts .ic { width: 13px; height: 13px; }
 
-  aside { display: flex; flex-direction: column; gap: 12px; }
-  .side-head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+  aside { display: flex; flex-direction: column; gap: 14px; }
+  .side-head { padding: 13px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
   .side-head b { font-size: 14px; }
-  .count { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--errbg); color: var(--err); font-weight: 600; }
-  .count.ok { background: #e3f3e6; color: #1f7a35; }
+  .side-head .ic { color: var(--accent); }
+  .count { margin-left: auto; font-size: 12px; min-width: 24px; text-align: center; padding: 2px 8px; border-radius: 99px; background: var(--errbg); color: var(--err); font-weight: 700; }
+  .count.ok { background: var(--okbg); color: var(--ok); }
   .issues { max-height: 600px; overflow-y: auto; padding: 8px; }
-  .empty { padding: 26px 14px; text-align: center; color: var(--muted); font-size: 14px; }
-  .issue { padding: 10px 12px; border-radius: 9px; border: 1px solid transparent; cursor: pointer; }
-  .issue + .issue { margin-top: 4px; }
-  .issue:hover, .issue.active { background: #f7f6f2; border-color: var(--line); }
+  .empty { padding: 30px 14px; text-align: center; color: var(--muted); font-size: 14px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .empty .ic { width: 34px; height: 34px; stroke-width: 1.6; color: var(--accentline); }
+  .empty.good .ic { color: var(--ok); }
+  .group-title { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 12px 10px 4px; }
+  .issue { padding: 10px 12px 10px 13px; border-radius: 11px; border: 1px solid transparent; border-left: 3px solid var(--err); cursor: pointer; transition: background .15s; }
+  .issue.latin, .issue.repeat, .issue.suspect { border-left-color: var(--warn); }
+  .issue.name { border-left-color: var(--line); }
+  .issue + .issue { margin-top: 6px; }
+  .issue:hover, .issue.active { background: var(--soft); border-color: var(--line); }
+  .issue.active { border-left-color: var(--accent); }
   .issue .word { font-weight: 600; text-decoration: line-through; text-decoration-color: var(--err); }
   .issue.latin .word, .issue.repeat .word { text-decoration-color: var(--warn); }
+  .issue.suspect .word { text-decoration: none; border-bottom: 2px dotted var(--warn); display: inline-block; }
+  .issue.name .word { text-decoration: none; border-bottom: 2px dotted var(--muted); display: inline-block; }
   .issue .msg { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
   .sugs { display: flex; flex-wrap: wrap; gap: 6px; }
-  .sugs button { padding: 4px 10px; color: var(--accent); font-weight: 600; border-color: #cfdcf2; background: #f2f6fd; }
-  .sugs button:hover { background: #e4edfb; }
+  .sugs button { padding: 4px 11px; color: var(--accent); font-weight: 600; border-color: var(--accentline); background: var(--accentbg); }
+  .sugs button:hover { border-color: var(--accent); }
   .sugs .none { font-size: 12px; color: var(--muted); }
   .issue .acts { margin-top: 8px; display: flex; gap: 6px; }
-  .issue .acts button { font-size: 12px; padding: 3px 8px; color: var(--muted); }
 
-  .info { padding: 12px 14px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .info { padding: 13px 14px; font-size: 13px; color: var(--muted); line-height: 1.55; }
   .info b { color: var(--ink); }
-  .dict-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-  .dict-list span { background: #f1f0eb; border-radius: 6px; padding: 2px 6px; font-size: 12px; color: var(--ink); cursor: pointer; }
+  .info-head { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+  .info-head .ic { color: var(--accent); }
+  .dict-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .dict-list span { background: var(--accentbg); color: var(--accent); border-radius: 7px; padding: 2px 8px; font-size: 12px; cursor: pointer; }
   .dict-list span:hover { text-decoration: line-through; }
   .status { font-size: 12px; color: var(--muted); }
+  .ext { display: flex; gap: 12px; align-items: center; padding: 14px; color: var(--ink); background: linear-gradient(135deg, var(--accentbg), var(--panel)); }
+  .ext:hover { text-decoration: none; border-color: var(--accentline); }
+  .ext .badge { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent2)); flex: none; }
+  .ext .badge .ic { width: 20px; height: 20px; }
+  .ext b { font-size: 13.5px; display: block; }
+  .ext span { font-size: 12px; color: var(--muted); }
+  .links { display: grid; gap: 2px; padding: 6px; }
+  .links a { display: flex; align-items: center; gap: 9px; padding: 8px 9px; border-radius: 9px; font-size: 13px; color: var(--ink); }
+  .links a:hover { background: var(--soft); text-decoration: none; }
+  .links a .ic { color: var(--muted); }
+  .links a small { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+  .info > .ic { width: 14px; height: 14px; vertical-align: -2px; color: var(--ok); }
+  footer { text-align: center; font-size: 12px; color: var(--muted); padding: 0 20px 24px; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Зөв бичиг</h1>
-  <p>Монгол хэлний үсгийн алдаа шалгагч. Бичих явцад алдааг шууд олно.</p>
-</header>
+<div class="top">
+  <a class="brand" href="/"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a6fd6"/><stop offset="1" stop-color="#1a4fa3"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><text x="32" y="44" font-family="Segoe UI,Arial,sans-serif" font-size="40" font-weight="700" fill="#fff" text-anchor="middle">Ө</text><path d="M13 53 Q19.5 48 26 53 T39 53 T52 53" stroke="#ff8a7a" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg><div><b>Зөв бичиг</b><small>Монгол хэлний үсгийн алдаа шалгагч</small></div></a>
+  <nav>
+    <a href="/api-docs"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg><span>API ба npm</span></a>
+    <a href="/privacy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Нууцлал</span></a>
+  </nav>
+</div>
+<section class="hero">
+  <h1>Монголоор <em>алдаагүй</em> бичээрэй</h1>
+  <div class="chips">
+    <span class="chip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>Үнэгүй</span>
+    <span class="chip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>Бүртгэлгүй</span>
+    <span class="chip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Текст хадгалахгүй</span>
+    <span class="chip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4M17 5h4"/></svg>Бичих явцад шууд шалгана</span>
+  </div>
+</section>
 <main>
   <section class="card editor-card">
     <div class="toolbar">
-      <button class="primary" id="copyBtn">Хуулах</button>
-      <button id="clearBtn">Цэвэрлэх</button>
-      <button id="sampleBtn">Жишээ</button>
-      <span class="stats" id="stats">0 үг</span>
+      <button class="primary" id="copyBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Хуулах</span></button>
+      <button id="clearBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>Цэвэрлэх</button>
+      <button id="sampleBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4M17 5h4"/></svg>Жишээ</button>
+      <span class="stats"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg><span id="stats">0 үг</span></span>
     </div>
     <div class="editor">
       <div class="backdrop" id="backdrop" aria-hidden="true"></div>
@@ -122,19 +192,23 @@
   </section>
   <aside>
     <div class="card">
-      <div class="side-head"><b>Засах зүйлс</b><span class="count ok" id="count">0</span></div>
-      <div class="issues" id="issues"><div class="empty">Текст оруулахад алдаа энд харагдана.</div></div>
+      <div class="side-head"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg><b>Засах зүйлс</b><span class="count ok" id="count">0</span></div>
+      <div class="issues" id="issues"></div>
     </div>
     <div class="card info">
-      <b>Миний толь</b> <span class="status">(энэ хөтөч дээр хадгалагдана)</span>
+      <div class="info-head"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/></svg><b>Миний толь</b> <span class="status">· энэ хөтөч дээр</span></div>
       <div class="dict-list" id="dictList"></div>
       <div id="dictEmpty">Нэр, нэр томьёо зэргийг “Толинд нэмэх” дарж нэмнэ.</div>
     </div>
-    <div class="info"><span class="status" id="timing"></span></div>
-    <div class="info">Таны текст хадгалагдахгүй. Засвар сонгох, алгасах, толинд нэмэх үед зөвхөн тухайн <b>үг</b> болон сонголтыг нэргүйгээр илгээж шалгагчийг сайжруулахад ашиглана. <a href="/privacy">Нууцлалын бодлого</a></div>
-    <div class="info"><a href="/api-docs">API ба npm сан</a>: өөрийн систем, сайтдаа ашиглах</div>
+    <div class="card links">
+      <a href="/api-docs"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>API: өөрийн сайт, системдээ<small>REST</small></a>
+      <a href="https://www.npmjs.com/package/mongolian-spellcheck" rel="noopener"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>npm сан<small>mongolian-spellcheck</small></a>
+      <a href="/privacy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Нууцлалын бодлого</a>
+    </div>
+    <div class="info"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Таны текст хадгалагдахгүй. Засвар сонгох, алгасах, толинд нэмэх үед зөвхөн тухайн <b>үг</b> нэргүйгээр илгээгдэж шалгагчийг сайжруулахад ашиглагдана. <span class="status" id="timing"></span></div>
   </aside>
 </main>
+<footer>Зөв бичиг · монгол хэлний нээлттэй үсэг шалгагч</footer>
 <script>
 const $ = (id) => document.getElementById(id)
 const ta = $('text'), backdrop = $('backdrop'), issuesEl = $('issues')
@@ -176,8 +250,8 @@ function issueBody(i, n) {
     ? i.suggestions.map((s, k) => `<button data-n="${n}" data-s="${k}">${s === '' ? 'Устгах' : esc(s)}</button>`).join('')
     : '<span class="none">Санал олдсонгүй</span>'
   const acts = ['spelling', 'name', 'suspect'].includes(i.type)
-    ? `<div class="acts"><button data-n="${n}" data-act="add">Толинд нэмэх</button><button data-n="${n}" data-act="skip">Алгасах</button></div>`
-    : `<div class="acts"><button data-n="${n}" data-act="skip">Алгасах</button></div>`
+    ? `<div class="acts"><button data-n="${n}" data-act="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Толинд нэмэх</button><button data-n="${n}" data-act="skip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg>Алгасах</button></div>`
+    : `<div class="acts"><button data-n="${n}" data-act="skip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg>Алгасах</button></div>`
   return `<div class="msg">${i.message}</div><div class="sugs">${sugs}</div>${acts}`
 }
 
@@ -187,13 +261,13 @@ function renderIssues() {
   const c = $('count')
   c.textContent = errors
   c.classList.toggle('ok', errors === 0)
-  if (!ta.value.trim()) { issuesEl.innerHTML = '<div class="empty">Текст оруулахад алдаа энд харагдана.</div>'; return }
-  if (!list.length) { issuesEl.innerHTML = '<div class="empty">Алдаа олдсонгүй 👍</div>'; return }
+  if (!ta.value.trim()) { issuesEl.innerHTML = '<div class="empty "><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg><div>Текст оруулахад алдаа энд харагдана.</div></div>'; return }
+  if (!list.length) { issuesEl.innerHTML = '<div class="empty good"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><div>Алдаа олдсонгүй</div></div>'; return }
   const card = (i, n) => `<div class="issue ${i.type}${n === activeIdx ? ' active' : ''}" data-n="${n}">
       <div class="word">${esc(i.word.trim())}</div>${issueBody(i, n)}</div>`
   const errHtml = list.map((i, n) => i.type !== 'name' ? card(i, n) : '').join('')
   const nameHtml = list.map((i, n) => i.type === 'name' ? card(i, n) : '').join('')
-  issuesEl.innerHTML = (errHtml || '<div class="empty">Алдаа олдсонгүй 👍</div>') +
+  issuesEl.innerHTML = (errHtml || '<div class="empty good"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><div>Алдаа олдсонгүй</div></div>') +
     (nameHtml ? `<div class="group-title">Толинд байхгүй нэр, нэр томьёо</div>${nameHtml}` : '')
 }
 
@@ -238,7 +312,7 @@ async function runCheck() {
     if (!r.ok) { issuesEl.innerHTML = `<div class="empty">${esc(data.error || 'Алдаа гарлаа')}</div>`; return }
     issues = data.issues
     activeIdx = -1
-    $('timing').textContent = `· ${data.ms} мс`
+    $('timing').textContent = `(шалгалт ${data.ms} мс)`
     render()
   } catch {
     if (id === reqId) issuesEl.innerHTML = '<div class="empty">Сервертэй холбогдож чадсангүй.</div>'
@@ -338,8 +412,9 @@ $('dictList').addEventListener('click', (e) => {
 
 $('copyBtn').onclick = async () => {
   await navigator.clipboard.writeText(ta.value)
-  $('copyBtn').textContent = 'Хуулсан ✓'
-  setTimeout(() => ($('copyBtn').textContent = 'Хуулах'), 1200)
+  const l = $('copyBtn').querySelector('span')
+  l.textContent = 'Хуулсан ✓'
+  setTimeout(() => (l.textContent = 'Хуулах'), 1200)
 }
 $('clearBtn').onclick = () => { ta.value = ''; skipped.clear(); issues = []; render(); localStorage.removeItem(TEXT_KEY); ta.focus() }
 $('sampleBtn').onclick = () => {
@@ -351,6 +426,7 @@ $('sampleBtn').onclick = () => {
 
 ta.value = localStorage.getItem(TEXT_KEY) || ''
 renderDict(); render()
+if (!ta.value) renderIssues()
 if (ta.value) runCheck()
 </script>
 </body>
