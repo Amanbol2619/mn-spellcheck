@@ -1,6 +1,6 @@
 {
   "name": "mongolian-spellcheck",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "Mongolian spell checker, Latin→Cyrillic and Cyrillic↔traditional Mongolian script (Mongol bichig) converter. Монгол зөв бичгийн шалгагч, хөрвүүлэгч",
   "type": "module",
   "main": "./spell.js",
@@ -18,10 +18,10 @@
     "vendor/hunspell.mjs",
     "vendor/hunspell.cjs",
     "vendor/LICENSE-hunspell-asm",
-    "data/freq.tsv",
-    "data/known.tsv",
-    "data/context.tsv",
-    "data/latctx.tsv",
+    "data/freq.tsv.br",
+    "data/known.tsv.br",
+    "data/context.tsv.br",
+    "data/latctx.tsv.br",
     "mongol-bichig.js",
     "data/mongol-lexicon.js",
     "README.md",
@@ -29,7 +29,9 @@
   ],
   "scripts": {
     "start": "node server.js",
-    "test": "node test/bench.mjs"
+    "test": "node test/bench.mjs",
+    "pack-data": "node scripts/pack-data.mjs && node scripts/build-mongol-pkg.mjs",
+    "prepublishOnly": "npm run pack-data && npm test && node test/mongol-bichig.mjs"
   },
   "keywords": [
     "mongolian",

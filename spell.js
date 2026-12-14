@@ -2,11 +2,20 @@
 import { loadHunspell } from './vendor/hunspell.mjs'
 import dict from 'dictionary-mn'
 import fs from 'node:fs'
+import zlib from 'node:zlib'
+
+// Өгөгдлийн файл: npm багцад brotli-гоор шахсан (.br), репод .tsv хэлбэрээр ч бий
+function readData(file) {
+  const br = new URL(file + '.br', import.meta.url)
+  if (fs.existsSync(br)) return zlib.brotliDecompressSync(fs.readFileSync(br)).toString('utf8')
+  const raw = new URL(file, import.meta.url)
+  return fs.existsSync(raw) ? fs.readFileSync(raw, 'utf8') : ''
+}
 
 // Монгол Википедиагаас тоолсон үгийн давтамж
 function loadTsv(file) {
   const m = new Map()
-  for (const l of fs.readFileSync(new URL(file, import.meta.url), 'utf8').split('\n')) {
+  for (const l of readData(file).split('\n')) {
     const t = l.indexOf('\t')
     if (t > 0) m.set(l.slice(0, t), +l.slice(t + 1))
   }
@@ -21,8 +30,8 @@ const FREQ_W = +(process.env.FREQ_W ?? 0.15)
 // Бодит үгтэй давхцсан алдаа (хол→хоол, бух→бүх): вэб текстийн хөрш үгийн тоогоор шийднэ
 // data/context.tsv: P a b (a-г b гэж андуурч бичдэг), U w n, L өмнөх w n, R w дараах n
 const PAIRS = new Map(), CTX = new Map()
-if (fs.existsSync(new URL('./data/context.tsv', import.meta.url))) {
-  for (const l of fs.readFileSync(new URL('./data/context.tsv', import.meta.url), 'utf8').split('\n')) {
+{
+  for (const l of readData('./data/context.tsv').split('\n')) {
     const f = l.split('\t')
     if (f[0] === 'P') { if (!PAIRS.has(f[1])) PAIRS.set(f[1], []); PAIRS.get(f[1]).push(f[2]) }
     else if (f[0] === 'U') CTX.set('U ' + f[1], +f[2])
@@ -31,8 +40,8 @@ if (fs.existsSync(new URL('./data/context.tsv', import.meta.url))) {
 }
 // data/latctx.tsv: латинаар ижил бичигддэг үгсийн (дуу/дүү, зуун/зүүн) хөрш үгийн тоо (мэдээ + Википедиа)
 const LATCTX = new Map()
-if (fs.existsSync(new URL('./data/latctx.tsv', import.meta.url))) {
-  for (const l of fs.readFileSync(new URL('./data/latctx.tsv', import.meta.url), 'utf8').split('\n')) {
+{
+  for (const l of readData('./data/latctx.tsv').split('\n')) {
     const f = l.split('\t')
     if (f[0] === 'U') LATCTX.set('U ' + f[1], +f[2])
     else if (f.length === 4) LATCTX.set(f[0] + ' ' + f[1] + ' ' + f[2], +f[3])
