@@ -28,7 +28,7 @@ toMongolScript(text, { details: true })  // { text, words: [{ word, to, source, 
 
 ## Accuracy
 
-On news text, 84% of words are converted from the lexicon or by rule; the rest are guesses. Of the lexicon and rule conversions, 96% come back as the original word when converted back to Cyrillic.
+On news text, 86% of words are converted from the lexicon or by rule; the rest are guesses. Of the lexicon and rule conversions, 97% come back as the original word when converted back to Cyrillic.
 
 The same converter is published as [`mongol-bichig`](https://www.npmjs.com/package/mongol-bichig). It is also part of [`mongolian-spellcheck`](https://www.npmjs.com/package/mongolian-spellcheck), which adds spell checking and Latin → Cyrillic conversion. Try it online: https://mn-spellcheck.onrender.com/mongol-bichig
 
