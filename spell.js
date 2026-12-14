@@ -83,7 +83,7 @@ function hyphenFix(word, parts) {
     const e = HYPH.get(lower.slice(0, i)) ?? HYPH_FOLD.get(hfold(lower.slice(0, i))) // Замын-Ууд → Замын-Үүд
     if (e && lower.length - i <= 6 && /-/.test(lower.slice(0, i))) {
       if (word.slice(0, i) === e) return null
-      return { message: 'Оноосон нэрийг том үсгээр эхэлж бичнэ', fix: e + word.slice(i) }
+      return { message: e.toLowerCase() === lower.slice(0, i) ? 'Оноосон нэрийг том үсгээр эхэлж бичнэ' : 'Үсгийн алдаатай байж магадгүй', fix: e + word.slice(i) }
     }
   }
   if (parts.length !== 2) return null
