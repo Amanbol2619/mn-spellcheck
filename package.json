@@ -1,6 +1,6 @@
 {
   "name": "mongolian-spellcheck",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Mongolian spell checker (Cyrillic): finds misspellings and suggests corrections. Монгол хэлний зөв бичгийн шалгагч",
   "type": "module",
   "main": "./spell.js",

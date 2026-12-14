@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Зөв бичиг — монгол хэлний үсгийн алдаа шалгагч (онлайн, үнэгүй)</title>
-<meta name="description" content="Монгол текстийн үг үсгийн алдааг онлайнаар үнэгүй шалгана. Зөв бичих дүрмийн алдаа, асуух сул үг (уу, үү, вэ, бэ), давхардсан үг, латин үсэг холилдсоныг илрүүлж, засах санал өгнө. Бүртгэлгүй, текст хадгалагдахгүй.">
-<meta name="keywords" content="үг үсгийн алдаа шалгах, монгол хэл зөв бичих дүрэм, алдаа шалгагч, spellcheck, монгол spell checker, зөв бичгийн дүрэм, кирилл">
+<meta name="description" content="Монгол текстийн үг үсгийн алдааг онлайнаар үнэгүй шалгана. Зөв бичих дүрмийн алдаа, асуух сул үг (уу, үү, вэ, бэ), давхардсан үг, латин үсэг холилдсоныг илрүүлж, засах санал өгнө. Латинаар бичсэн монгол текстийг (sain baina uu) нэг товчоор кирилл болгоно. Бүртгэлгүй, текст хадгалагдахгүй.">
+<meta name="keywords" content="латинаас кирилл, латин кирилл хөрвүүлэгч, үг үсгийн алдаа шалгах, монгол хэл зөв бичих дүрэм, алдаа шалгагч, spellcheck, монгол spell checker, зөв бичгийн дүрэм, кирилл">
 <link rel="canonical" href="https://mn-spellcheck.onrender.com/">
 <meta name="theme-color" content="#1f5fbf">
 <script src="/theme.js"></script>
@@ -74,6 +74,12 @@
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); padding: 5px 10px; border-radius: 99px; }
   .chip .ic { width: 14px; height: 14px; color: var(--ok); }
+  .chip.hot { color: var(--accent); background: var(--accentbg); border-color: var(--accentline); font-weight: 600; cursor: pointer; }
+  .chip.hot .ic { color: var(--accent); }
+  .chip.hot:hover { filter: brightness(1.03); box-shadow: 0 2px 8px rgba(31,95,191,.15); }
+  button.lat { background: var(--accentbg); border-color: var(--accentline); color: var(--accent); font-weight: 600; }
+  button.lat[hidden] { display: none; }
+  .issue.lat-sum .word { text-decoration: none; }
 
   main { max-width: 1180px; width: 100%; margin: 0 auto; padding: 16px 20px 30px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; flex: 1; }
   @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
@@ -178,6 +184,7 @@
 <section class="hero">
   <h1>Монголоор <em>алдаагүй</em> бичээрэй</h1>
   <div class="chips">
+    <span class="chip hot" id="latChip" title="Жишээг үзэх"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7M7.5 7v10M14 17l3-10 3 10M15 14h4"/></svg>Латинаар бичсэнийг кирилл болгоно: sain uu → сайн уу</span>
     <span class="chip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>Үнэгүй</span>
     <span class="chip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>Бүртгэлгүй</span>
     <span class="chip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Текст хадгалахгүй</span>
@@ -190,6 +197,7 @@
       <button class="primary" id="copyBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Хуулах</span></button>
       <button id="clearBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>Цэвэрлэх</button>
       <button id="sampleBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4M17 5h4"/></svg>Жишээ</button>
+      <button class="lat" id="latBtn" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7M7.5 7v10M14 17l3-10 3 10M15 14h4"/></svg><span>Кирилл болгох</span></button>
       <span class="stats"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg><span id="stats">0 үг</span></span>
     </div>
     <div class="editor">
@@ -273,7 +281,11 @@ function renderIssues() {
   if (!list.length) { issuesEl.innerHTML = '<div class="empty good"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><div>Алдаа олдсонгүй</div></div>'; return }
   const card = (i, n) => `<div class="issue ${i.type}${n === activeIdx ? ' active' : ''}" data-n="${n}">
       <div class="word">${esc(i.word.trim())}</div>${issueBody(i, n)}</div>`
-  const errHtml = list.map((i, n) => i.type !== 'name' ? card(i, n) : '').join('')
+  const lat = list.filter(isTranslit), latSum = lat.length >= 3
+  const latHtml = latSum ? `<div class="issue latin lat-sum"><div class="word">Латинаар бичсэн ${lat.length} үг</div>
+      <div class="msg">${esc(lat.slice(0, 4).map((i) => i.word + ' → ' + i.suggestions[0]).join(', '))}${lat.length > 4 ? '…' : ''}</div>
+      <div class="sugs"><button class="sug" data-lat="1">Бүгдийг кирилл болгох</button></div></div>` : ''
+  const errHtml = latHtml + list.map((i, n) => i.type !== 'name' && !(latSum && isTranslit(i)) ? card(i, n) : '').join('')
   const nameHtml = list.map((i, n) => i.type === 'name' ? card(i, n) : '').join('')
   issuesEl.innerHTML = (errHtml || '<div class="empty good"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><div>Алдаа олдсонгүй</div></div>') +
     (nameHtml ? `<div class="group-title">Толинд байхгүй нэр, нэр томьёо</div>${nameHtml}` : '')
@@ -307,7 +319,13 @@ function renderDict() {
   $('dictEmpty').style.display = userDict.length ? 'none' : ''
 }
 
-function render() { renderBackdrop(); renderIssues(); renderStats() }
+const isTranslit = (i) => i.type === 'latin' && i.message.startsWith('Латинаар')
+function renderLat() {
+  const n = visibleIssues().filter(isTranslit).length
+  $('latBtn').hidden = n === 0
+  $('latBtn').querySelector('span').textContent = `Кирилл болгох (${n})`
+}
+function render() { renderBackdrop(); renderIssues(); renderStats(); renderLat() }
 
 async function runCheck() {
   const text = ta.value, id = ++reqId
@@ -387,6 +405,7 @@ addEventListener('pagehide', flushFeedback)
 function onIssueClick(e) {
   const btn = e.target.closest('button'), card = e.target.closest('.issue, .pop')
   if (!card) return
+  if (btn?.dataset.lat) return $('latBtn').onclick()
   const n = +(btn?.dataset.n ?? card.dataset.n), issue = visibleIssues()[n]
   if (!issue) return
   if (!btn) return focusIssue(n)
@@ -425,6 +444,18 @@ $('copyBtn').onclick = async () => {
   setTimeout(() => (l.textContent = 'Хуулах'), 1200)
 }
 $('clearBtn').onclick = () => { ta.value = ''; skipped.clear(); issues = []; render(); localStorage.removeItem(TEXT_KEY); ta.focus() }
+// Латинаар бичсэн бүх үгийг нэг дор кирилл болгоно (ардаас нь урагш сольж байрлал хадгална)
+$('latBtn').onclick = () => {
+  let text = ta.value
+  for (const i of visibleIssues().filter(isTranslit).sort((a, b) => b.start - a.start)) {
+    if (text.slice(i.start, i.end) === i.word && i.suggestions[0]) text = text.slice(0, i.start) + i.suggestions[0] + text.slice(i.end)
+  }
+  ta.value = text; issues = []; render(); runCheck()
+}
+$('latChip').onclick = () => {
+  ta.value = 'sain baina uu? bi unuudur ajil deeree yavj baina. margaash chamtai uulzah uu?\n\nUlaanbaatar hotod tsas orood mash huiten baina.'
+  skipped.clear(); render(); runCheck(); ta.focus()
+}
 $('sampleBtn').onclick = () => {
   ta.value = 'Монгол улсын эдийн засгийн хогжил сүүлийн жилүүдэд эрчимтэй байна байна. Өнөдөр би хүхэдтэйгээ сургуль руу oчлоо.\n\n' +
     'МУИС-ийн оютанууд Уланбаатар хотод зохион байгуулагдсан тэмцээнд амжилтай оролцжээ. 2024 онд тус байгуулага 15-аад шинэ ажилтн авсан.\n\n' +

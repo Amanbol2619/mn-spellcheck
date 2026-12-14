@@ -567,6 +567,65 @@ function suggest(word, fast = false) {
 // Кирилл үгийн дунд орсон латин үсэг
 const LATIN = { a: 'а', c: 'с', e: 'е', o: 'о', p: 'р', x: 'х', y: 'у', A: 'А', B: 'В', C: 'С', E: 'Е', H: 'Н', K: 'К', M: 'М', O: 'О', P: 'Р', T: 'Т', X: 'Х' }
 const CYR = /[А-Яа-яЁёӨөҮү]/
+
+// ── Латинаар бичсэн монгол текст: sain baina uu → сайн байна уу ──
+// Латин үсэг бүрийн боломжит кирилл хувилбарыг үүсгээд, бодит текстэд хамгийн түгээмэл үгийг сонгоно
+const TR_RULES = [
+  ['shch', ['щ']], ['kh', ['х']], ['ch', ['ч']], ['sh', ['ш']], ['ts', ['ц']], ['zh', ['ж']], ['tz', ['ц']],
+  ['ya', ['я', 'яа', ['иа', 0.3]]], ['yu', ['ю', 'юу', ['ү', 0.3]]], ['yo', ['ё', 'ё']], ['ye', ['е', 'ыэ']], ['ia', ['я', 'иа']], ['iu', ['ю', 'иу']], ['io', ['ё']],
+  ['ai', ['ай', 'аи']], ['ei', ['эй', 'эи']], ['oi', ['ой', 'өй']], ['ui', ['уй', 'үй', 'үи']], ['ii', ['ий', 'ы', 'ии']], ['yi', ['ый', 'ий']],
+  ['a', ['а']], ['b', ['б']], ['v', ['в']], ['w', ['в', ['ү', 0.5]]], ['g', ['г']], ['d', ['д']], ['e', ['э', 'е', ['ө', 0.3]]], ['z', ['з']], ['j', ['ж']],
+  ['i', ['и', 'ы', 'й']], ['y', ['й', 'ы', ['ү', 0.3], ['у', 0.2], ['я', 0.5]]], ['k', ['к', ['х', 0.5]]], ['l', ['л']], ['m', ['м']], ['n', ['н']], ['o', ['о', 'ө']],
+  ['p', ['п']], ['r', ['р']], ['s', ['с']], ['t', ['т']], ['u', ['у', 'ү', ['ө', 0.5]]], ['f', ['ф']], ['h', ['х']], ['c', ['ц', 'ч', ['с', 0.5]]],
+  ['x', ['х']], ['q', ['ө']], ['ö', ['ө']], ['ü', ['ү']], ["'", ['ь', 'ъ', '']],
+]
+const trCache = new Map()
+let FREQ_SORTED = null
+// Бодит үгийн эхлэл мөн эсэх (хоёртын хайлт): хайлтын салааг эрт тасална
+function hasPrefix(p) {
+  if (!FREQ_SORTED) FREQ_SORTED = [...FREQ.keys()].filter((w) => /^[а-яөүё]+$/.test(w)).sort()
+  let lo = 0, hi = FREQ_SORTED.length
+  while (lo < hi) { const m = (lo + hi) >> 1; if (FREQ_SORTED[m] < p) lo = m + 1; else hi = m }
+  return lo < FREQ_SORTED.length && FREQ_SORTED[lo].startsWith(p)
+}
+const TR_CONS = /[бвгджзклмнпрстфхцчшщ]$/
+function translitCands(lw) {
+  const out = new Map()
+  let budget = 20000
+  // wt: ховор харгалзааны жин (yu → уу биш юу)
+  const rec = (i, acc, wt) => {
+    if (budget-- <= 0 || (acc && !hasPrefix(acc) && !Object.keys(CHAT_ABBR).some((k) => k.startsWith(acc)))) return
+    if (i === lw.length) { const f = (FREQ.get(acc) ?? (CHAT_ABBR[acc] ? 1000 : 0)) * wt; if (f > (out.get(acc) ?? 0)) out.set(acc, f) }
+    // латинаар бичихэд ь-г ихэвчлэн орхидог: huvd → хувьд, surguul → сургууль
+    if (TR_CONS.test(acc)) rec(i, acc + 'ь', wt)
+    if (i === lw.length) return
+    for (const [lat, cyrs] of TR_RULES) {
+      if (!lw.startsWith(lat, i)) continue
+      for (const c of cyrs) { const [ch, w] = Array.isArray(c) ? c : [c, 1]; rec(i + lat.length, acc + ch, wt * w) }
+    }
+  }
+  rec(0, '', 1)
+  return out
+}
+// → [кирилл саналууд] эсвэл null
+function translit(word) {
+  const lw = word.toLowerCase()
+  if (trCache.has(lw)) return trCache.get(lw)
+  let res = null
+  if (/^[a-zöü']+$/.test(lw) && lw.length <= 20) {
+    // улаанбаатар → Улаанбаатар: оноосон нэрийг том үсгээр
+    const form = (w) => (CHAT_ABBR[w] ? CHAT_ABBR[w] : spell(w) ? w : spell(w[0].toUpperCase() + w.slice(1)) ? w[0].toUpperCase() + w.slice(1) : null)
+    // зөвхөн нэр болж таарвал (Сөүл) энгийн үгнээс (сүүл) доор эрэмбэлнэ
+    const c = [...translitCands(lw)].map(([w, f]) => { const x = form(w); return [x, x && x !== w && !CHAT_ABBR[w] ? f * 0.2 : f] }).filter(([w]) => w).sort((a, b) => b[1] - a[1])
+    const words = [...new Set(c.map(([w]) => w))]
+    if (c.length) res = { words: words.slice(0, 3), freq: c[0][1] }
+  }
+  if (trCache.size > 50000) trCache.clear()
+  trCache.set(lw, res)
+  return res
+}
+const LAT_PART = { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', ym: 'юм' }
+const EN_WORDS = new Set('end data the and is are was were be been to of in on at for with a an i you he she it we they this that these those my your our their me him her us them not but so do does did go no yes ok okay hi hello thanks thank please what when where who why how all can will just get got like love good bad time day new one two from by as or if then than have has had about up out more some any only also very much here there now'.split(' '))
 const LAT = /[A-Za-z]/
 const WORD_RE = /[А-Яа-яЁёӨөҮүA-Za-z0-9]+(?:[-‑][А-Яа-яЁёӨөҮүA-Za-z0-9]+)*/g
 const CYRW = /^[А-Яа-яЁёӨөҮү]+$/
@@ -689,6 +748,20 @@ export function check(text, ignore = []) {
     return t && CYRW.test(t[0]) ? t[0].toLowerCase() : null
   }
   // Орос гараар бичсэн текст: ө/ү огт байхгүй, мөн у/о-г ү/ө болговол л зөв болох үг олон байна
+  // Латинаар бичсэн монгол текст: латин үгсийн ихэнх нь түгээмэл монгол үг болж хөрвөх ёстой (англи текстийг хөндөхгүй)
+  let latMode = false, latPrev = null
+  {
+    let lat = 0, hit = 0, en = 0
+    for (const t of toks) {
+      const w = t[0]
+      if (!/^[A-Za-z']+$/.test(w) || w.length < 2) continue
+      lat++
+      const r = translit(w)
+      if (EN_WORDS.has(w.toLowerCase()) && !(r && r.freq >= 3000)) { en++; continue } // on → он, am → ам
+      if (r && r.freq >= 100) hit++
+    }
+    latMode = hit >= 2 && hit >= 0.6 * lat && en <= 0.2 * lat
+  }
   let ruMode = false
   if (!/[өүӨҮ]/.test(text)) {
     let ev = 0
@@ -720,6 +793,22 @@ export function check(text, ignore = []) {
     if (/\d/.test(word)) { // 1990-ээд, 5-нд, 2-р: зөвхөн эгшиг зохицоог шалгана (1-ны→1-ний)
       const nf = numSuffixFix(word)
       if (nf) issues.push({ start, end, word, type: 'spelling', message: 'Тоонд залгасан нөхцөлийн эгшиг зохицоогүй', suggestions: [nf] })
+      continue
+    }
+    if (latMode && /^[A-Za-z']+$/.test(word) && (word.length >= 2 || LAT_PART[word.toLowerCase()]) && !(word.length <= 5 && word === word.toUpperCase())) {
+      const lp = LAT_PART[word.toLowerCase()] // l → л, n → нь, ch → ч
+      if (lp) { latPrev = lp.split(' ').pop(); issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [lp] }); continue }
+      const r = translit(word)
+      if (r) {
+        // hun uu → хүн үү: асуух сул үгийг өмнөх үгийн эгшиг зохицлоор
+        if (latPrev && QPART.has(r.words[0])) {
+          const fx = particleFix(latPrev, r.words[0], '?')
+          if (fx) r.words = [fx, ...r.words.filter((x) => x !== fx)]
+        }
+        latPrev = r.words[0].toLowerCase()
+        const cap = (w) => (word[0] !== word[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w)
+        issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: r.words.map(cap) })
+      }
       continue
     }
     if (!CYR.test(word)) continue // латин үг
@@ -878,6 +967,15 @@ export function check(text, ignore = []) {
     if (issues.some((o) => o.type === 'spelling' && sameName(w, o.word.toLowerCase()))) return true // Баянхангор(алдаа) → Баянхангорт ч алдаа
     return !caps.some(([at, c]) => at !== i.start && sameName(w, c))
   })
+}
+
+// Латинаар бичсэн монгол текстийг кирилл болгоно: toCyrillic('sain baina uu') → 'сайн байна уу'
+// Англи үг, нэр, товчлол хэвээр үлдэнэ. Хөрвүүлэх үг олдохгүй бол текстийг өөрчлөхгүй
+export function toCyrillic(text) {
+  let out = text
+  const conv = check(text).filter((i) => i.type === 'latin' && i.message.startsWith('Латинаар') && i.suggestions[0])
+  for (const i of conv.sort((a, b) => b.start - a.start)) out = out.slice(0, i.start) + i.suggestions[0] + out.slice(i.end)
+  return out
 }
 
 export { suggest, spell, wdist }

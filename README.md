@@ -2,7 +2,7 @@
 
 Монгол хэлний зөв бичгийн шалгагч. Алдаатай үгийг илрүүлж, засварын санал гаргана. Онлайн: https://mn-spellcheck.onrender.com
 
-**Mongolian spell checker** for Node.js (Cyrillic script). Detects misspellings, wrong case endings, merged words and real-word errors (хол → хоол), and suggests corrections that occur in real Mongolian text. Works offline; also available as a free web API.
+**Mongolian spell checker** for Node.js (Cyrillic script), with **Latin → Cyrillic conversion** of Mongolian written in Latin letters (`sain baina uu` → `сайн байна уу`). Detects misspellings, wrong case endings, merged words and real-word errors (хол → хоол), and suggests corrections that occur in real Mongolian text. Works offline; also available as a free web API.
 
 ```
 npm install mongolian-spellcheck
@@ -22,7 +22,23 @@ spell('мөнгө')     // true
 check(text, ['Батаа'])  // 2 дахь аргумент: алдаа гэж тооцохгүй үгс (хэрэглэгчийн толь)
 ```
 
-`type`: `spelling` алдаа · `suspect` толинд байгаа ч буруу байх магадлалтай · `name` толинд байхгүй нэр · `repeat` давхардсан үг · `latin` кирилл үгэнд латин үсэг.
+### ✨ Латинаар бичсэнийг кирилл болгоно
+
+Чат, мессежинд латинаар бичсэн монгол текстийг автоматаар таньж, кирилл болгоно. Англи текст, нэр, товчлолыг хөндөхгүй.
+
+```js
+import { toCyrillic } from 'mongolian-spellcheck'
+
+toCyrillic('sain baina uu? bi unuudur ajil deeree yavj baina')
+// 'сайн байна уу? би өнөөдөр ажил дээрээ явж байна'
+toCyrillic('Ulaanbaatar hotod tsas orood mash huiten baina')
+// 'Улаанбаатар хотод цас ороод маш хүйтэн байна'
+```
+
+`u` → у/ү/ө, `o` → о/ө, `h`/`kh` → х, `ch`, `sh`, `ts`, `ya`/`yu`/`yo`, орхисон ь (`huvd` → хувьд), асуух сул үгийн эгшиг зохицол (`hun uu` → хүн үү) зэргийг бодит текстийн давтамжаар шийднэ. Мэдээний текст дээр үгийн ~92% зөв хөрвөнө; англи текстийг (148 мянган үг) бараг огт хөндөөгүй.
+`check()` ийм үгийг `type: 'latin'` болгож, санал (`suggestions`) дотор кирилл хэлбэрийг өгнө.
+
+`type`: `spelling` алдаа · `suspect` толинд байгаа ч буруу байх магадлалтай · `name` толинд байхгүй нэр · `repeat` давхардсан үг · `latin` кирилл үгэнд латин үсэг, эсвэл латинаар бичсэн монгол үг.
 
 **Хаана ашиглах вэ:** Node.js backend (Express, NestJS), Next.js/Nuxt-ийн серверийн хэсэг (API route). Хөтөч дотор (React, Vue frontend) ажиллахгүй — тэнд вэб API-г дуудна эсвэл өөрийн backend-ээ дамжуулна. Жишээнүүд: https://mn-spellcheck.onrender.com/api-docs
 
@@ -50,6 +66,8 @@ npx mongolian-spellcheck --json file.txt
 - үгийн дунд зай орсон (мон гол → монгол), нийлүүлсэн сул үг (байгааюм → байгаа юм, юмбэ → юм бэ)
 - тоонд залгасан нөхцөлийн эгшиг зохицол (1-ны → 1-ний, 4-аас → 4-өөс)
 - контекстоор: толинд байгаа ч буруу үг (олон хун ирсэн → хүн); ө/ү-гүй бичсэн текстэд хун → хүн, бух → бүх
+- латинаар бичсэн монгол текст (sain baina uu → сайн байна уу)
+- зураастай үг (баян-өлгий → Баян-Өлгий, тогт-вортой → тогтвортой, хот-ын → хотын)
 - нэг текстэд тогтмол бичигдсэн танихгүй нэрийг (Уайтхид, Жуффрегийн) дахин дахин тэмдэглэхгүй
 
 Зөвхөн бодит текстэд гардаг үгийг санал болгоно (зохиомол хэлбэр гаргахгүй).

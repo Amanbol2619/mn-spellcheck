@@ -95,7 +95,7 @@ Content-Type: application/json
 <tr><td><code>text</code></td><td>Шалгах текст, 50,000 тэмдэгт хүртэл</td></tr>
 <tr><td><code>ignore</code></td><td>Алдаа гэж тооцохгүй үгс (хэрэглэгчийн толь), заавал биш</td></tr>
 <tr><td><code>start</code>, <code>end</code></td><td>Үгийн байрлал (JavaScript string index)</td></tr>
-<tr><td><code>type</code></td><td><code>spelling</code> алдаа · <code>suspect</code> толинд байгаа ч буруу байх магадлалтай · <code>name</code> толинд байхгүй нэр · <code>repeat</code> давхардсан үг · <code>latin</code> кирилл үгэнд латин үсэг</td></tr>
+<tr><td><code>type</code></td><td><code>spelling</code> алдаа · <code>suspect</code> толинд байгаа ч буруу байх магадлалтай · <code>name</code> толинд байхгүй нэр · <code>repeat</code> давхардсан үг · <code>latin</code> кирилл үгэнд латин үсэг, эсвэл латинаар бичсэн монгол үг (<code>sain</code> → <code>сайн</code>)</td></tr>
 <tr><td><code>suggestions</code></td><td>Засварын санал, эхнийх нь хамгийн магадлалтай. <code>repeat</code>-ийн хоосон санал нь “устгах” гэсэн үг</td></tr>
 </table>
 
@@ -125,11 +125,13 @@ print(r.json()['issues'])</code></pre>
 <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>npm сан</h2>
 <div class="card">
 <pre><code>npm install mongolian-spellcheck</code></pre>
-<pre><code>import { check, suggest, spell } from 'mongolian-spellcheck'
+<pre><code>import { check, suggest, spell, toCyrillic } from 'mongolian-spellcheck'
 
 check('Өнөдөр би сургуль руу явлаа')   // API-тай ижил issues массив
 suggest('мунгу')                     // ['мөнгө']
-spell('мөнгө')                       // true</code></pre>
+spell('мөнгө')                       // true
+toCyrillic('sain baina uu')          // 'сайн байна уу'</code></pre>
+<p><b>✨ Латинаас кирилл:</b> <code>toCyrillic()</code> нь латинаар бичсэн монгол текстийг (чат, мессеж) кирилл болгоно. Англи үг, нэр, товчлолыг хөндөхгүй.</p>
 <p>Командын мөрөөс:</p>
 <pre><code>npx mongolian-spellcheck "Өнөдөр би сургуль руу явлаа"
 npx mongolian-spellcheck --json file.txt</code></pre>
