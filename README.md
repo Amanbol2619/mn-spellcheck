@@ -84,7 +84,7 @@ fromMongolScript('ᠬᠣᠲᠠ ᠳᠤ ᠣᠯᠠᠨ ᠬᠦᠮᠦᠨ')     // 'Х�
 toMongolScript(text, { details: true })  // { text, words: [{ word, to, source, alternatives }] }
 ```
 
-Зөвхөн хөрвүүлэгч хэрэгтэй бол тусдаа жижиг багц бий (хамааралгүй, хөтөч дээр ч ажиллана, ~0.5 МБ): `npm install mongol-bichig`, дараа нь `import { toMongolScript } from 'mongol-bichig'`.
+Зөвхөн хөрвүүлэгч хэрэгтэй бол тусдаа жижиг багц бий (хамааралгүй, хөтөч дээр ч ажиллана, ~0.5 МБ): `npm install mongolian-script` (эсвэл ижил агуулгатай `mongol-bichig`), дараа нь `import { toMongolScript } from 'mongolian-script'`.
 
 Нарийвчлал: мэдээний текстийн үгсийн 84% нь толь эсвэл дүрмээр хөрвөнө, үлдсэн нь таамаг. Толь, дүрмээр хөрвөсөн үгсийг буцааж кирилл болгоход 96% нь анхны үгээрээ гарна.
 

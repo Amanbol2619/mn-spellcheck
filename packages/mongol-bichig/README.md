@@ -31,7 +31,7 @@ toMongolScript(text, { details: true })  // { text, words: [{ word, to, source, 
 
 Мэдээний текстийн үгсийн 84% нь толь эсвэл дүрмээр хөрвөнө, үлдсэн нь таамаг. Толь, дүрмээр хөрвөсөн үгсийг буцааж кирилл болгоход 96% нь анхны үгээрээ гарна.
 
-Үгийн алдаа шалгах, латинаас кирилл рүү хөрвүүлэх хэрэгтэй бол [mongolian-spellcheck](https://www.npmjs.com/package/mongolian-spellcheck) багцыг үзнэ үү. Онлайн хувилбар: https://mn-spellcheck.onrender.com/mongol-bichig
+Үгийн алдаа шалгах, латинаас кирилл рүү хөрвүүлэх хэрэгтэй бол [mongolian-spellcheck](https://www.npmjs.com/package/mongolian-spellcheck) багцыг үзнэ үү. Ижил хөрвүүлэгч англи нэрээр: [mongolian-script](https://www.npmjs.com/package/mongolian-script). Онлайн хувилбар: https://mn-spellcheck.onrender.com/mongol-bichig
 
 ## Эх сурвалж, лиценз
 
