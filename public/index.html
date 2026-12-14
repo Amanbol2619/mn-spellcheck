@@ -7,8 +7,8 @@
 <meta name="description" content="Монгол текстийн үг үсгийн алдааг онлайнаар үнэгүй шалгана. Зөв бичих дүрмийн алдаа, асуух сул үг (уу, үү, вэ, бэ), давхардсан үг, латин үсэг холилдсоныг илрүүлж, засах санал өгнө. Бүртгэлгүй, текст хадгалагдахгүй.">
 <meta name="keywords" content="үг үсгийн алдаа шалгах, монгол хэл зөв бичих дүрэм, алдаа шалгагч, spellcheck, монгол spell checker, зөв бичгийн дүрэм, кирилл">
 <link rel="canonical" href="https://mn-spellcheck.onrender.com/">
-<meta name="theme-color" content="#1f5fbf" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1420" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#1f5fbf">
+<meta name="color-scheme" content="light">
 <meta name="google-site-verification" content="dKrnXO8ivtimNv5WBpgcxFS9Nv5BNN-okyHq5XXJHqA">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="mn_MN">
@@ -26,20 +26,13 @@
 </script>
 <style>
   :root {
+    color-scheme: light;
     --bg: #f3f5fa; --panel: #fff; --ink: #172033; --muted: #66708a; --line: #e3e7f0; --soft: #f6f8fc;
     --accent: #1f5fbf; --accent2: #3b7ddd; --accentbg: #eaf1fd; --accentline: #cddcf6;
     --err: #d9412f; --errbg: rgba(217, 65, 47, .13); --warn: #c27a00; --warnbg: rgba(194, 122, 0, .15);
     --ok: #1d8a47; --okbg: #e2f5e9; --coral: #ff8a7a;
     --shadow: 0 1px 2px rgba(23, 32, 51, .04), 0 8px 28px rgba(23, 32, 51, .07);
     --font: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0f1420; --panel: #171e2d; --ink: #e6eaf3; --muted: #93a0b8; --line: #263049; --soft: #1c2436;
-      --accent: #5b9bf0; --accent2: #7ab0f5; --accentbg: #1b2a45; --accentline: #2c4268;
-      --err: #ff7466; --errbg: rgba(255, 116, 102, .18); --warn: #f0b040; --warnbg: rgba(240, 176, 64, .18);
-      --ok: #4fd18a; --okbg: rgba(79, 209, 138, .14); --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.35);
-    }
   }
   * { box-sizing: border-box; }
   body { margin: 0; color: var(--ink); font-family: var(--font); min-height: 100vh; display: flex; flex-direction: column;

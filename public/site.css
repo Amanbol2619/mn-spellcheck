@@ -1,16 +1,11 @@
+/* Үргэлж цайвар загвар (системийн dark mode-оос үл хамаарна) */
 :root {
+  color-scheme: light;
   --bg: #f3f5fa; --panel: #fff; --ink: #172033; --muted: #66708a; --line: #e3e7f0; --soft: #f6f8fc;
   --accent: #1f5fbf; --accent2: #3b7ddd; --accentbg: #eaf1fd; --accentline: #cddcf6; --ok: #1d8a47; --okbg: #e2f5e9;
   --code: #0f1626; --codeink: #dbe4f5; --inline: #eef2f9;
   --shadow: 0 1px 2px rgba(23,32,51,.04), 0 8px 28px rgba(23,32,51,.07);
   --font: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1420; --panel: #171e2d; --ink: #e6eaf3; --muted: #93a0b8; --line: #263049; --soft: #1c2436;
-    --accent: #5b9bf0; --accent2: #7ab0f5; --accentbg: #1b2a45; --accentline: #2c4268; --ok: #4fd18a; --okbg: rgba(79,209,138,.14);
-    --code: #0b0f18; --codeink: #dbe4f5; --inline: #222c42; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 28px rgba(0,0,0,.35);
-  }
 }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--ink); font-family: var(--font); line-height: 1.6; min-height: 100vh; display: flex; flex-direction: column;
