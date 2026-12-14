@@ -4,11 +4,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import crypto from 'node:crypto'
-import { check, toCyrillic } from './spell.js'
+import { check, toCyrillic, toMongolScript, fromMongolScript } from './spell.js'
 
 const PUBLIC = fileURLToPath(new URL('./public', import.meta.url))
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' }
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.ttf': 'font/ttf', '.woff2': 'font/woff2' }
 const MAX_BODY = 200 * 1024
 
 // IP тус бүрд минутад RATE_LIMIT хүсэлт (үнэгүй серверийг хэт ачаалахаас сэргийлнэ)
@@ -101,6 +101,17 @@ async function api(req, res, url) {
     const r = toCyrillic(text, { details: true, auto: auto === true })
     if (!isBot(req)) count('api', ip, text.length)
     return send(res, 200, { ...r, ms: Date.now() - t }, h)
+  }
+  // Монгол бичиг: POST /api/v1/mongol { text, to?: 'mongol' | 'cyrillic' }
+  if (req.method === 'POST' && p === '/api/v1/mongol') {
+    const { text, to } = await readJson(req)
+    if (typeof text !== 'string') return send(res, 400, { error: 'text шаардлагатай' }, h)
+    if (text.length > 50000) return send(res, 413, { error: 'Текст хэт урт (50,000 тэмдэгтээс ихгүй)' }, h)
+    const t = Date.now()
+    const dir = to === 'cyrillic' || (to == null && /[\u1820-\u1842]/.test(text) && !/[а-яөү]/i.test(text)) ? 'cyrillic' : 'mongol'
+    const r = dir === 'cyrillic' ? fromMongolScript(text, { details: true }) : toMongolScript(text, { details: true })
+    if (!isBot(req)) count('api', ip, text.length)
+    return send(res, 200, { ...r, to: dir, ms: Date.now() - t }, h)
   }
   // Нэг үгийн шалгалт: GET /api/v1/suggest?word=мунгу
   if (req.method === 'GET' && p === '/api/v1/suggest') {
