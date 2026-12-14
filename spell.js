@@ -803,7 +803,9 @@ export function check(text, ignore = []) {
   const sameName = (a, b) => a === b || pre(a, b) >= Math.max(4, Math.min(a.length, b.length) - 1)
   return issues.filter((i) => {
     if (i.type !== 'name' || i.word.includes(' ')) return true
-    const w = i.word.toLowerCase()
+    const w = i.word.toLowerCase(), sg = (i.suggestions[0] ?? '').toLowerCase()
+    if (sg.length >= 4 && (FREQ.get(sg) ?? 0) >= 1000 && wdist(w, sg) <= 0.85) return true // Монгл→Монгол: давтагдсан ч алдаа
+    if (issues.some((o) => o.type === 'spelling' && sameName(w, o.word.toLowerCase()))) return true // Баянхангор(алдаа) → Баянхангорт ч алдаа
     return !caps.some(([at, c]) => at !== i.start && sameName(w, c))
   })
 }
