@@ -111,6 +111,6 @@ if (newsFile && fs.existsSync(newsFile)) {
   const big = 'Монгол Улсын нийслэл Улаанбаатар хотод олон хүн амьдардаг. '.repeat(800)
   let t = Date.now(); const m = toMongolScript(big); const t1 = Date.now() - t
   t = Date.now(); fromMongolScript(m); const t2 = Date.now() - t
-  report(`Урт текст (${big.length} тэмдэгт): ${t1} мс / ${t2} мс`, t1 < 3000 && t2 < 3000 ? 1 : 0, 1, 100)
+  report(`Урт текст (${big.length} тэмдэгт): ${t1} мс / ${t2} мс`, t1 < 1000 && t2 < 1000 ? 1 : 0, 1, 100)
 }
 process.exit(fails ? 1 : 0)

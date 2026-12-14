@@ -1,6 +1,6 @@
 {
   "name": "mongolian-spellcheck",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Mongolian spell checker, Latin→Cyrillic and Cyrillic↔traditional Mongolian script (Mongol bichig) converter. Монгол зөв бичгийн шалгагч, хөрвүүлэгч",
   "type": "module",
   "main": "./spell.js",
