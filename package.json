@@ -31,7 +31,7 @@
     "start": "node server.js",
     "test": "node test/bench.mjs",
     "pack-data": "node scripts/pack-data.mjs && node scripts/build-mongol-pkg.mjs",
-    "prepublishOnly": "npm run pack-data && npm test && node test/mongol-bichig.mjs && node test/latin-short.mjs"
+    "prepublishOnly": "npm run pack-data && npm test && node test/mongol-bichig.mjs && node test/latin-short.mjs && node test/latin-typing.mjs"
   },
   "keywords": [
     "mongolian",
