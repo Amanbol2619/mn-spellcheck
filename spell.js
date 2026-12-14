@@ -443,6 +443,11 @@ function suggest(word, fast = false) {
     lower.match(/^(хэзээ|хаана|хаашаа|юу|юунд|яагаад|ямар|хэн|хэнд|хэд|хэдэн|аль|алин|яаж|яах|нэг|юуг|хэнийг)(ч)$/) || lower.match(/^(.+й)(ээ|аа|оо|өө)$/)
   let particleHit = false
   if (particle && (FREQ.get(particle[1]) ?? 0) >= 100) { add(particle[1] + ' ' + particle[2], -1.6); particleHit = true }
+  // юм, бэ/вэ, л, шүү: байгааюм→байгаа юм, юмбэ→юм бэ, тэгээдл→тэгээд л
+  let glued = !particleHit && (lower.match(/^(.{2,}?)(юм|бэ|вэ|шүү)$/) || lower.match(/^(.{3,}[аэоөуүиыяеёд])(л)$/))
+  // бишүү: "би шүү" биш, "биш үү" (асуух сул үг доор)
+  if (glued && glued[2] === 'шүү' && (FREQ.get(lower.slice(0, -2)) ?? 0) >= 300) glued = null
+  if (glued && spell(glued[1]) && (FREQ.get(glued[1]) ?? 0) >= (glued[2] === 'л' ? 1000 : 300)) { add(glued[1] + ' ' + glued[2], -1.6); particleHit = true }
   const q = !particleHit && lower.match(/^(.+?)(уу|үү|юу|юү)$/)
   if (q) {
     const [, stem, part] = q
@@ -458,7 +463,9 @@ function suggest(word, fast = false) {
     for (let i = 2; i <= lower.length - 2; i++) {
       const a = lower.slice(0, i), b = lower.slice(i)
       if (SUFFIX_WORDS.has(b) || (b.length < 3 && b !== "нь" && b !== "ба")) continue // "татвар ийн", "эхлэв эл" биш
-      const f = Math.min(FREQ.get(a) ?? 0, FREQ.get(b) ?? 0)
+      let f = Math.min(FREQ.get(a) ?? 0, FREQ.get(b) ?? 0)
+      // ховор ч жинхэнэ хоёр урт үг: маргаашуулзъя→маргааш уулзъя
+      if (f < 200 && f >= 20 && a.length >= 4 && b.length >= 4 && spell(a) && spell(b)) f = 200
       if (f > bestF) { bestF = f; bestSplit = a + ' ' + b }
     }
     if (bestSplit && bestF >= 200) add(bestSplit, -1.2)
@@ -688,6 +695,28 @@ export function check(text, ignore = []) {
     }
 
     if (parts.length === 1 && nameCaseOk(word, lower)) continue
+    // Үгийн дунд зай орсон: хэ лсэн→хэлсэн, мон гол→монгол
+    const gap = (a, b) => /^ $/.test(text.slice(a.index + a[0].length, b.index)) && CYRW.test(a[0]) && CYRW.test(b[0])
+    const joinOk = (j) => j.length >= 4 && spell(j) && (FREQ.get(j.toLowerCase()) ?? 0) >= 50
+    if (parts.length === 1 && CYRW.test(word)) {
+      const nx = toks[k + 1], pv = toks[k - 1]
+      if (nx && gap(m, nx) && !spell(nx[0]) && joinOk(word + nx[0])) {
+        const e2 = nx.index + nx[0].length
+        issues.push({ start, end: e2, word: text.slice(start, e2), type: 'spelling', message: 'Үгийн дунд зай орсон', suggestions: [word + nx[0]] })
+        k++; prev = { lower: nx[0].toLowerCase(), end: e2 }
+        continue
+      }
+      if (nx && gap(m, nx) && word.length <= 3 && joinOk(word + nx[0])) {
+        const e2 = nx.index + nx[0].length
+        issues.push({ start, end: e2, word: text.slice(start, e2), type: 'spelling', message: 'Үгийн дунд зай орсон', suggestions: [word + nx[0]] })
+        k++; prev = { lower: nx[0].toLowerCase(), end: e2 }
+        continue
+      }
+      if (pv && gap(pv, m) && word.length <= 3 && joinOk(pv[0] + word)) {
+        issues.push({ start: pv.index, end, word: text.slice(pv.index, end), type: 'spelling', message: 'Үгийн дунд зай орсон', suggestions: [pv[0] + word] })
+        continue
+      }
+    }
     const sugs = suggest(word, Date.now() - t0 > BUDGET_MS)
     const isCap = word[0] !== lower[0]
     // Википедиад олон гардаг үг: ойрын санал нь илүү түгээмэл биш бол зөв гэж үзнэ
