@@ -168,7 +168,7 @@ function adjacent(a, b) {
 }
 
 // Толинд дутуу байгаа, зөв бичигддэг үгс (ихэнх нь шинэ харь үг)
-const EXTRA = new Set(['руу', 'рүү', 'интернэт', 'вэбсайт', 'имэйл', 'фэйсбүүк', 'ютуб', 'смартфон',
+const EXTRA = new Set(['лээ', 'байхав', 'корона', 'сүмо', 'гр', 'хүүхэддээ', 'тэрэн', 'руу', 'рүү', 'интернэт', 'вэбсайт', 'имэйл', 'фэйсбүүк', 'ютуб', 'смартфон',
   'апп', 'чат', 'лайк', 'коммент', 'стори', 'тикток', 'ноутбук', 'блютүүт', 'селфи', 'стрийм', 'блогер',
   'инфлюэнсер', 'купон', 'пост', 'онлайн', 'офлайн', 'линк', 'контент', 'стартап', 'подкаст', 'аккаунт',
   'хэштэг', 'мэйл', 'гаджет', 'фолловер', 'вайбер', 'мессенжер', 'зум', 'вэбинар', 'ковид', 'шэйр', 'скрин',
@@ -220,6 +220,9 @@ function spell(w) {
   // -тэйгээ: өөртэй зөв бол өөртэйгээ зөв (толинд зарим үгэнд л байдаг)
   const r = w.match(/^(.{2,}т[аэоө]й)(гаа|гээ|гоо|гөө)$/i)
   if (r && r[2][1] === r[1].at(-2) && rawSpell(r[1])) return true
+  // Үйлдүүлэх хэв -га-: хагарах зөв бол хагаргадаг, хагаргаж зөв (толинд зарим нь л байдаг)
+  const c = w.match(/^(.{3,}[лр])г([аэоө])(х|ж|на|нэ|но|нө|даг|дэг|дог|дөг|сан|сэн|сон|сөн|аад|ээд|оод|өөд|ах|эх|ох|өх|в)$/i)
+  if (c && (c[3].length < 2 || c[3].includes(c[2]) || !/[аэоө]/.test(c[3])) && rawSpell(c[1] + c[2] + 'х')) return true
   return false
 }
 
@@ -562,6 +565,7 @@ function suggest(word, fast = false) {
     for (let i = 2; i <= lower.length - 2; i++) {
       const a = lower.slice(0, i), b = lower.slice(i)
       if (SUFFIX_WORDS.has(b) || (b.length < 3 && b !== "нь" && b !== "ба")) continue // "татвар ийн", "эхлэв эл" биш
+      if (a.length === 2 && (FREQ.get(a) ?? 0) < 3000) continue // хагаргадаг → "ха гаргадаг" биш
       let f = Math.min(FREQ.get(a) ?? 0, FREQ.get(b) ?? 0)
       // ховор ч жинхэнэ хоёр урт үг: маргаашуулзъя→маргааш уулзъя
       if (f < 200 && f >= 20 && a.length >= 4 && b.length >= 4 && spell(a) && spell(b)) f = 200
@@ -655,15 +659,20 @@ const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: '�
 // Монгол чатад латинаар нь хольж бичдэг техникийн англи үг: хөрвүүлэхгүй, хэл тодорхойлоход тооцохгүй
 const TECH_WORDS = new Set('dark light mode site page link file app web default deploy npm publish commit push email online offline login logout update server api bug code chat online wifi'.split(' '))
 const EN_WORDS = new Set('end data the and is are was were be been to of in on at for with a an i you he she it we they this that these those my your our their me him her us them not but so do does did go no yes ok okay hi hello thanks thank please what when where who why how all can will just get got like love good bad time day new one two from by as or if then than have has had about up out more some any only also very much here there now'.split(' '))
-const LAT = /[A-Za-z]/
-const WORD_RE = /[А-Яа-яЁёӨөҮүA-Za-z0-9]+(?:[-‑][А-Яа-яЁёӨөҮүA-Za-z0-9]+)*/g
+// Толины зураастай нэрийн латин түлхүүр: Улаан-Үд → ulaan-ud
+const CYR2LAT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya', ө: 'o', ү: 'u' }
+const latNorm = (s) => s.replace(/kh/g, 'h').replace(/zh/g, 'j').replace(/ye/g, 'e').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/y(?![aou])/g, 'i').replace(/ii/g, 'i')
+let LAT_HYPH = null
+const latHyph = () => LAT_HYPH ?? (LAT_HYPH = new Map([...HYPH].map(([k, v]) => [latNorm([...k].map((c) => CYR2LAT[c] ?? c).join('')), v])))
+const LAT = /[A-Za-zÖöÜü]/
+const WORD_RE = /[А-Яа-яЁёӨөҮүA-Za-zÖöÜü0-9]+(?:[-‑][А-Яа-яЁёӨөҮүA-Za-zÖöÜü0-9]+)*/g
 const CYRW = /^[А-Яа-яЁёӨөҮү]+$/
 const CHAT_ABBR = Object.assign(Object.create(null), {
   'бн': 'байна', 'бна': 'байна', 'бнуу': 'байна уу', 'бгаа': 'байгаа', 'бгаад': 'байгаад', 'бсан': 'байсан',
   'бх': 'байх', 'бхгүй': 'байхгүй', 'бхаа': 'байхаа', 'бдаг': 'байдаг', 'бйна': 'байна', 'бйгаа': 'байгаа',
   'мэдкү': 'мэдэхгүй', 'мэдкүй': 'мэдэхгүй', 'мэдэхгүээ': 'мэдэхгүй ээ',
   'хд': 'хэд', 'сн': 'сайн', 'ок': 'за', 'оки': 'за', 'тгээд': 'тэгээд', 'тгвэл': 'тэгвэл', 'тгэхээр': 'тэгэхээр',
-  'ямр': 'ямар', 'юмуу': 'юм уу', 'бгаарай': 'байгаарай', 'бгаач': 'байгаач', 'згр': 'зүгээр', 'зүгр': 'зүгээр', 'хдн': 'хэдэн', 'бж': 'байж', 'бсн': 'байсан',
+  'шдээ': 'шүү дээ', 'шдэ': 'шүү дээ', 'ямр': 'ямар', 'юмуу': 'юм уу', 'бгаарай': 'байгаарай', 'бгаач': 'байгаач', 'згр': 'зүгээр', 'зүгр': 'зүгээр', 'хдн': 'хэдэн', 'бж': 'байж', 'бсн': 'байсан',
 })
 const AFTER_SENT_END = /(^|[.!?…:;"«»(\n]\s*)$/
 
@@ -783,12 +792,12 @@ export function check(text, ignore = [], opts = {}) {
     let lat = 0, hit = 0, en = 0, enAll = 0, hitF = 0
     for (const t of toks) {
       const w = t[0]
-      if (!/^[A-Za-z']+$/.test(w) || w.length < 2 || TECH_WORDS.has(w.toLowerCase())) continue
+      if (!/^[A-Za-zÖöÜü']+$/.test(w) || w.length < 2 || TECH_WORDS.has(w.toLowerCase())) continue
       lat++
       const r = translit(w)
       if (EN_WORDS.has(w.toLowerCase())) enAll++
       // force горимд: товчлол (bn, bvl), ховор ч бодит үг, наалдсан сул үг (hiihu) бүгд монгол гэдгийн нотолгоо
-      const lw = w.toLowerCase(), gm = !r && lw.match(/^([a-z]{3,}?)(uu|u)$/)
+      const lw = w.toLowerCase(), gm = !r && lw.match(/^([a-zöü]{3,}?)(uu|u|üü|ü)$/)
       if (LAT_PART[lw] || (r && r.freq >= 20) || (gm && (translit(gm[1])?.freq ?? 0) >= 100)) hitF++
       if (EN_WORDS.has(w.toLowerCase()) && !(r && r.freq >= 3000)) { en++; continue } // on → он, am → ам
       if (r && r.freq >= 100) hit++
@@ -837,14 +846,27 @@ export function check(text, ignore = [], opts = {}) {
       if (sf) issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [am[1] + word[am[1].length] + sf] })
       continue
     }
-    if (latMode && /^[A-Za-z']+$/.test(word) && !TECH_WORDS.has(word.toLowerCase()) && (word.length >= 2 || LAT_PART[word.toLowerCase()]) && !(word.length <= 5 && word === word.toUpperCase() && !(opts.latin === 'force' && !/[a-z]/.test(text)))) {
+    // Mönkh-Erdene → Мөнх-Эрдэнэ, Ulaan-Ude: хэсэг бүрийг хөрвүүлнэ (бүгд олдвол л)
+    if (latMode && /^[A-Za-zÖöÜü]{2,}(?:[-‑][A-Za-zÖöÜü]{2,})+$/.test(word)) {
+      const hn = latHyph().get(latNorm(word.toLowerCase().replace('‑', '-'))) // Ulaan-Ude → Улаан-Үд (толины нэр)
+      if (hn) { issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [hn] }); continue }
+      const ps = word.split(/[-‑]/).map((p) => {
+        const r = translit(p)
+        if (!r || (EN_WORDS.has(p.toLowerCase()) && r.freq < 1000)) return null
+        const w = r.words[0]
+        return p[0] !== p[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w
+      })
+      if (ps.every(Boolean)) issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [ps.join('-')] })
+      continue
+    }
+    if (latMode && /^[A-Za-zÖöÜü']+$/.test(word) && !TECH_WORDS.has(word.toLowerCase()) && (word.length >= 2 || LAT_PART[word.toLowerCase()]) && !(word.length <= 5 && word === word.toUpperCase() && !(opts.latin === 'force' && !/[a-zöü]/.test(text)))) {
       let lp = LAT_PART[word.toLowerCase()] // l → л, n → нь, ch → ч
       if (lp && word === word.toUpperCase() && word.length > 1) lp = lp.toUpperCase()
       if (lp) { latPrev = lp.split(' ').pop(); issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [lp] }); continue }
       let r = translit(word)
       // hiihu → хийх үү, ochihuu → очих уу: асуух сул үгийг наалдуулж бичсэн
       // chamruu → чам руу, gerluu → гэр лүү
-      const dm = word.match(/^([A-Za-z]{3,}?)(ruu|luu)$/)
+      const dm = word.match(/^([A-Za-zÖöÜü]{3,}?)(ruu|luu|rüü|lüü)$/)
       if (dm) {
         const rs = translit(dm[1])
         // хотруу (вэбд алдаатай бичсэн) → хот руу: салгасан нь хамаагүй түгээмэл бол
@@ -854,7 +876,7 @@ export function check(text, ignore = [], opts = {}) {
           r = { words: [st + ' ' + pt], freq: rs.freq }
         }
       }
-      const gm = !r && word.match(/^([A-Za-z]{3,}?)(uu|u)$/)
+      const gm = !r && word.match(/^([A-Za-zÖöÜü]{3,}?)(uu|u|üü|ü)$/)
       if (gm) {
         const rs = translit(gm[1])
         if (rs && rs.freq >= 100 && !rs.words[0].includes(' ')) {
