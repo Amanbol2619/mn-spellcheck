@@ -141,8 +141,16 @@ function renderBackdrop() {
   })
   // Төгсгөлийн шинэ мөрийг textarea-тай тэнцүүлэх
   backdrop.innerHTML = html + esc(text.slice(pos)) + '\n'
+  syncWidth()
   backdrop.scrollTop = ta.scrollTop
 }
+// Урт текстэд textarea гүйлгэх мөртэй болж өргөн нь багасна: давхаргыг мөн адил нарийсгахгүй бол
+// мөр өөр газар тасарч, зураас буруу үг дээр гарна
+function syncWidth() {
+  const sb = ta.offsetWidth - ta.clientWidth
+  backdrop.style.paddingRight = `${20 + sb}px`
+}
+new ResizeObserver(() => { syncWidth(); backdrop.scrollTop = ta.scrollTop }).observe(ta)
 
 function issueBody(i, n) {
   const sugs = i.suggestions.length
@@ -247,6 +255,7 @@ function focusIssue(n) {
 
 ta.addEventListener('input', () => { hidePop(); renderStats(); schedule() })
 ta.addEventListener('scroll', () => { backdrop.scrollTop = ta.scrollTop; hidePop() })
+ta.addEventListener('input', syncWidth)
 // Алдаатай үг дээр дарвал саналын цонх гаргах
 ta.addEventListener('click', () => {
   const p = ta.selectionStart
