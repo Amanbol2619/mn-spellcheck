@@ -624,7 +624,7 @@ export function check(text, ignore = []) {
     const swaps = keyboardSwaps(lower)
     for (const [re, rep] of SUFFIX_RULES) if (re.test(lower)) swaps.add(lower.replace(re, rep)) // Хотийн → Хотын
     // түгээмэл нэрийн ойрын хэлбэр бол нэр биш алдаа: Баянхангор→Баянхонгор
-    const nameClose = (a, b) => { const d = wdist(a, b); return d <= 0.7 || (d <= 0.85 && (FREQ.get(b) ?? 0) >= 1000) }
+    const nameClose = (a, b) => { const d = wdist(a, b), f = FREQ.get(b) ?? 0; return (d <= 0.7 && f >= 150) || (d <= 0.85 && f >= 1000) }
     if (isCap && !sugs.some((s) => splitClose(s) || swaps.has(s.toLowerCase()) || (!s.includes(' ') && nameClose(lower, s.toLowerCase())))) {
       issues.push({ start, end, word, type: 'name', message: 'Толинд байхгүй нэр байж магадгүй', suggestions: sugs.filter((s) => !s.includes(' ')) })
       continue
