@@ -122,6 +122,46 @@ print(r.json()['issues'])</code></pre>
 <p class="muted">Хязгаар: нэг IP-ээс минутад 120 хүсэлт. Бусад домэйноос (CORS) шууд дуудаж болно. Үнэгүй сервер тул удаан идэвхгүй байсны дараах эхний хүсэлт 30–50 секунд хүлээлгэж болно. Их хэмжээгээр ашиглах бол доорх npm санг өөрийн сервер дээр ажиллуулна уу.</p>
 </div>
 
+<h2 id="cyrillic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7M7.5 7v10M14 17l3-10 3 10M15 14h4"/></svg>✨ Латинаас кирилл</h2>
+<div class="card">
+<p>Чат, мессежинд латин үсгээр бичсэн монгол текстийг (<code>sain baina uu</code>) зөв кирилл бичиг болгоно. Үсэг бүрийг шууд солихгүй: гарч болох бүх кирилл хэлбэрээс бодит монгол текстэд хамгийн их тохиолддогийг нь сонгоно. Англи үг (<code>Facebook</code>, <code>hello</code>), товчлол (<code>USB</code>), тоог хөндөхгүй.</p>
+<pre><code>POST https://mn-spellcheck.onrender.com/api/v1/cyrillic
+Content-Type: application/json
+
+{ "text": "bi neg bus avmaar bna" }</code></pre>
+<p>Хариу:</p>
+<pre><code>{
+  "text": "би нэг бүс авмаар байна",
+  "words": [
+    { "start": 0, "end": 2, "word": "bi", "to": "би", "alternatives": [] },
+    { "start": 7, "end": 10, "word": "bus", "to": "бүс", "alternatives": ["бус", "бөс"] },
+    …
+  ],
+  "ms": 1
+}</code></pre>
+<table>
+<tr><th>Талбар</th><th>Утга</th></tr>
+<tr><td><code>text</code></td><td>Хөрвүүлэх текст, 50,000 тэмдэгт хүртэл</td></tr>
+<tr><td><code>auto</code></td><td><code>true</code> бол текстийн ихэнх нь латин монгол биш үед (англи текст) огт өөрчлөхгүй. Хэрэглэгч ямар хэлээр бичихийг мэдэхгүй үед (чат бот, сэтгэгдэл) хэрэглэнэ. Анхдагч: <code>false</code></td></tr>
+<tr><td><code>words</code></td><td>Хөрвүүлсэн үг бүр: байрлал (<code>start</code>, <code>end</code>), эх үг, сонгосон кирилл хэлбэр (<code>to</code>), бусад боломжит хувилбар (<code>alternatives</code>). Хэрэглэгчид сонголт болгон харуулж болно</td></tr>
+</table>
+<div class="try"><input id="lt" value="sain baina uu? margaash uulzah uu" aria-label="Латинаар бичсэн текст"><button class="btn" id="ltGo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>Турших</button></div>
+<pre id="ltOut" hidden></pre>
+
+<h3>Юуг шийддэг вэ</h3>
+<table>
+<tr><th>Латинаар</th><th>Кирилл</th><th>Тайлбар</th></tr>
+<tr><td><code>unuudur</code>, <code>hun</code>, <code>ugluu</code></td><td>өнөөдөр, хүн, өглөө</td><td><code>u</code> → у/ү/ө, <code>o</code> → о/ө: аль нь бодит үг болохыг давтамжаар</td></tr>
+<tr><td><code>huvd</code>, <code>surguul</code></td><td>хувьд, сургууль</td><td>бичихдээ орхисон <b>ь</b>-г нөхнө</td></tr>
+<tr><td><code>hun uu</code>, <code>ochih uu</code></td><td>хүн үү, очих уу</td><td>асуух сул үгийг өмнөх үгийн эгшиг зохицлоор</td></tr>
+<tr><td><code>neg bus avmaar</code>, <code>ene ug ni</code></td><td>нэг бүс авмаар, энэ үг нь</td><td>хоёрдмол үгийг хөрш үгсээр нь ялгана</td></tr>
+<tr><td><code>kh</code>, <code>ch</code>, <code>sh</code>, <code>ts</code>, <code>ya</code>, <code>yu</code>, <code>q</code></td><td>х, ч, ш, ц, я, ю, ө</td><td>олон янзын бичлэгийг хүлээн авна</td></tr>
+<tr><td><code>bna</code>, <code>n</code>, <code>ch</code>, <code>l</code>, <code>yavii</code></td><td>байна, нь, ч, л, явъя</td><td>чатын товчлол, сул үг, төгсгөл</td></tr>
+<tr><td><code>USB-g</code>, <code>SAIN UU</code></td><td>USB-г, САЙН УУ</td><td>товчлолыг хэвээр, том үсгийг хадгална</td></tr>
+</table>
+<p class="muted">Нарийвчлал: мэдээний 10,800 үгийг латинаар бичээд буцааж хөрвүүлэхэд 92% нь яг зөв, чатын хэллэг дээр 97%. Англи текстийн 148 мянган үгээс <code>auto</code> горимд нэг ч үг хөрвүүлээгүй. Ижил бичлэгтэй хоёр түгээмэл үгийг (<code>duu</code> → дуу/дүү) хөршөөрөө ялгаж чадахгүй бол түгээмэлийг нь сонгож, нөгөөг <code>alternatives</code>-д өгнө.</p>
+</div>
+
 <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>npm сан</h2>
 <div class="card">
 <pre><code>npm install mongolian-spellcheck</code></pre>
@@ -131,10 +171,15 @@ check('Өнөдөр би сургуль руу явлаа')   // API-тай иж
 suggest('мунгу')                     // ['мөнгө']
 spell('мөнгө')                       // true
 toCyrillic('sain baina uu')          // 'сайн байна уу'</code></pre>
-<p><b>✨ Латинаас кирилл:</b> <code>toCyrillic()</code> нь латинаар бичсэн монгол текстийг (чат, мессеж) кирилл болгоно. Англи үг, нэр, товчлолыг хөндөхгүй.</p>
+<p><b>✨ Латинаас кирилл</b> (<a href="#cyrillic">дэлгэрэнгүй</a>):</p>
+<pre><code>toCyrillic('Ulaanbaatar hotod tsas orood mash huiten baina')
+// 'Улаанбаатар хотод цас ороод маш хүйтэн байна'
+toCyrillic(text, { auto: true })     // англи текстийг хөндөхгүй
+toCyrillic(text, { details: true })  // { text, words: [{ start, end, word, to, alternatives }] }</code></pre>
 <p>Командын мөрөөс:</p>
 <pre><code>npx mongolian-spellcheck "Өнөдөр би сургуль руу явлаа"
-npx mongolian-spellcheck --json file.txt</code></pre>
+npx mongolian-spellcheck --json file.txt
+npx mongolian-spellcheck -c "sain baina uu"   # сайн байна уу</code></pre>
 <p class="muted">Node.js 20+, ES module. Интернетгүй, өөрийн сервер дээр ажилладаг тул хязгааргүй.</p>
 </div>
 
@@ -156,6 +201,16 @@ const go = async () => {
   } catch { out.textContent = 'Сервертэй холбогдож чадсангүй' }
 }
 document.getElementById('go').onclick = go
+const ltGo = async () => {
+  const out = document.getElementById('ltOut')
+  out.hidden = false; out.textContent = '…'
+  try {
+    const r = await fetch('/api/v1/cyrillic', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: document.getElementById('lt').value }) })
+    out.textContent = JSON.stringify(await r.json(), null, 2)
+  } catch { out.textContent = 'Сервертэй холбогдож чадсангүй' }
+}
+document.getElementById('ltGo').onclick = ltGo
+document.getElementById('lt').onkeydown = (e) => { if (e.key === 'Enter') ltGo() }
 document.getElementById('w').onkeydown = (e) => { if (e.key === 'Enter') go() }
 </script>
 </body>
