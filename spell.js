@@ -515,6 +515,15 @@ function particleFix(pw, part, rest) {
 const translitKey = (w) => w.replace(/[ьъ]/g, '').replace(/е/g, 'э').replace(/й/g, 'и').replace(/([^аэиоөуүы])\1/g, '$1')
 const translitVariant = (a, b) => a !== b && translitKey(a) === translitKey(b)
 
+// Тийн ялгалд эгшиг гээгдсэн хэлбэр: бүтэлгүйтлээ ← бүтэлгүйтэл, хүсэлтийг ← хүсэлт биш, -эл/-ал/-ол/-өл + нөхцөл
+const DROP_RE = /^(.{3,}[бвгджзклмнпрстфхцчшщ])([лрн])(аа|ээ|оо|өө|аар|ээр|оор|өөр|ийн|ийг|ын|ыг|д|т|тай|тэй|той|аас|ээс|оос|өөс)$/
+function droppedVowelKnown(w) {
+  const m = DROP_RE.exec(w)
+  if (!m) return undefined
+  for (const v of 'аэоө') { const k = KNOWN.get(m[1] + v + m[2]); if (k >= 20) return k }
+  return undefined
+}
+
 export function check(text, ignore = []) {
   const t0 = Date.now()
   const ignoreSet = new Set(ignore.map((w) => w.toLowerCase()))
@@ -603,7 +612,7 @@ export function check(text, ignore = []) {
     const sugs = suggest(word, Date.now() - t0 > BUDGET_MS)
     const isCap = word[0] !== lower[0]
     // Википедиад олон гардаг үг: ойрын санал нь илүү түгээмэл биш бол зөв гэж үзнэ
-    const known = KNOWN.get(lower)
+    const known = KNOWN.get(lower) ?? droppedVowelKnown(lower)
     if (known) {
       // Цөөн удаа гарсан ч илт алдаа: байгууллагийн→байгууллагын, сурж→сурч
       const sa = (!isCap || atStart) && suspicious(lower)
@@ -625,7 +634,9 @@ export function check(text, ignore = []) {
     for (const [re, rep] of SUFFIX_RULES) if (re.test(lower)) swaps.add(lower.replace(re, rep)) // Хотийн → Хотын
     // түгээмэл нэрийн ойрын хэлбэр бол нэр биш алдаа: Баянхангор→Баянхонгор
     const nameClose = (a, b) => { const d = wdist(a, b), f = FREQ.get(b) ?? 0; return (d <= 0.7 && f >= 150) || (d <= 0.85 && f >= 1000) }
-    if (isCap && !sugs.some((s) => splitClose(s) || swaps.has(s.toLowerCase()) || (!s.includes(' ') && nameClose(lower, s.toLowerCase())))) {
+    // Өгүүлбэрийн дунд том үсгээр бичсэн бол энгийн үгийн алдаа биш, нэр: Харен≠харин, Байган≠байгаа
+    const properOk = (s) => atStart || !spell(s.toLowerCase())
+    if (isCap && !sugs.some((s) => properOk(s) && (splitClose(s) || swaps.has(s.toLowerCase()) || (!s.includes(' ') && nameClose(lower, s.toLowerCase()))))) {
       issues.push({ start, end, word, type: 'name', message: 'Толинд байхгүй нэр байж магадгүй', suggestions: sugs.filter((s) => !s.includes(' ')) })
       continue
     }
