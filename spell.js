@@ -65,6 +65,64 @@ function contextAlt(w, p, n) {
 const factory = await loadHunspell()
 const aff = factory.mountBuffer(dict.aff, 'mn.aff')
 const dic = factory.mountBuffer(dict.dic, 'mn.dic')
+// Толины зураастай оноосон нэр: Баян-Өлгий, Замын-Үүд (Hunspell хэсэг тус бүрээр нь шалгадаг тул жижиг үсгийг ялгадаггүй)
+const HYPH = new Map()
+for (const l of dict.dic.toString('utf8').split('\n')) {
+  const m = /^([А-ЯӨҮЁ][а-яөүё]*(?:-[А-ЯӨҮЁа-яөүё]+)+)(\/|$)/.exec(l.trim())
+  if (m) HYPH.set(m[1].toLowerCase(), m[1])
+}
+for (const n of ['Хан-Уул', 'Нью-Йорк', 'Улаан-Үд', 'Буянт-Ухаа', 'Ховд-Өлгий', 'Тэрэлж-Гачуурт']) HYPH.set(n.toLowerCase(), n)
+const hfold = (x) => x.replace(/ү/g, 'у').replace(/ө/g, 'о')
+const HYPH_FOLD = new Map([...HYPH].map(([k, v]) => [hfold(k), v]))
+const HYPH_SUF = /^(ын|ийн|ий|ы|ыг|ийг|ын|н|г|д|т|ад|эд|од|өд|аас|ээс|оос|өөс|аар|ээр|оор|өөр|тай|тэй|той|төй|руу|рүү|луу|лүү|аа|ээ|оо|өө)$/
+function hyphenFix(word, parts) {
+  const lower = word.toLowerCase()
+  if (word === word.toUpperCase()) return null // ХАН-УУЛ, МАН-АН
+  // баян-өлгий → Баян-Өлгий, хан-уулын → Хан-Уулын
+  for (let i = lower.length; i > 3; i--) {
+    const e = HYPH.get(lower.slice(0, i)) ?? HYPH_FOLD.get(hfold(lower.slice(0, i))) // Замын-Ууд → Замын-Үүд
+    if (e && lower.length - i <= 6 && /-/.test(lower.slice(0, i))) {
+      if (word.slice(0, i) === e) return null
+      return { message: 'Оноосон нэрийг том үсгээр эхэлж бичнэ', fix: e + word.slice(i) }
+    }
+  }
+  if (parts.length !== 2) return null
+  const [a, b] = parts
+  if (!CYRW.test(a + b)) return null
+  // мөр таслах зураас үлдсэн: тогт-вортой → тогтвортой, хүмүү-сийн → хүмүүсийн
+  if (a.length >= 2 && (!spell(a) || !spell(b)) && a[0] === a[0].toLowerCase() && b[0] === b[0].toLowerCase()) {
+    const j = a + b
+    if (spell(j) && (FREQ.get(j) ?? 0) >= 20) return { message: 'Үгийн дунд зураас орсон', fix: j }
+  }
+  // хот-ын → хотын (нөхцөлийг зураасгүй залгана; нэрэнд аль хэдийн тэмдэглэдэг)
+  if (a[0] === a[0].toLowerCase() && a.length >= 3 && HYPH_SUF.test(b) && spell(a) && spell(a + b) && (FREQ.get(a + b) ?? 0) >= 200) {
+    return { message: 'Нөхцөлийг зураасгүй залгана', fix: a + b }
+  }
+  // Улаан-Баатар → Улаанбаатар, Сайн-Шанд → Сайншанд
+  const title = (x) => x.length >= 2 && x[0] !== x[0].toLowerCase() && x.slice(1) === x.slice(1).toLowerCase()
+  if (title(a) && title(b)) {
+    const j = (a + b).toLowerCase(), cap = j[0].toUpperCase() + j.slice(1)
+    if ((FREQ.get(j) ?? 0) >= 150 && spell(cap)) return { message: 'Нэг үг тул зураасгүй бичнэ', fix: cap }
+  }
+  return null
+}
+// Зураастай үгийн алдаатай хэсгийг засна: Баян-Олгий → Баян-Өлгий, Монгл-Орос → Монгол-Орос
+function hyphenPartFix(parts, sep) {
+  let changed = false
+  const out = parts.map((p) => {
+    if (!CYRW.test(p) || p.length < 3 || spell(p)) return p
+    const pl = p.toLowerCase()
+    // Сонгины, Турк: текстэд түгээмэл (нэр, тийн ялгал) бол хөндөхгүй; ХХААХҮЯ-наас: товчлолын нөхцөл
+    const kb = [...keyboardSwaps(pl)].find((v) => spell(v) && (FREQ.get(v) ?? 0) > 5 * ((FREQ.get(pl) ?? 0) + (KNOWN.get(pl) ?? 0))) // Монгл → ..., Турк хэвээр
+    if (!kb && ((FREQ.get(pl) ?? 0) >= 20 || KNOWN.has(pl) || p === p.toUpperCase() || p.length <= 4 && p === pl)) return p
+    // жижиг үсэгтэй хэсэгт зөвхөн у/ү, о/ө андуурал; нэрэнд ойрын санал (Аажав → Жав биш)
+    const s = kb ? matchCase(p, kb) : p === pl ? null : suggest(p).find((x) => !x.includes(' ') && x[0] === p[0] && wdist(pl, x.toLowerCase()) <= 0.6)
+    if (!s) return p
+    changed = true
+    return s
+  })
+  return changed && out.every((p) => !CYRW.test(p) || p.length < 3 || spell(p)) ? out.join(sep) : null
+}
 const hs = factory.create(aff, dic)
 
 const ALPHABET = 'абвгдеёжзийклмноөпрстуүфхцчшщъыьэюя'
@@ -689,6 +747,10 @@ export function check(text, ignore = []) {
     if (/[-‑]$/.test(text.slice(Math.max(0, start - 1), start))) continue // "Монгол"-ыг, (...)-ээс
 
     const parts = word.split(/[-‑]/)
+    if (parts.length > 1) {
+      const hf = hyphenFix(word, parts)
+      if (hf) { issues.push({ start, end, word, type: 'spelling', message: hf.message, suggestions: [hf.fix] }); continue }
+    }
     // Товчлол болон түүний дагавар: МУИС, ЕЗЗ-ийн, кг-н
     if (parts[0].length > 1 && parts[0].length <= 6 && parts[0] === parts[0].toUpperCase()) continue
     if (parts.length > 1 && parts[0].length <= 3) continue
@@ -714,6 +776,10 @@ export function check(text, ignore = []) {
       continue
     }
     if (parts.length > 1 && parts.every((p) => spell(p))) continue
+    if (parts.length > 1) {
+      const pf = hyphenPartFix(parts, word.match(/[-‑]/)[0])
+      if (pf) { issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: [pf] }); continue }
+    }
     // Оноосон нэрийг жижиг үсгээр: улаанбаатар→Улаанбаатар, сүхбаатарын→Сүхбаатарын
     if (word === lower && parts.length === 1) {
       const cap = lower[0].toUpperCase() + lower.slice(1)
