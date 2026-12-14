@@ -29,10 +29,13 @@ if (fs.existsSync(new URL('./data/context.tsv', import.meta.url))) {
     else if (f.length === 4) CTX.set(f[0] + ' ' + f[1] + ' ' + f[2], +f[3])
   }
 }
+const CTX_RARE = +(process.env.CTX_RARE ?? 50), CTX_T_RARE = +(process.env.CTX_T_RARE ?? 3)
 const CTX_T = +(process.env.CTX_T ?? 30), CTX_E = +(process.env.CTX_E ?? 20), CTX_S = +(process.env.CTX_S ?? 1.5) // тоологдоогүй (<3) хөршийн тоо
 let FREQ_TOTAL = 0
+// Хоёр хувилбар хоёулаа түгээмэл, контекст нь ялгаж чаддаггүй: ба/бай, үнэ/үнээ, уг/үг
+const CTX_SKIP = new Set(['ба', 'үнэ', 'сар', 'уг', 'дан', 'өрийн', 'өртэй', 'өр', 'ажилла'])
 function contextAlt(w, p, n) {
-  const alts = PAIRS.get(w)
+  const alts = CTX_SKIP.has(w) ? null : PAIRS.get(w)
   if (!alts) return null
   if (!FREQ_TOTAL) for (const v of FREQ.values()) FREQ_TOTAL += v
   // Хадгалаагүй хөрш (ялгах чадваргүй гэж хасагдсан, эсвэл ховор): хамааралгүй гэж үзээд
@@ -48,10 +51,13 @@ function contextAlt(w, p, n) {
     }
   }
   const own = sc(w)
-  let best = null, bestS = own.s + Math.log(CTX_T)
+  const uw = CTX.get('U ' + w) ?? 0
+  let best = null, bestS = -Infinity
   for (const b of alts) {
     const o = sc(b)
-    if (o.e >= CTX_E && o.s >= bestS) { best = b; bestS = o.s }
+    // Ховор үгийг маш түгээмэл үгтэй андуурсан бол (хун/хүн, бух/бүх) бага нотолгоо хангалттай
+    const t = uw * CTX_RARE < (CTX.get('U ' + b) ?? 0) ? CTX_T_RARE : CTX_T
+    if (o.e >= CTX_E && o.s >= own.s + Math.log(t) && o.s > bestS) { best = b; bestS = o.s }
   }
   return best
 }
