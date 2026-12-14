@@ -273,6 +273,20 @@ const SUFFIX_RULES = [
 ]
 
 // у/ү, о/ө-г бүхэлд нь солих хувилбарууд (тус тусдаа ба хамтад нь)
+// Орос гараар у/о-г хэсэгчлэн ү/ө болгох бүх хувилбар (давтамжийн жагсаалтаас): дургуй→дургүй, руугээ→рүүгээ
+function ruVariants(w, minF = 20) {
+  const pos = []
+  for (let i = 0; i < w.length; i++) if (w[i] === 'у' || w[i] === 'о') pos.push(i)
+  const out = new Set()
+  if (!pos.length || pos.length > 10) return out
+  for (let mask = 1; mask < 1 << pos.length; mask++) {
+    const a = [...w]
+    pos.forEach((i, b) => { if (mask & (1 << b)) a[i] = a[i] === 'у' ? 'ү' : 'ө' })
+    const v = a.join('')
+    if ((FREQ.get(v) ?? 0) >= minF) out.add(v)
+  }
+  return out
+}
 function keyboardSwaps(w) {
   const out = new Set()
   const variants = (s, a, b) => [s.replaceAll(a, b), s.replaceAll(b, a)]
@@ -423,7 +437,7 @@ function suggest(word, fast = false) {
   for (const v of confusionVariants(lower)) if (spell(v)) add(v)
   // Орос гараар бичихэд бүх ү→у, ө→о болдог: хуухдууд→хүүхдүүд
   // Бүх у/ү, о/ө-г нэг дор солих нь санамсаргүй давхцал биш, орос гараар бичсэний тод шинж: хүчтэй давуу тал
-  const swapHits = [...keyboardSwaps(lower)].filter((v) => spell(v))
+  const swapHits = [...new Set([...keyboardSwaps(lower), ...ruVariants(lower)])].filter((v) => spell(v))
   for (const v of swapHits) add(v, -0.4 - 0.25 * [...v].filter((c, i) => c !== lower[i]).length)
   // Hunspell-ээр шалгах нь шинэ үг бүрт удаан тул: магадлал өндөр засварыг Hunspell-ээр,
   // бусад бүх нэг алхмын засварыг зөвхөн давтамжийн жагсаалтаас шалгана
@@ -444,11 +458,11 @@ function suggest(word, fast = false) {
   let particleHit = false
   if (particle && (FREQ.get(particle[1]) ?? 0) >= 100) { add(particle[1] + ' ' + particle[2], -1.6); particleHit = true }
   // юм, бэ/вэ, л, шүү: байгааюм→байгаа юм, юмбэ→юм бэ, тэгээдл→тэгээд л
-  let glued = !particleHit && (lower.match(/^(.{2,}?)(юм|бэ|вэ|шүү)$/) || lower.match(/^(.{3,}[аэоөуүиыяеёд])(л)$/))
+  let glued = !particleHit && !swapHits.length && (lower.match(/^(.{2,}?)(юм|бэ|вэ|шүү)$/) || lower.match(/^(.{3,}[аэоөуүиыяеёд])(л)$/))
   // бишүү: "би шүү" биш, "биш үү" (асуух сул үг доор)
   if (glued && glued[2] === 'шүү' && (FREQ.get(lower.slice(0, -2)) ?? 0) >= 300) glued = null
   if (glued && spell(glued[1]) && (FREQ.get(glued[1]) ?? 0) >= (glued[2] === 'л' ? 1000 : 300)) { add(glued[1] + ' ' + glued[2], -1.6); particleHit = true }
-  const q = !particleHit && lower.match(/^(.+?)(уу|үү|юу|юү)$/)
+  const q = !particleHit && !swapHits.length && lower.match(/^(.+?)(уу|үү|юу|юү)$/)
   if (q) {
     const [, stem, part] = q
     const opts = [stem, stem + 'а', stem + 'э', stem + 'о', stem + 'ө'].filter((s) => s.length > 1 && FREQ.has(s))
@@ -613,6 +627,16 @@ export function check(text, ignore = []) {
     const t = toks[k]
     return t && CYRW.test(t[0]) ? t[0].toLowerCase() : null
   }
+  // Орос гараар бичсэн текст: ө/ү огт байхгүй, мөн у/о-г ү/ө болговол л зөв болох үг олон байна
+  let ruMode = false
+  if (!/[өүӨҮ]/.test(text)) {
+    let ev = 0
+    for (const t of toks) {
+      const w = t[0].toLowerCase()
+      if (w.length >= 3 && CYRW.test(w) && /[оу]/.test(w) && !spell(t[0]) && !spell(w) && [...ruVariants(w, 50)].some((v) => spell(v))) ev++
+    }
+    ruMode = ev >= 1
+  }
   for (let k = 0; k < toks.length; k++) {
     const m = toks[k]
     const word = m[0]
@@ -671,6 +695,13 @@ export function check(text, ignore = []) {
       // Толь зөвшөөрдөг ч бодит хэрэглээнд гардаггүй, маш түгээмэл үгтэй ойрхон үг: агарын→агаарын
       const alt = parts.length === 1 && (word[0] === lower[0] || (atStart && word.slice(1) === lower.slice(1))) && suspicious(lower)
       if (alt) { issues.push({ start, end, word, type: 'suspect', message: `“${matchCase(word, alt)}” гэж бичих үү?`, suggestions: [matchCase(word, alt)] }); continue }
+      // орос гарын горимд: хун→хүн, бух→бүх, шуу→шүү (хувилбар нь хамаагүй түгээмэл бол)
+      if (ruMode && parts.length === 1 && /[оу]/.test(lower)) {
+        const own = FREQ.get(lower) ?? 0
+        let rv = null, rf = Math.max(300, own * 4)
+        for (const v of ruVariants(lower, 300)) if ((FREQ.get(v) ?? 0) > rf) { rv = v; rf = FREQ.get(v) }
+        if (rv) { issues.push({ start, end, word, type: 'suspect', message: `Орос гараар бичсэн үү? “${matchCase(word, rv)}”`, suggestions: [matchCase(word, rv)] }); continue }
+      }
       if (PAIRS.has(lower) && parts.length === 1) {
         const before = k > 0 && !/\n/.test(text.slice(toks[k - 1].index + toks[k - 1][0].length, start)) ? nb(k - 1) : null
         const after = k + 1 < toks.length && !/\n/.test(text.slice(end, toks[k + 1].index)) ? nb(k + 1) : null
@@ -717,10 +748,21 @@ export function check(text, ignore = []) {
         continue
       }
     }
-    const sugs = suggest(word, Date.now() - t0 > BUDGET_MS)
+    let sugs = suggest(word, Date.now() - t0 > BUDGET_MS)
+    if (ruMode && /[оу]/.test(lower)) { // орос гарын горимд о→ө, у→ү хувилбарыг түрүүлж: осолт→өсөлт
+      const rv = new Set([...ruVariants(lower), ...keyboardSwaps(lower)])
+      sugs = [...sugs.filter((x) => rv.has(x.toLowerCase())), ...sugs.filter((x) => !rv.has(x.toLowerCase()))]
+    }
     const isCap = word[0] !== lower[0]
     // Википедиад олон гардаг үг: ойрын санал нь илүү түгээмэл биш бол зөв гэж үзнэ
     const known = KNOWN.get(lower) ?? droppedVowelKnown(lower) ?? reflexKnown(lower) ?? chihKnown(lower)
+    if (known && ruMode && /[оу]/.test(lower)) { // монго→мөнгө: Википедиад байдаг ч орос гарын горимд
+      const rv = [...ruVariants(lower, 300)].sort((a, b) => FREQ.get(b) - FREQ.get(a))[0]
+      if (rv && FREQ.get(rv) > known * 4) {
+        issues.push({ start, end, word, type: 'spelling', message: 'Орос гараар бичсэн үү?', suggestions: [matchCase(word, rv), ...sugs.filter((x) => x.toLowerCase() !== rv)].slice(0, 5) })
+        continue
+      }
+    }
     if (known) {
       // Цөөн удаа гарсан ч илт алдаа: байгууллагийн→байгууллагын, сурж→сурч
       const sa = (!isCap || atStart) && suspicious(lower)
