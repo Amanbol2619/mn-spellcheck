@@ -1,8 +1,8 @@
 # mongolian-spellcheck
 
-Монгол хэлний зөв бичгийн шалгагч Node.js-д зориулсан сан. Алдаатай үгийг олж, засварын санал өгнө. Латинаар бичсэн монгол текстийг кирилл болгох боломжтой. Онлайн хувилбар: https://mn-spellcheck.onrender.com
+Монгол хэлний зөв бичгийн шалгагч Node.js-д зориулсан сан. Алдаатай үгийг олж, засварын санал өгнө. Латинаар бичсэн монгол текстийг кирилл болгох, кириллийг монгол бичиг рүү (мөн эсрэгээр) хөрвүүлэх боломжтой. Онлайн хувилбар: https://mn-spellcheck.onrender.com
 
-**Mongolian spell checker** for Node.js (Cyrillic). Finds misspellings and suggests fixes; also converts Mongolian written in Latin letters to Cyrillic.
+**Mongolian spell checker** for Node.js (Cyrillic). Finds misspellings and suggests fixes; also converts Mongolian written in Latin letters to Cyrillic, and Cyrillic ↔ traditional Mongolian script (Mongol bichig).
 
 ```
 npm install mongolian-spellcheck
@@ -69,17 +69,38 @@ toCyrillic(text, { details: true })  // { text, words: [{ word, to, alternatives
 
 Нарийвчлал: мэдээний текстэд 95%, чатын хэллэгт 97% үг зөв хөрвөнө.
 
+## 3. Монгол бичиг
+
+```js
+import { toMongolScript, fromMongolScript } from 'mongolian-spellcheck'
+
+toMongolScript('Монгол Улсын нийслэл')   // 'ᠮᠣᠩᠭᠣᠯ ᠤᠯᠤᠰ ᠤᠨ ᠨᠡᠢᠰᠯᠡᠯ'
+fromMongolScript('ᠬᠣᠲᠠ ᠳᠤ ᠣᠯᠠᠨ ᠬᠦᠮᠦᠨ')     // 'Хотод олон хүн'
+```
+
+30 мянга орчим үгийн толь дээр тулгуурлаж, хувирсан хэлбэрийг үндэс + нөхцлөөр бүтээнэ (номын → ᠨᠣᠮ ᠤᠨ, болсон → ᠪᠣᠯᠤᠭᠰᠠᠨ). Нөхцлийг нарийн зайгаар (U+202F) залгана. Тольд олдоогүй үгийг таамаглана: `details: true` өгвөл үг бүрийн `source` (`dict`, `rule`, `guess`) буцаана.
+
+```js
+toMongolScript(text, { details: true })  // { text, words: [{ word, to, source, alternatives }] }
+```
+
+Хөтөч дотор Hunspell-гүйгээр ажиллах хөнгөн хувилбар: `import { toMongolScript } from 'mongolian-spellcheck/mongol-bichig'`.
+
+Нарийвчлал: мэдээний текстийн үгсийн 82% нь толь эсвэл дүрмээр хөрвөнө, үлдсэн нь таамаг. Кирилл → монгол бичиг → кирилл буцааж хөрвүүлэхэд 95% нь анхны үгээрээ гарна.
+
 ## Командын мөр
 
 ```
 npx mongolian-spellcheck "Өнөдөр би сургуль руу явлаа"
 npx mongolian-spellcheck --json file.txt
 npx mongolian-spellcheck -c "sain baina uu"     # сайн байна уу
+npx mongolian-spellcheck -m "Монгол хэл"         # ᠮᠣᠩᠭᠣᠯ ᠬᠡᠯᠡ
+npx mongolian-spellcheck --from-mongol "ᠮᠣᠩᠭᠣᠯ ᠬᠡᠯᠡ"  # монгол хэл
 ```
 
 ## Вэб API
 
-Суулгахгүйгээр ашиглах: `POST /api/v1/check`, `POST /api/v1/cyrillic`. Дэлгэрэнгүй: https://mn-spellcheck.onrender.com/api-docs
+Суулгахгүйгээр ашиглах: `POST /api/v1/check`, `POST /api/v1/cyrillic`, `POST /api/v1/mongol`. Дэлгэрэнгүй: https://mn-spellcheck.onrender.com/api-docs
 
 **Хаана ашиглах вэ:** Node.js backend (Express, NestJS), Next.js/Nuxt-ийн серверийн хэсэг. Хөтөч дотор ажиллахгүй: тэнд вэб API-г дуудна.
 
@@ -97,6 +118,7 @@ node test/fp.mjs <зөв текстийн хавтас>      # зөв текст
 ## Эх сурвалж
 
 - Толь: [dictionary-mn](https://www.npmjs.com/package/dictionary-mn) / [zuv.bichig.dev](https://zuv.bichig.dev) (Hunspell mn_MN, LPPL-1.3c), [hunspell-asm](https://www.npmjs.com/package/hunspell-asm)-ийн WASM build (MIT, `vendor/` дотор хуулсан; Hunspell нь MPL-1.1/GPL-2.0/LGPL-2.1)
+- Монгол бичгийн толь: [mongolian-datasets](https://github.com/suragch/mongolian-datasets) (Greg Eck, Mazaalai; CC0 1.0), Wiktionary-ийн монгол үгс [kaikki.org](https://kaikki.org/dictionary/Mongolian/)-оор (CC BY-SA 4.0). `data/mongol-lexicon.js` файл CC BY-SA 4.0, бусад код MIT.
 - Үгийн давтамж: Монгол Википедиа, Leipzig Corpora (mon_news_2020), CC-100 вэб текст
 
 ## Холбоо барих

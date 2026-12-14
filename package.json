@@ -1,11 +1,12 @@
 {
   "name": "mongolian-spellcheck",
-  "version": "1.6.3",
-  "description": "Mongolian spell checker (Cyrillic): finds misspellings and suggests corrections. Монгол хэлний зөв бичгийн шалгагч",
+  "version": "1.7.0",
+  "description": "Mongolian spell checker, Latin→Cyrillic and Cyrillic↔traditional Mongolian script (Mongol bichig) converter. Монгол зөв бичгийн шалгагч, хөрвүүлэгч",
   "type": "module",
   "main": "./spell.js",
   "exports": {
     ".": "./spell.js",
+    "./mongol-bichig": "./mongol-bichig.js",
     "./package.json": "./package.json"
   },
   "bin": {
@@ -21,6 +22,8 @@
     "data/known.tsv",
     "data/context.tsv",
     "data/latctx.tsv",
+    "mongol-bichig.js",
+    "data/mongol-lexicon.js",
     "README.md",
     "LICENSE"
   ],
@@ -46,10 +49,18 @@
     "nlp",
     "mn",
     "монгол",
-    "зөв бичиг"
+    "зөв бичиг",
+    "mongol-bichig",
+    "mongolian-script",
+    "traditional-mongolian",
+    "mongol bichig",
+    "монгол бичиг",
+    "transliteration",
+    "latin-to-cyrillic",
+    "converter"
   ],
   "author": "Amo <amanbolamo@gmail.com>",
-  "license": "MIT",
+  "license": "(MIT AND CC-BY-SA-4.0)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Amanbol2619/mn-spellcheck.git"

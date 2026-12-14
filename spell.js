@@ -1109,3 +1109,8 @@ export function toCyrillic(text, opts = {}) {
 }
 
 export { suggest, spell, wdist }
+
+// Монгол бичиг ↔ кирилл. Буцаах чиглэлд үгийн давтамжаар зөв хэлбэрийг сонгоно (газрын/газарын)
+import { toMongolScript as _toMS, fromMongolScript as _fromMS } from './mongol-bichig.js'
+export function toMongolScript(text, opts = {}) { return _toMS(text, opts) }
+export function fromMongolScript(text, opts = {}) { return _fromMS(text, { freq: (w) => FREQ.get(w) ?? (KNOWN.has(w) ? 1 : 0), ...opts }) }

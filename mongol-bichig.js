@@ -1,0 +1,467 @@
+// Кирилл ↔ монгол бичиг хөрвүүлэгч. Сервергүй, хөтөч болон Node дээр ажиллана.
+// Толь: data/mongol-lexicon.js (suragch/mongolian-datasets CC0, Wiktionary CC BY-SA 4.0)
+// Тольд байхгүй хувирсан хэлбэрийг (номын, болсон, усанд …) үндэс + нөхцлөөр бүтээнэ.
+import LEX from './data/mongol-lexicon.js'
+
+const NN = ' ' // нарийн зай: нөхцлийг үгэнд залгана (Unicode-ийн дүрэм)
+const FVS = /[᠋-᠍᠏]/g
+const C2M = new Map() // кирилл → [монгол бичгийн хэлбэрүүд]
+const FQ = new Map() // кирилл → давтамж
+for (const line of LEX.split('\n')) {
+  const [c, f, ...ms] = line.split('\t')
+  C2M.set(c, ms)
+  FQ.set(c, +f || 0)
+}
+// Эх сурвалжид буруу эрэмбэлэгдсэн цөөн сул үг
+const OVERRIDE = { уу: 'ᠤᠤ', үү: 'ᠦᠦ', юу: 'ᠶᠠᠭᠤ' }
+for (const [c, m] of Object.entries(OVERRIDE)) C2M.set(c, [m, ...(C2M.get(c) ?? []).filter((x) => x !== m)])
+
+// Үйл үг: "болох → ᠪᠣᠯᠬᠤ" мөрөөс үндэс "бол → ᠪᠣᠯ" гаргана
+const CONS = /[бвгджзйклмнпрстфхцчшщ]/
+const VERB = new Map()
+for (const [c, ms] of C2M) {
+  const m = ms[0]?.replace(FVS, '')
+  if (!m || !/х$/.test(c) || !/ᠬ[ᠤᠦ]$/.test(m) || c.length < 3) continue
+  const stem = /[аэоөи]х$/.test(c) && CONS.test(c.at(-3)) && c.at(-3) !== 'й' ? c.slice(0, -2) : c.slice(0, -1)
+  const prev = VERB.get(stem)
+  if (!prev || prev.f < FQ.get(c)) VERB.set(stem, { s: m.slice(0, -2), f: FQ.get(c), v: stem.length < c.length - 1 ? c.at(-2) : '' })
+}
+
+const VOW = 'ᠠᠡᠢᠣᠤᠥᠦᠧ'
+const bare = (m) => m.replace(FVS, '')
+const lastSeg = (m) => bare(m).split(/[  ]/).at(-1)
+const front = (m) => { const s = bare(m); return /[ᠡᠥᠦᠧ]/.test(s) || !/[ᠠᠣᠤ]/.test(s) }
+const lastOf = (m) => lastSeg(m).replace(/᠎/g, '').at(-1) ?? ''
+const isV = (ch) => VOW.includes(ch)
+const soft = (ch) => isV(ch) || 'ᠨᠮᠯᠩ'.includes(ch) // ᠳᠤ/ᠵᠤ, бусад үед ᠲᠤ/ᠴᠤ
+
+// Нэрийн нөхцөл: [кирилл төгсгөл, төрөл, далд н]
+const NOUN_END = [
+  ['гийн', 'gen'], ['ийн', 'gen'], ['йн', 'gen'], ['йг', 'acc'], ['ын', 'gen'], ['ины', 'gen', 0, 'ь'], ['ний', 'gen', 1], ['ны', 'gen', 1], ['ий', 'gen'], ['ы', 'gen'], ['н', 'gen'],
+  ['гийг', 'acc'], ['ийг', 'acc'], ['ыг', 'acc'], ['г', 'acc'],
+  ['анд', 'dat', 1], ['энд', 'dat', 1], ['онд', 'dat', 1], ['өнд', 'dat', 1], ['нд', 'dat', 1],
+  ['ад', 'dat'], ['эд', 'dat'], ['од', 'dat'], ['өд', 'dat'], ['д', 'dat'], ['т', 'dat'],
+  ['гаас', 'abl'], ['гээс', 'abl'], ['гоос', 'abl'], ['гөөс', 'abl'], ['наас', 'abl', 1], ['нээс', 'abl', 1], ['ноос', 'abl', 1], ['нөөс', 'abl', 1],
+  ['аас', 'abl'], ['ээс', 'abl'], ['оос', 'abl'], ['өөс', 'abl'],
+  ['гаар', 'ins'], ['гээр', 'ins'], ['гоор', 'ins'], ['гөөр', 'ins'], ['аар', 'ins'], ['ээр', 'ins'], ['оор', 'ins'], ['өөр', 'ins'],
+  ['тай', 'com'], ['тэй', 'com'], ['той', 'com'],
+  ['гаа', 'racc'], ['гээ', 'racc'], ['гоо', 'racc'], ['гөө', 'racc'], ['аа', 'racc'], ['ээ', 'racc'], ['оо', 'racc'], ['өө', 'racc'],
+  ['ууд', 'pl'], ['үүд', 'pl'],
+]
+// Өөрийн хамаатуулах: нэрээ, гэртээ, гэрээсээ …
+const REFL = [['аа', 1], ['ээ', 1], ['оо', 1], ['өө', 1]]
+
+function nounSuffix(stem, kind, hidN) {
+  const f = front(stem)
+  let s = stem
+  if (hidN && lastOf(s) !== 'ᠨ' && !/\u180E[ᠠᠡ]$/.test(bare(s)) && ['gen', 'dat', 'abl'].includes(kind)) s += 'ᠨ'
+  const l = lastOf(s), V = isV(l)
+  switch (kind) {
+    case 'gen': return s + NN + (V ? 'ᠶᠢᠨ' : l === 'ᠨ' ? (f ? 'ᠦ' : 'ᠤ') : (f ? 'ᠦᠨ' : 'ᠤᠨ'))
+    case 'acc': return s + NN + (V ? 'ᠶᠢ' : 'ᠢ')
+    case 'dat': return s + NN + (soft(l) ? (f ? 'ᠳᠦ' : 'ᠳᠤ') : (f ? 'ᠲᠦ' : 'ᠲᠤ'))
+    case 'abl': return s + NN + (f ? 'ᠡᠴᠡ' : 'ᠠᠴᠠ')
+    case 'ins': return s + NN + (V ? (f ? 'ᠪᠡᠷ' : 'ᠪᠠᠷ') : (f ? 'ᠢᠶᠡᠷ' : 'ᠢᠶᠠᠷ'))
+    case 'com': return s + NN + (f ? 'ᠲᠡᠢ' : 'ᠲᠠᠢ')
+    case 'racc': return s + NN + (V ? (f ? 'ᠪᠡᠨ' : 'ᠪᠠᠨ') : (f ? 'ᠢᠶᠡᠨ' : 'ᠢᠶᠠᠨ'))
+    case 'pl': return s.replace(/᠎[ᠠᠡ]$/, '') + (V ? (f ? 'ᠨᠦᠭᠦᠳ' : 'ᠨᠤᠭᠤᠳ') : (f ? 'ᠦᠳ' : 'ᠤᠳ'))
+  }
+}
+function reflSuffix(form, kind) {
+  const f = front(form), l = lastOf(form)
+  switch (kind) {
+    case 'acc': return form.replace(new RegExp(NN + '(ᠶᠢ|ᠢ)$'), '') + NN + (isV(l) && /ᠶᠢ$/.test(form) ? (f ? 'ᠪᠡᠨ' : 'ᠪᠠᠨ') : (f ? 'ᠢᠶᠡᠨ' : 'ᠢᠶᠠᠨ'))
+    case 'dat': return form.replace(/[ᠳᠲ][ᠤᠦ]$/, (x) => x[0] + (f ? 'ᠡᠭᠡᠨ' : 'ᠠᠭᠠᠨ'))
+    case 'abl': return form + (f ? 'ᠭᠡᠨ' : 'ᠭᠠᠨ')
+    case 'ins': return form + NN + (f ? 'ᠢᠶᠡᠨ' : 'ᠢᠶᠠᠨ')
+    case 'com': return form + NN + (f ? 'ᠪᠡᠨ' : 'ᠪᠠᠨ')
+  }
+  return null
+}
+
+// Үйл үгийн нөхцөл: кирилл төгсгөл (холбох эгшгийн өмнөх) → төрөл
+const VERB_END = [
+  [/^[жч]$/, 'jv'], [/^с[аэоө]н$/, 'san'], [/^н[аэоө]$/, 'na'], [/^г?[аэоө]{2}д$/, 'aad'], [/^д[аэоө]г$/, 'dag'],
+  [/^в$/, 'v'], [/^л[аэоө]{2}$/, 'laa'], [/^в[аэоө]л$/, 'val'], [/^хгүй$/, 'hgui'], [/^х$/, 'h'], [/^гүй$/, 'gui'],
+  [/^ж[аэоө]{2}$/, 'jee'], [/^ч[аэоө]{2}$/, 'jee'], [/^с[аэоө]н[аэоө]{2}$/, 'sanaa'],
+]
+function verbSuffix(stem, kind) {
+  const f = front(stem), l = lastOf(stem), V = isV(l)
+  switch (kind) {
+    case 'jv': return stem + (soft(l) ? (f ? 'ᠵᠦ' : 'ᠵᠤ') : (f ? 'ᠴᠦ' : 'ᠴᠤ'))
+    case 'san': return stem + (V ? (f ? 'ᠭᠰᠡᠨ' : 'ᠭᠰᠠᠨ') : (f ? 'ᠦᠭᠰᠡᠨ' : 'ᠤᠭᠰᠠᠨ'))
+    case 'sanaa': return stem + (V ? (f ? 'ᠭᠰᠡᠨ' : 'ᠭᠰᠠᠨ') : (f ? 'ᠦᠭᠰᠡᠨ' : 'ᠤᠭᠰᠠᠨ')) + NN + (f ? 'ᠢᠶᠡᠨ' : 'ᠢᠶᠠᠨ')
+    case 'na': return stem + (V ? '' : f ? 'ᠦ' : 'ᠤ') + (f ? 'ᠨ᠎ᠡ' : 'ᠨ᠎ᠠ')
+    case 'aad': return stem + (V ? (f ? 'ᠭᠡᠳ' : 'ᠭᠠᠳ') : (f ? 'ᠦᠭᠡᠳ' : 'ᠤᠭᠠᠳ'))
+    case 'dag': return stem + (soft(l) || l === 'ᠷ' ? (f ? 'ᠳᠡᠭ' : 'ᠳᠠᠭ') : (f ? 'ᠲᠡᠭ' : 'ᠲᠠᠭ'))
+    case 'v': return stem + (f ? 'ᠪᠡ' : 'ᠪᠠ')
+    case 'laa': return stem + (V ? '' : f ? 'ᠦ' : 'ᠤ') + (f ? 'ᠯᠡᠭᠡ' : 'ᠯᠠᠭ᠎ᠠ')
+    case 'val': return stem + (f ? 'ᠪᠡᠯ' : 'ᠪᠠᠯ')
+    case 'h': return stem + (f ? 'ᠬᠦ' : 'ᠬᠤ')
+    case 'hgui': return stem + (f ? 'ᠬᠦ' : 'ᠬᠤ') + ' ᠦᠭᠡᠢ'
+    case 'gui': return stem + (V ? (f ? 'ᠭᠰᠡᠨ' : 'ᠭᠰᠠᠨ') : (f ? 'ᠦᠭᠰᠡᠨ' : 'ᠤᠭᠰᠠᠨ')) + ' ᠦᠭᠡᠢ'
+    case 'jee': return stem + (soft(l) ? (f ? 'ᠵᠡᠢ' : 'ᠵᠠᠢ') : (f ? 'ᠴᠡᠢ' : 'ᠴᠠᠢ'))
+  }
+}
+
+// Нөхцлийн өмнөх кирилл үндсээс тольд байж болох хэлбэрүүд: гээгдсэн эгшиг, ь
+function stemVariants(r) {
+  const out = [[r, 0]]
+  if (r.length < 2) return out
+  for (const v of 'аэоөи') out.push([r + v, 1])
+  out.push([r + 'ь', 1])
+  if (CONS.test(r.at(-1)) && CONS.test(r.at(-2))) for (const v of 'аэоөиу') out.push([r.slice(0, -1) + v + r.at(-1), 1])
+  return out
+}
+
+// Үйл үгийн үндэс: толиос, эсвэл үүсмэл: ажил+ла (ажиллах), ор+уул (оруулах), ор+олц (оролцох)
+function verbStem(st) {
+  const v = VERB.get(st)
+  if (v) return v
+  let m
+  if ((m = st.match(/^(.{3,}?)л$/)) && C2M.has(m[1]) && !CONS.test(m[1].at(-1)) || (m = st.match(/^(.{2,}л)л$/)) && C2M.has(m[1])) {
+    const n = C2M.get(m[1])[0].replace(/\u180E([ᠠᠡ])$/, '$1')
+    return { s: n + (front(n) ? 'ᠯᠡ' : 'ᠯᠠ'), f: (FQ.get(m[1]) ?? 0) / 4, derived: 1 }
+  }
+  if ((m = st.match(/^(.{2,}?)(уул|үүл)$/)) && VERB.has(m[1])) {
+    const b = VERB.get(m[1]).s, f = front(b)
+    return { s: b + (isV(lastOf(b)) ? (f ? 'ᠭᠦᠯ' : 'ᠭᠤᠯ') : (f ? 'ᠦᠭᠦᠯ' : 'ᠤᠭᠤᠯ')), f: VERB.get(m[1]).f / 4, derived: 1 }
+  }
+  if ((m = st.match(/^(.{2,}?)[аэоө]?лц$/)) && VERB.has(m[1])) {
+    const b = VERB.get(m[1]).s, f = front(b)
+    return { s: b.replace(/[ᠠᠡᠣᠤᠥᠦ]$/, '') + (f ? 'ᠦᠯᠴᠡ' : 'ᠤᠯᠴᠠ'), f: VERB.get(m[1]).f / 4, derived: 1 }
+  }
+  return null
+}
+
+function analyze(w, depth = 0) {
+  const cands = []
+  const push = (m, stem, kind, cost) => cands.push({ m, score: Math.log1p(FQ.get(stem) ?? VERB.get(stem)?.f ?? 0) - cost * 1.5 + stem.length * 0.15, stem, kind })
+  for (const [end, kind, hidN, add] of NOUN_END) {
+    for (const [refl] of [['', 0], ...REFL]) {
+      const tail = end + refl
+      if (!w.endsWith(tail) || w.length - tail.length < 2) continue
+      if (refl && !['acc', 'dat', 'abl', 'ins', 'com'].includes(kind)) continue
+      const r = w.slice(0, -tail.length)
+      const LVr = /([аэоөуүя])\1$|[аэоөуүи]й$|[еяёю]$/.test(r)
+      if (/^г[иаэоө]/.test(end) && !LVr) continue
+      if (end === 'н' && !LVr) continue
+      if (/^й/.test(end) && !/и$/.test(r)) continue
+      const vars = add ? [[r + add, 0]] : stemVariants(r)
+      for (const [st, cost] of vars) {
+        // Нэр үг, эсвэл нэршсэн үйл үг: мэдээлсэн-ээр, хийх-ийн, болдог-ийг
+        const ms = C2M.get(st) ?? (depth === 0 && /(с[аэоө]н|д[аэоө]г|х)$/.test(st) ? analyze(st, 1).filter((c) => ['san', 'dag', 'h'].includes(c.kind)).slice(0, 1).map((c) => c.m) : null)
+        if (!ms?.length) continue
+        // Урт эгшгийн ард -ны/-нд нь далд н биш: ажиллагааны → ᠠᠵᠢᠯᠯᠠᠭ᠎ᠠ ᠶᠢᠨ
+        let m = nounSuffix(ms[0], kind, hidN && !/([аэоөуү])\1$|[аэоөуүи]й$/.test(st))
+        if (refl) m = reflSuffix(m, kind)
+        if (m) push(m, st, kind + (refl ? '+refl' : ''), cost + (refl || kind === 'racc' ? 0.5 : 0) + (tail.length === 1 ? 0.5 : 0))
+      }
+    }
+  }
+  for (let i = w.length - 1; i >= 2; i--) {
+    let tail = w.slice(i)
+    for (const [stem, epi] of [[w.slice(0, i), 0], [w.slice(0, i - 1), 1]]) {
+      const t = epi ? w.slice(i - 1) : tail
+      if (epi && !/^[аэоөиу]/.test(t)) continue
+      if (epi && t[0] !== 'и' && cyrFrontW(stem + 'х') !== 'эөү'.includes(t[0]) && /[аэоөуү]/.test(stem)) continue
+      if (epi && stem.length < 2 && !(VERB.get(stem)?.v === t[0])) continue
+      const tt = epi ? t.slice(1) : t
+      if (!VERB_END.some(([re]) => re.test(tt))) continue
+      // амьдар-даг → амьдр(ах): кирилл үндсэнд гийгүүлэгчийн хооронд орсон эгшгийг хасна
+      const v = verbStem(stem) ?? (/[аэоө][рлн]$/.test(stem) && !epi ? verbStem(stem.replace(/[аэоө]([рлн])$/, '$1')) : null)
+      if (!v) continue
+      for (const [re, kind] of VERB_END) if (re.test(tt)) push(verbSuffix(v.s, kind), stem, kind, epi * 0.3 + (v.derived ? 0.5 : 0))
+    }
+  }
+  cands.sort((a, b) => b.score - a.score)
+  return cands
+}
+
+// Тольд ч, дүрмээр ч олдохгүй үгийг үсэг үсгээр нь таамаглана (сул)
+const LET = { а: 'ᠠ', э: 'ᠡ', и: 'ᠢ', о: 'ᠣ', у: 'ᠤ', ө: 'ᠥ', ү: 'ᠦ', н: 'ᠨ', б: 'ᠪ', п: 'ᠫ', х: 'ᠬ', г: 'ᠭ', м: 'ᠮ', л: 'ᠯ', с: 'ᠰ', ш: 'ᠱ', т: 'ᠲ', д: 'ᠳ', ч: 'ᠴ', ж: 'ᠵ', й: 'ᠢ', р: 'ᠷ', в: 'ᠪ', ц: 'ᠴ', з: 'ᠵ', ф: 'ᠹ', к: 'ᠻ', ы: 'ᠢ', ь: 'ᠢ', ъ: '', я: 'ᠶᠠ', е: 'ᠶᠡ', ё: 'ᠶᠣ', ю: 'ᠶᠤ', щ: 'ᠱ' }
+const cyrFrontW = (w) => /[эөүе]/.test(w) || !/[аоуяёю]/.test(w)
+function guess(w) {
+  const f = cyrFrontW(w)
+  // Хуучин бичгийн уртын тэмдэглэгээ: аа → ᠠᠭᠠ (улаан → ᠤᠯᠠᠭᠠᠨ), эхний үеийнхээс бусад
+  let s = w.replace(/(?<=[аэоөуүи][^аэоөуүи]+)(аа|ээ|оо|өө|уу|үү)/g, (x) => ({ аа: 'аГа', ээ: 'эГэ', оо: 'оГо', өө: 'өГэ', уу: 'уГу', үү: 'үГү' })[x])
+  s = s.replace(/([аэоөуүи])\1/g, '$1').replace(/ий/g, 'и').replace(/ы/g, 'и').replace(/ь$/, '').replace(/Г/g, 'г')
+  s = s.replace(/нг(?=[аэиоөуү])/g, 'ᠩᠭ').replace(/нг(?=[^аэиоөуүяеёю]|$)/g, 'ᠩ')
+  let out = ''
+  for (const ch of s) out += ch === 'ю' && f ? 'ᠶᠦ' : LET[ch] ?? ch
+  return out
+}
+
+const WORD = /[А-ЯЁӨҮа-яёөү]+/g
+const PUNCT = { ',': '᠂', '.': '᠃', ':': '᠄', ';': '᠄' }
+
+// Эх өгөгдөлд ᠤ/ᠦ, ᠣ/ᠥ хольсон нь бий (дунд байрлалд адилхан харагдана): эр/эм үгийн зохицлоор засна
+const harmonize = (m) => m.split(/([\u202F ])/).map((seg) => {
+  const b = bare(seg)
+  if (/ᠠ/.test(b) && !/[ᠡᠧ]/.test(b)) return seg.replace(/(?<=[^\u202F ][^]*)ᠦ/g, 'ᠤ').replace(/(?<=[^\u202F ][^]*)ᠥ/g, 'ᠣ')
+  if (/ᠡ/.test(b) && !/ᠠ/.test(b)) return seg.replace(/(?<=[\u1820-\u1842][^]*[\u1820-\u1842][^]*)ᠤ/g, 'ᠦ').replace(/(?<=[\u1820-\u1842][^]*[\u1820-\u1842][^]*)ᠣ/g, 'ᠥ')
+  return seg
+}).join('')
+
+// Үндэс тольд алга ч нөхцөл нь танигдвал: үндсийг таамаглаад нөхцлийг дүрмээр залгана
+function guessMorph(w) {
+  for (const [re, kind, min] of [[/(сан|сэн|сон|сөн)$/, 'san', 2], [/(даг|дэг|дог|дөг)$/, 'dag', 2], [/(аад|ээд|оод|өөд)$/, 'aad', 2], [/(гаад|гээд|гоод|гөөд)$/, 'aad', 2],
+    [/(лаа|лээ|лоо|лөө)$/, 'laa', 2], [/(хгүй)$/, 'hgui', 2], [/[аэоөи]?х$/, 'h', 2], [/ж$/, 'jv', 3], [/ч$/, 'jv', 3]]) {
+    const m = w.match(re)
+    if (!m || m.index < min) continue
+    let st = w.slice(0, m.index).replace(/ь$/, 'и')
+    if (kind === 'jv' && /([аэоөуү])\1$/.test(st)) continue // ээж, ааж нэр үг байх магадлалтай
+    if (CONS.test(st.at(-1)) && CONS.test(st.at(-2))) st += /[жчш]$/.test(st) ? 'и' : cyrFrontW(st) ? 'э' : 'а'
+    let r = verbSuffix(guess(st), kind)
+    if (kind === 'jv' && /ч$/.test(w)) r = r.replace(/ᠵ([ᠤᠦ])$/, 'ᠴ$1')
+    return r
+  }
+  for (const [end, kind] of [['ийн', 'gen'], ['ын', 'gen'], ['ийг', 'acc'], ['ыг', 'acc'], ['аас', 'abl'], ['ээс', 'abl'], ['оос', 'abl'], ['өөс', 'abl'],
+    ['аар', 'ins'], ['ээр', 'ins'], ['оор', 'ins'], ['өөр', 'ins'], ['тай', 'com'], ['тэй', 'com'], ['той', 'com'], ['ууд', 'pl'], ['үүд', 'pl'], ['нд', 'dat']]) {
+    if (w.endsWith(end) && w.length - end.length >= 3) return nounSuffix(guess(w.slice(0, -end.length)), kind, kind === 'dat')
+  }
+  return guess(w)
+}
+// Тоо, товчилсон үгийн ард зураасаар залгасан нөхцөл: 2019-ийн, COVID-19-өөс
+const SUF_ALONE = { ын: 'ᠤ', ийн: 'ᠦ', ны: 'ᠤ', ний: 'ᠦ', н: 'ᠤ', д: 'ᠳᠤ', т: 'ᠲᠤ', нд: 'ᠳᠤ', ад: 'ᠳᠤ', эд: 'ᠳᠦ', од: 'ᠳᠤ', өд: 'ᠳᠦ',
+  аас: 'ᠠᠴᠠ', ээс: 'ᠡᠴᠡ', оос: 'ᠠᠴᠠ', өөс: 'ᠡᠴᠡ', наас: 'ᠠᠴᠠ', нээс: 'ᠡᠴᠡ', аар: 'ᠢᠶᠠᠷ', ээр: 'ᠢᠶᠡᠷ', оор: 'ᠢᠶᠠᠷ', өөр: 'ᠢᠶᠡᠷ',
+  тай: 'ᠲᠠᠢ', тэй: 'ᠲᠡᠢ', той: 'ᠲᠠᠢ', г: 'ᠢ', ыг: 'ᠢ', ийг: 'ᠢ', ч: 'ᠴᠦ' }
+
+function convertWord(raw, prevFront) {
+  const w = raw.toLowerCase()
+  if (raw.length >= 2 && raw.length <= 5 && raw === raw.toUpperCase() && /[А-ЯЁӨҮ]{2}/.test(raw)) return { to: raw, source: 'abbr', alternatives: [] }
+  if (w === 'ч' || w === 'л') {
+    const f = prevFront ?? true
+    return { to: w === 'ч' ? (f ? 'ᠴᠦ' : 'ᠴᠤ') : (f ? 'ᠯᠡ' : 'ᠯᠠ'), source: 'dict', alternatives: [] }
+  }
+  const ms = C2M.get(w)
+  if (ms) return { to: harmonize(ms[0]), source: 'dict', alternatives: ms.slice(1) }
+  const cs = analyze(w)
+  if (cs.length) return { to: harmonize(cs[0].m), source: 'rule', stem: cs[0].stem, alternatives: [...new Set(cs.slice(1, 4).map((c) => c.m))].filter((m) => m !== cs[0].m) }
+  return { to: harmonize(guessMorph(w)), source: 'guess', alternatives: [] }
+}
+
+/**
+ * Кирилл бичвэрийг монгол бичиг рүү хөрвүүлнэ.
+ * @param {string} text
+ * @param {{details?: boolean}} [opts] details: үг бүрийн эх сурвалж (dict | rule | guess | abbr), хувилбаруудыг буцаана
+ */
+export function toMongolScript(text, opts = {}) {
+  const words = []
+  let out = '', last = 0, prevFront = null
+  for (const mt of String(text).matchAll(WORD)) {
+    const gap = text.slice(last, mt.index)
+    const lw = mt[0].toLowerCase()
+    if (/[0-9A-Za-z%)]-$/.test(text.slice(0, mt.index)) && SUF_ALONE[lw]) {
+      out += punct(gap.slice(0, -1)) + NN + SUF_ALONE[lw]
+      words.push({ start: mt.index, end: mt.index + mt[0].length, word: mt[0], to: SUF_ALONE[lw], source: 'rule', alternatives: [] })
+      last = mt.index + mt[0].length
+      continue
+    }
+    out += punct(gap)
+    const r = convertWord(mt[0], prevFront)
+    prevFront = r.source === 'abbr' ? prevFront : front(r.to)
+    words.push({ start: mt.index, end: mt.index + mt[0].length, word: mt[0], ...r })
+    out += r.to
+    last = mt.index + mt[0].length
+  }
+  out += punct(text.slice(last))
+  return opts.details ? { text: out, words } : out
+}
+const punct = (s) => s === '-' ? ' ' : s.replace(/[,.:;](?!\d)/g, (c) => PUNCT[c])
+
+// ───────── Монгол бичиг → кирилл ─────────
+// Нэг монгол бичгийн хэлбэрт хэд хэдэн кирилл хэлбэр тохирно (газрын/газарын): бүгдийг үүсгээд
+// opts.freq өгөгдсөн бол хамгийн их хэрэглэгддэгийг, үгүй бол дүрмийн эхний хувилбарыг сонгоно.
+let M2C = null
+const mkey = (m) => harmonize(bare(m)).replace(/\u180E/g, '').replace(/ᠣ/g, 'ᠤ').replace(/ᠥ/g, 'ᠦ')
+function buildReverse() {
+  M2C = new Map()
+  for (const [c, ms] of C2M) for (const m of ms) {
+    const k = mkey(m)
+    if (!M2C.has(k)) M2C.set(k, [])
+    M2C.get(k).push(c)
+  }
+  for (const v of M2C.values()) v.sort((a, b) => (FQ.get(b) ?? 0) - (FQ.get(a) ?? 0))
+}
+const VC = 'аэоөуүияеёю'
+const cyrFront = (c) => /[эөүе]/.test(c) || !/[аоуяёю]/.test(c)
+const lastV = (c) => [...c].reverse().find((x) => 'аэоөуү'.includes(x)) ?? ''
+const harm = (c, a, e, o, ö) => cyrFront(c) ? (lastV(c) === 'ө' ? ö : e) : (lastV(c) === 'о' ? o : a)
+const cyrLV = (c) => /([аэоөуү])\1$|[аэоөуүи]й$/.test(c)
+const cyrV = (c) => new RegExp(`[${VC}]$`).test(c)
+// Эгшиг эхтэй нөхцлийн өмнө сүүлийн богино эгшиг гээгдэх: газар → газр-ын
+function dropV(c) {
+  const m = c.match(new RegExp(`^(.*[${VC}].*[^${VC}])([аэоөи])([^${VC}йь])$`))
+  return m && m[1].at(-1) !== m[2] ? m[1] + m[3] : null
+}
+// Эгшиг эхтэй нөхцөл: [эгшгийн дараа гийн, богино эгшгийн дараа …, гийгүй хувилбар]
+function vowelSuffix(c, back, frontS, gForm) {
+  const ii = cyrFront(c) || /[жчшгкь]$/.test(c) ? frontS : back
+  const out = []
+  if (cyrLV(c)) { if (gForm) out.push(...gForm(c)); return out }
+  if (/ь$/.test(c)) return [c.slice(0, -1) + 'и' + ii.replace(/^[иы]{1}[йы]?/, (x) => x.slice(1) || '')].map((x) => x)
+  if (/и$/.test(c)) return [c + 'й' + ii.slice(-1), c + ii.slice(1)]
+  if (/[еяёю]$/.test(c)) return [c + frontS.replace(/^ы/, 'и'), c + ii]
+  if (cyrV(c)) return [c.slice(0, -1) + ii, c + ii.slice(-1), c + (gForm ? 'г' : '') + ii]
+  const d = dropV(c)
+  const keep = c + ii, drop = d && d + (cyrFront(c) || /[жчшгк]$/.test(d) ? frontS : back)
+  return /[оө]/.test(lastV(c)) || !drop ? [keep, drop].filter(Boolean) : [drop, keep]
+}
+const caseToCyr = {
+  gen: (c, n) => n ? [c + (cyrFront(c) ? 'ий' : 'ы'), c + (cyrFront(c) ? 'ний' : 'ны')]
+    : /й$/.test(c) ? [c + 'н'] : vowelSuffix(c, 'ын', 'ийн', (x) => x.length <= 4 ? [x + 'гийн', x + (cyrFront(x) ? 'ний' : 'ны'), x + 'н'] : [x + (cyrFront(x) ? 'ний' : 'ны'), x + 'гийн', x + 'н']),
+  acc: (c) => vowelSuffix(c, 'ыг', 'ийг', (x) => [x + 'г']),
+  dat: (c) => cyrLV(c) ? [c + 'д', c + 'нд'] : cyrV(c) ? [c + 'д', c.slice(0, -1) + harm(c, 'ад', 'эд', 'од', 'өд'), c + 'нд']
+    : /[гврб]$/.test(c) ? [c + 'т', c + 'д', c + harm(c, 'ад', 'эд', 'од', 'өд')] : /[жчш]$/.test(c) ? [c + 'ид', c + 'д', c + harm(c, 'ад', 'эд', 'од', 'өд')]
+    : /[дтзцхс]$/.test(c) ? [c + harm(c, 'ад', 'эд', 'од', 'өд'), c + 'т'] : [c + 'д', c + harm(c, 'ад', 'эд', 'од', 'өд')],
+  abl: (c) => cyrLV(c) ? [c + harm(c, 'гаас', 'гээс', 'гоос', 'гөөс')] : vowelSuffix(c, harm(c, 'аас', 'ээс', 'оос', 'өөс'), harm(c, 'аас', 'ээс', 'оос', 'өөс')),
+  ins: (c) => cyrLV(c) ? [c + harm(c, 'гаар', 'гээр', 'гоор', 'гөөр')] : vowelSuffix(c, harm(c, 'аар', 'ээр', 'оор', 'өөр'), harm(c, 'аар', 'ээр', 'оор', 'өөр')),
+  com: (c) => [c + harm(c, 'тай', 'тэй', 'той', 'той')],
+  racc: (c) => cyrLV(c) ? [c + harm(c, 'гаа', 'гээ', 'гоо', 'гөө'), c + 'г' + harm(c, 'аа', 'ээ', 'оо', 'өө')]
+    : [...vowelSuffix(c, harm(c, 'аа', 'ээ', 'оо', 'өө'), harm(c, 'аа', 'ээ', 'оо', 'өө')), ...vowelSuffix(c, 'ыг', 'ийг').map((x) => x + harm(c, 'аа', 'ээ', 'оо', 'өө'))],
+}
+const REFL2 = (w) => w + harm(w, 'аа', 'ээ', 'оо', 'өө')
+// Монгол бичгийн нөхцөл → төрөл
+const SUFKIND = [
+  [/^(ᠶᠢᠨ|ᠤᠨ|ᠦᠨ)$/, 'gen'], [/^[ᠤᠦ]$/, 'genN'], [/^(ᠶᠢ|ᠢ)$/, 'acc'], [/^[ᠳᠲ][ᠤᠦ]ᠷ?$/, 'dat'], [/^[ᠳᠲ][ᠠᠡ]ᠭ[ᠠᠡ]ᠨ$/, 'dat+r'],
+  [/^[ᠠᠡ]ᠴ[ᠠᠡ]$/, 'abl'], [/^[ᠠᠡ]ᠴ[ᠠᠡ]ᠭ[ᠠᠡ]ᠨ$/, 'abl+r'], [/^(ᠪ[ᠠᠡ]ᠷ|ᠢᠶ[ᠠᠡ]ᠷ)$/, 'ins'], [/^ᠲ[ᠠᠡ]ᠢ$/, 'com'], [/^(ᠪ[ᠠᠡ]ᠨ|ᠢᠶ[ᠠᠡ]ᠨ)$/, 'racc'],
+]
+function nounToCyr(stems, sufs) {
+  let forms = stems.map((c) => [c, false])
+  for (const suf of sufs) {
+    const k = mkey(suf)
+    const hit = SUFKIND.find(([re]) => re.test(k))
+    if (!hit) return []
+    const kind = hit[1]
+    const next = []
+    for (const [c, prevCase] of forms) {
+      if (kind === 'racc' && prevCase) { next.push([REFL2(c), true]); continue } // ᠲᠠᠢ ᠪᠠᠨ → тайгаа, ᠪᠠᠷ ᠢᠶᠠᠨ → аараа
+      if (prevCase) continue
+      if (kind === 'genN') { for (const x of caseToCyr.gen(c, true)) next.push([x, true]); continue }
+      const base = kind.replace('+r', '')
+      for (const x of caseToCyr[base](c)) next.push([kind.endsWith('+r') ? REFL2(x) : x, true])
+    }
+    forms = next
+  }
+  return forms.map(([c]) => c)
+}
+// Үйл үгийн нөхцөл → кирилл. Гийгүүлэгчийн давхцалын дараа холбох эгшиг ордог (гарга-сан, бод-ож)
+const epiV = (st) => CONS.test(st.c.at(-1)) && CONS.test(st.c.at(-2)) && !/(йр|йл|йн)$/.test(st.c) || /[^н]н$/.test(st.c)
+const withV = (st, rest, alwaysTry) => {
+  const a = st.c + rest, b = st.v && st.c + st.v + rest
+  if (!b || cyrV(st.c)) return [a]
+  const ins = /[^аэоөуүи][рлн]$/.test(st.c) && CONS.test(st.c.at(-2)) ? st.c.slice(0, -1) + st.v + st.c.at(-1) + rest : null
+  return epiV(st) ? [b, ins, a].filter(Boolean) : alwaysTry ? [a, b] : [a]
+}
+const VSUF = [
+  [/[ᠤᠦ]?ᠭᠰ[ᠠᠡ]ᠨ$/, (st, inf) => withV(st, harm(inf, 'сан', 'сэн', 'сон', 'сөн'))],
+  [/[ᠵᠴ][ᠤᠦ]$/, (st, inf, m) => /[шжч]$/.test(st.c) ? [st.c + 'иж'] : m[0][0] === 'ᠴ' ? [st.c + 'ч', st.c + st.v + 'ж'] : st.v && !/[лрвгбй]$/.test(st.c) ? [st.c + st.v + 'ж', st.c + 'ж'] : withV(st, 'ж')],
+  [/[ᠤᠦ]?ᠨ[ᠠᠡ]$/, (st, inf) => withV(st, harm(inf, 'на', 'нэ', 'но', 'нө'))],
+  [/[ᠤᠦ]?ᠭ[ᠠᠡ]ᠳ$/, (st, inf) => [st.c + (cyrV(st.c) || cyrLV(st.c) ? harm(inf, 'гаад', 'гээд', 'гоод', 'гөөд') : harm(inf, 'аад', 'ээд', 'оод', 'өөд'))]],
+  [/[ᠳᠲ][ᠠᠡ]ᠭ$/, (st, inf) => withV(st, harm(inf, 'даг', 'дэг', 'дог', 'дөг'), true)],
+  [/[ᠤᠦ]?ᠯ[ᠠᠡ]ᠭ[ᠠᠡ]$/, (st, inf) => withV(st, harm(inf, 'лаа', 'лээ', 'лоо', 'лөө'))],
+  [/ᠪ[ᠠᠡ]ᠯ$/, (st, inf) => [(cyrV(st.c) || cyrLV(st.c) ? st.c : st.c + st.v) + 'в' + harm(inf, 'ал', 'эл', 'ол', 'өл')]],
+  [/ᠪ[ᠠᠡ]$/, (st) => [(cyrV(st.c) || cyrLV(st.c) ? st.c : st.c + st.v) + 'в']],
+  [/[ᠵᠴ][ᠠᠡ]ᠢ$/, (st, inf, m) => [st.c + (m[0][0] === 'ᠴ' ? 'ч' : 'ж') + 'ээ']],
+  [/ᠬ[ᠤᠦ]$/, (st) => [st.c + st.v + 'х']],
+]
+// Үйл үгийн үндсийн түлхүүр → [{c: кирилл үндэс, v: холбох эгшиг, inf}] (үүсмэл ажилла- → ажилл-)
+function verbStemsRev(sk) {
+  const out = []
+  for (const inf of [...(M2C.get(sk + 'ᠬᠤ') ?? []), ...(M2C.get(sk + 'ᠬᠦ') ?? [])]) {
+    if (!/х$/.test(inf)) continue
+    const two = /[аэоөи]х$/.test(inf) && CONS.test(inf.at(-3)) && inf.at(-3) !== 'й'
+    out.push({ c: two ? inf.slice(0, -2) : inf.slice(0, -1), v: two ? inf.at(-2) : '', inf })
+  }
+  if (/ᠯ[ᠠᠡ]$/.test(sk)) for (const n of M2C.get(sk.slice(0, -2)) ?? []) {
+    if (n.length < 3) continue
+    const inf = n + 'л' + harm(n, 'ах', 'эх', 'ох', 'өх')
+    out.push({ c: n + 'л', v: inf.at(-2), inf, derived: 1 })
+  }
+  return out
+}
+function verbToCyr(k) {
+  const out = []
+  for (const [re, mk] of VSUF) {
+    const m = k.match(re)
+    if (!m || m.index < 1) continue
+    const sks = [k.slice(0, m.index)]
+    if (/^[ᠤᠦ]/.test(m[0]) && !/^[ᠤᠦ]ᠭᠰ|^[ᠤᠦ]ᠭ[ᠠᠡ]ᠳ/.test(m[0])) sks.push(k.slice(0, m.index + 1))
+    if (/^[ᠤᠦ]/.test(m[0])) sks.push(k.slice(0, m.index + 1))
+    for (const sk of new Set(sks)) for (const st of verbStemsRev(sk)) {
+      const mm = sk.length > m.index ? [m[0].slice(1)] : m
+      out.push(...mk(st, st.inf, mm).map((c, i) => ({ c, i: i + (st.derived ? 0.5 : 0) })))
+    }
+  }
+  return out
+}
+
+function reverseWord(piece, freq) {
+  const k = mkey(piece)
+  const [stem, ...sufs] = piece.split(NN)
+  const cands = []
+  const add = (list, source, prior) => list.forEach((c, i) => cands.push({ c, source, prior: prior - i * 0.01 }))
+  for (const c of M2C.get(k) ?? []) cands.push({ c, source: 'dict', prior: 1.5 + Math.min(Math.log1p(FQ.get(c) ?? 0) / 3, 1.5) })
+  if (sufs.length) {
+    const sk = mkey(stem)
+    add(nounToCyr(M2C.get(sk) ?? [], sufs), 'rule', 2)
+    // Далд н: ᠤᠰᠤᠨ ᠤ → усны, ᠤᠰᠤᠨ ᠠᠴᠠ → уснаас
+    const k1 = mkey(sufs[0])
+    if (/ᠨ$/.test(sk) && sufs.length === 1 && /^([ᠤᠦ]|[ᠠᠡ]ᠴ[ᠠᠡ])$/.test(k1))
+      for (const c of M2C.get(sk.slice(0, -1)) ?? []) {
+        if (cyrV(c) && !cyrLV(c)) continue
+        cands.push({ c: c + (/ᠴ/.test(k1) ? harm(c, 'наас', 'нээс', 'ноос', 'нөөс') : cyrFront(c) ? 'ний' : 'ны'), source: 'rule', prior: 2.2 })
+      }
+  }
+  // Олон тоо: ᠨᠣᠮᠤᠳ → номууд
+  const pl = k.match(/(ᠨᠤᠭᠤᠳ|ᠨᠦᠭᠦᠳ|ᠤᠳ|ᠦᠳ)$/)
+  if (pl && !sufs.length) for (const c of [...(M2C.get(k.slice(0, pl.index)) ?? []), ...(M2C.get(k.slice(0, pl.index) + 'ᠠ') ?? []), ...(M2C.get(k.slice(0, pl.index) + 'ᠡ') ?? [])])
+    for (const [b, p] of [[cyrV(c) && !cyrLV(c) ? c.slice(0, -1) : c, 1], [dropV(c), /[аэи]/.test(lastV(c)) ? 1.05 : 0.95]]) if (b) cands.push({ c: b + (cyrFront(c) ? 'үүд' : 'ууд'), source: 'rule', prior: p })
+  if (!sufs.length) for (const x of verbToCyr(k)) cands.push({ c: x.c, source: 'rule', prior: 1.8 - x.i * 0.05 })
+  if (!cands.length) return { to: piece, source: 'unknown', alternatives: [] }
+  const score = (x) => freq ? Math.log1p(freq(x.c) ?? 0) * 2 + x.prior : x.prior
+  const seen = new Set()
+  const uniq = cands.filter((x) => !seen.has(x.c) && seen.add(x.c)).sort((a, b) => score(b) - score(a))
+  return { to: uniq[0].c, source: uniq[0].source, alternatives: uniq.slice(1, 4).map((x) => x.c) }
+}
+
+const MWORD = /[\u1820-\u18AF][\u180B-\u180F\u1820-\u18AF\u202F]*/g
+const CPUNCT = { '᠂': ',', '᠃': '.', '᠄': ':', '᠁': '…' }
+const cpunct = (s) => s.replace(/[᠂᠃᠄᠁]/g, (c) => CPUNCT[c])
+
+/**
+ * Монгол бичгийн бичвэрийг кирилл рүү хөрвүүлнэ.
+ * @param {string} text
+ * @param {{details?: boolean, freq?: (word: string) => number}} [opts]
+ *   freq: кирилл үгийн давтамж (байвал хэд хэдэн боломжит хэлбэрээс зөвийг нь илүү сайн сонгоно)
+ */
+export function fromMongolScript(text, opts = {}) {
+  if (!M2C) buildReverse()
+  // Нөхцлийг энгийн зайгаар тусгаарласан бол нарийн зайгаар солино: ᠬᠣᠲᠠ ᠳᠤ → ᠬᠣᠲᠠ\u202Fᠳᠤ
+  text = String(text).replace(/(?<=[\u1820-\u18AF\u180B-\u180F]) ([\u1820-\u18AF\u180B-\u180F]+)(?=[^\u1800-\u18AF\u202F]|$)/g, (x, suf) =>
+    SUFKIND.some(([re]) => re.test(mkey(suf))) ? NN + suf : x)
+  const words = []
+  let out = '', last = 0, sentStart = true
+  for (const mt of text.matchAll(MWORD)) {
+    const gap = cpunct(text.slice(last, mt.index))
+    out += gap
+    if (/[.!?]/.test(gap)) sentStart = true
+    last = mt.index + mt[0].length
+    let r = reverseWord(mt[0], opts.freq)
+    // ᠪᠤᠢ асуултын төгсгөлд: вэ/бэ (в, м, н-ийн ард бэ)
+    if (mkey(mt[0]) === 'ᠪᠤᠢ' && /^\s*[?？]/.test(text.slice(mt.index + mt[0].length))) r = { to: /[внм] $/.test(out) ? 'бэ' : 'вэ', source: 'rule', alternatives: [] }
+    // ᠬᠤ ᠦᠭᠡᠢ → -хгүй
+    if (mkey(mt[0]) === 'ᠦᠭᠡᠢ' && /х $/.test(out)) { out = out.slice(0, -1); r = { to: 'гүй', source: 'rule', alternatives: [] } }
+    const to = sentStart ? r.to.charAt(0).toUpperCase() + r.to.slice(1) : r.to
+    sentStart = false
+    words.push({ start: mt.index, end: last, word: mt[0], ...r, to })
+    out += to
+  }
+  out += cpunct(text.slice(last))
+  return opts.details ? { text: out, words } : out
+}
+
+export default { toMongolScript, fromMongolScript }
+// Тест/хэмжилтэд зориулсан дотоод хэсэг
+export const _internal = { C2M, FQ, analyze, harmonize: (m) => harmonize(m), mkey }
