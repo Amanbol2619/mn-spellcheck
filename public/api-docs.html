@@ -33,7 +33,7 @@
 <div class="card">
 <table>
 <tr><th>Хаана</th><th>Юуг ашиглах</th></tr>
-<tr><td><b>Frontend</b>: React, Vue, Angular, энгийн HTML/JS (хөтөч дотор)</td><td>Вэб API-г <code>fetch</code>-ээр дуудна. npm сан хөтөч дотор ажиллахгүй (Node.js-ийн файл систем ашигладаг, өгөгдөл нь 12MB).</td></tr>
+<tr><td><b>Frontend</b>: React, Vue, Angular, энгийн HTML/JS (хөтөч дотор)</td><td>Алдаа шалгахад вэб API-г <code>fetch</code>-ээр дуудна (алдаа шалгагчийн npm сан Node.js-д зориулагдсан). Монгол бичгийн хөрвүүлэгч бол <a href="#mongol-npm">mongolian-script</a> санг хөтөч дотор шууд ашиглана.</td></tr>
 <tr><td><b>Backend</b>: Node.js, Express, NestJS</td><td>npm сан. Сервер дотроо шууд, интернетгүй, хязгааргүй ажиллана.</td></tr>
 <tr><td><b>Next.js, Nuxt</b></td><td>Серверийн хэсэгт (API route, server action) npm сан, хөтөч талаас тэр route-аа дуудна.</td></tr>
 <tr><td><b>Бусад хэл</b>: Python, PHP, Java, гар утасны апп</td><td>Вэб API.</td></tr>
@@ -188,6 +188,13 @@ Content-Type: application/json
 <div class="try"><input id="mt" value="Би номоо уншиж байна" aria-label="Кирилл текст"><button class="btn" id="mtGo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>Турших</button></div>
 <pre id="mtOut" class="mbx" hidden></pre>
 <p class="muted">Мэдээний текстийн үгсийн 84% нь толь эсвэл дүрмээр хөрвөнө, үлдсэн нь таамаг. Буцааж кирилл болгоход 96% нь анхны үгээрээ гарна. Толь: Greg Eck, Mazaalai (CC0), Wiktionary (CC BY-SA 4.0).</p>
+<h3 id="mongol-npm">Зөвхөн монгол бичиг: npm сан</h3>
+<p>Алдаа шалгагчгүйгээр зөвхөн хөрвүүлэгч хэрэгтэй бол тусдаа жижиг сан бий: <a href="https://www.npmjs.com/package/mongolian-script" rel="noopener">mongolian-script</a> (ижил агуулгатай <a href="https://www.npmjs.com/package/mongol-bichig" rel="noopener">mongol-bichig</a> нэрээр ч бий). Хамааралгүй, ~0.5 МБ, интернэтгүй ажиллана. Node.js болон <b>хөтөч дотор</b> (React, Vue, энгийн JS) шууд ажиллана, TypeScript төрөлтэй.</p>
+<pre><code>npm install mongolian-script</code></pre>
+<pre><code>import { toMongolScript, fromMongolScript } from 'mongolian-script'
+
+toMongolScript('Монгол Улсын нийслэл')   // 'ᠮᠣᠩᠭᠣᠯ ᠤᠯᠤᠰ ᠤᠨ ᠨᠡᠢᠰᠯᠡᠯ'
+fromMongolScript('ᠰᠠᠶᠢᠨ ᠪᠠᠶᠢᠨ᠎ᠠ ᠤᠤ')     // 'Сайн байна уу'</code></pre>
 </div>
 
 <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>npm сан</h2>
