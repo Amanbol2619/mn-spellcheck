@@ -4,41 +4,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Нууцлалын бодлого — Зөв бичиг</title>
-<meta name="description" content="Зөв бичиг вэб сайт болон Chrome өргөтгөлийн нууцлалын бодлого.">
+<meta name="description" content="Зөв бичиг вэб сайт болон хөтчийн өргөтгөлийн нууцлалын бодлого.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<style>
-  body { margin: 0; background: #f6f5f1; color: #1d1d1b; font: 16px/1.65 "Segoe UI", system-ui, sans-serif; }
-  main { max-width: 720px; margin: 0 auto; padding: 40px 20px 60px; }
-  h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 28px 0 6px; }
-  .muted { color: #6b6a65; font-size: 14px; } a { color: #1f5fbf; } hr { border: 0; border-top: 1px solid #e4e2db; margin: 40px 0; }
-</style>
+<meta name="theme-color" content="#1f5fbf" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1420" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/site.css">
 </head>
 <body>
-<main>
-<h1>Нууцлалын бодлого</h1>
-<p class="muted">Зөв бичиг вэб сайт ба Chrome өргөтгөл · Шинэчилсэн: 2026-12-14</p>
+<div class="top">
+  <a class="brand" href="/"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a6fd6"/><stop offset="1" stop-color="#1a4fa3"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><text x="32" y="44" font-family="Segoe UI,Arial,sans-serif" font-size="40" font-weight="700" fill="#fff" text-anchor="middle">Ө</text><path d="M13 53 Q19.5 48 26 53 T39 53 T52 53" stroke="#ff8a7a" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg><div><b>Зөв бичиг</b><small>Монгол хэлний үсгийн алдаа шалгагч</small></div></a>
+  <nav><a href="/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Шалгагч</span></a><a href="/api-docs"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg><span>API ба npm</span></a><a href="/privacy" class="on"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Нууцлал</span></a></nav>
+</div>
+<main class="doc">
+<div class="doc-head"><h1><em>Нууцлалын</em> бодлого</h1>
+<p class="lead">Зөв бичиг вэб сайт ба хөтчийн өргөтгөл · Шинэчилсэн: 2026-12-14</p></div>
+<div class="points">
+  <div class="point"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><b>Текст хадгалахгүй</b><span>Шалгасан текстийг бүртгэхгүй, хэнд ч дамжуулахгүй.</span></div>
+  <div class="point"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><b>Зөвхөн шаардлагатайг</b><span>Нууц үг, имэйл, картын талбарыг огт уншихгүй.</span></div>
+  <div class="point"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg><b>Таны төхөөрөмж дээр</b><span>Тохиргоо, "Миний толь" хөтөч дотроо хадгалагдана.</span></div>
+</div>
+<div class="card">
 
-<h2>Юуг илгээдэг вэ</h2>
+<h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>Юуг илгээдэг вэ</h2>
 <p>Алдаа шалгахын тулд таны бичсэн текстийг манай сервер (mn-spellcheck.onrender.com) рүү илгээж, хариуд нь алдаатай үгс болон засах саналыг буцааж авна. Өргөтгөл нь зөвхөн таны бичиж байгаа, кирилл үсэг агуулсан талбарын текстийг илгээнэ. Нууц үг, имэйл, тоо, картын мэдээллийн талбарыг шалгахгүй.</p>
 
-<h2>Юуг хадгалдаг вэ</h2>
+<h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Юуг хадгалдаг вэ</h2>
 <p>Шалгасан текстийг хадгалахгүй, бүртгэхгүй, гуравдагч этгээдэд дамжуулахгүй. Сервер зөвхөн нэргүй тоо (өдөрт хэдэн шалгалт хийгдсэн, нийт тэмдэгтийн тоо) хадгална. Зочдыг тоолохдоо IP хаягийг санамсаргүй давстай hash болгож, хаягийг өөрийг нь хадгалахгүй.</p>
 <p>Та засвар сонгох, алгасах, толинд нэмэх үед тухайн <b>нэг үг</b> болон сонголтыг шалгагчийг сайжруулах зорилгоор илгээнэ. Бүтэн текст илгээхгүй.</p>
 
-<h2>Таны төхөөрөмж дээр</h2>
+<h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>Таны төхөөрөмж дээр</h2>
 <p>Өргөтгөлийн тохиргоо болон "Миний толь"-д нэмсэн үгс таны хөтчийн chrome.storage-д хадгалагдана. Өргөтгөлийг устгавал хамт устна.</p>
 
-<h2>Холбоо барих</h2>
+<h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Холбоо барих</h2>
 <p>Асуулт байвал: <a href="mailto:amanbolamo@gmail.com">amanbolamo@gmail.com</a></p>
 
+</div>
 <hr>
 
-<h1>Privacy policy</h1>
-<p class="muted">Zuv Bichig website and Chrome extension · Updated 2026-12-14</p>
+<div class="card">
+<h2>Privacy policy</h2>
+<p class="muted">Zuv Bichig website and browser extension · Updated 2026-12-14</p>
 <p>To check spelling, the text you are typing is sent to our server (mn-spellcheck.onrender.com) and the server returns the misspelled words and suggestions. The extension only sends text from the field you are editing, and only when it contains Cyrillic letters. Password, email, number and payment fields are never checked.</p>
 <p>Checked text is not stored, logged or shared with third parties. The server keeps only anonymous counts (number of checks and characters per day); visitors are counted with a salted hash of the IP address, and the address itself is not stored. When you accept, skip or add a suggestion, that single word and your choice are sent to improve the checker; the full text is not.</p>
 <p>Extension settings and your personal word list are stored in your browser (chrome.storage) and are removed with the extension. Contact: <a href="mailto:amanbolamo@gmail.com">amanbolamo@gmail.com</a></p>
-<p><a href="/">← Зөв бичиг</a></p>
+</div>
 </main>
+<footer>Зөв бичиг · монгол хэлний нээлттэй үсэг шалгагч</footer>
 </body>
 </html>
