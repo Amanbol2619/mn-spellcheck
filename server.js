@@ -3,6 +3,7 @@ import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import crypto from 'node:crypto'
 import { check } from './spell.js'
 
 const PUBLIC = fileURLToPath(new URL('./public', import.meta.url))
@@ -19,6 +20,32 @@ setInterval(() => hits.clear(), 60_000).unref()
 const FEEDBACK_FILE = process.env.FEEDBACK_FILE ?? fileURLToPath(new URL('./feedback.jsonl', import.meta.url))
 const EVENT_TYPES = new Set(['accept', 'ignore', 'add', 'wrong'])
 const tally = new Map() // "type\tword\tsuggestion" → тоо
+
+// Хэрэглээний нэргүй тоо: хэдэн шалгалт, хэдэн тэмдэгт, хэдэн өөр зочин. Текст, IP хадгалахгүй
+// (зочныг ялгахдаа IP-г санамсаргүй давстай hash болгож, зөвхөн тоог нь авна). Цаг тутам логт бичнэ.
+const SALT = crypto.randomBytes(16).toString('hex')
+const day = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10) // Улаанбаатарын цаг
+const newUsage = () => ({ day: day(), pages: 0, web: 0, api: 0, suggest: 0, chars: 0, visitors: new Set() })
+let usage = newUsage()
+const total = { since: new Date().toISOString(), pages: 0, web: 0, api: 0, suggest: 0, chars: 0 }
+let usageDirty = false
+const usageJson = (u) => ({ day: u.day, pages: u.pages, checks_web: u.web, checks_api: u.api, suggest: u.suggest, chars: u.chars, visitors: u.visitors.size })
+function logUsage() {
+  if (usageDirty) console.log('usage ' + JSON.stringify(usageJson(usage)))
+  usageDirty = false
+  if (usage.day !== day()) usage = newUsage()
+}
+setInterval(logUsage, 3600e3).unref()
+process.on('SIGTERM', () => { logUsage(); process.exit(0) })
+function count(key, ip, chars = 0) {
+  if (usage.day !== day()) logUsage()
+  usage[key]++; total[key]++
+  usage.chars += chars; total.chars += chars
+  usage.visitors.add(crypto.createHash('sha256').update(SALT + ip).digest('base64').slice(0, 12))
+  usageDirty = true
+}
+const isBot = (req) => /uptimerobot|bot|crawler|spider|monitor/i.test(req.headers['user-agent'] ?? '')
+const clientIp = (req) => (req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() || req.socket.remoteAddress
 
 function send(res, status, body, headers = {}) {
   const isJson = typeof body !== 'string' && !Buffer.isBuffer(body)
@@ -44,7 +71,7 @@ function readJson(req) {
 const cleanIgnore = (ignore) => (Array.isArray(ignore) ? ignore.slice(0, 5000).filter((w) => typeof w === 'string') : [])
 
 async function api(req, res, url) {
-  const ip = (req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() || req.socket.remoteAddress
+  const ip = clientIp(req)
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' }
   if (req.method === 'OPTIONS') return send(res, 204, '', cors)
   const n = (hits.get(ip) ?? 0) + 1
@@ -59,6 +86,9 @@ async function api(req, res, url) {
     if (text.length > 50000) return send(res, 413, { error: 'Текст хэт урт (50,000 тэмдэгтээс ихгүй)' }, h)
     const t = Date.now()
     const issues = check(text, cleanIgnore(ignore))
+    // Манай вэб хуудаснаас уу, гаднаас API-аар уу
+    const ref = req.headers.referer ?? ''
+    if (!isBot(req)) count(ref && new URL(ref, 'http://x').host === req.headers.host ? 'web' : 'api', ip, text.length)
     return send(res, 200, { issues, ms: Date.now() - t }, h)
   }
   // Нэг үгийн шалгалт: GET /api/v1/suggest?word=мунгу
@@ -66,6 +96,7 @@ async function api(req, res, url) {
     const word = (url.searchParams.get('word') ?? '').trim()
     if (!word || word.length > 40 || /\s/.test(word)) return send(res, 400, { error: 'word: нэг үг (40 тэмдэгтээс богино)' }, h)
     const issue = check(word)[0]
+    if (!isBot(req)) count('suggest', ip)
     return send(res, 200, { word, correct: !issue, type: issue?.type ?? null, suggestions: issue ? issue.suggestions : [] }, h)
   }
   if (req.method === 'POST' && p === '/api/v1/feedback') {
@@ -98,6 +129,8 @@ async function api(req, res, url) {
     return send(res, 200, { rows }, h)
   }
   if (p === '/api/health') return send(res, 200, { ok: true }, h)
+  // Хэрэглээний нэгтгэл (зөвхөн тоо): өнөөдөр ба сервер ассанаас хойш
+  if (req.method === 'GET' && p === '/api/v1/stats') return send(res, 200, { today: usageJson(usage), since_start: { since: total.since, pages: total.pages, checks_web: total.web, checks_api: total.api, suggest: total.suggest, chars: total.chars } }, h)
   return send(res, 404, { error: 'not found' }, h)
 }
 
@@ -110,6 +143,7 @@ function serveStatic(req, res, url) {
   if (!path.extname(file) && fs.existsSync(file + '.html')) file += '.html' // /api-docs → api-docs.html
   fs.readFile(file, (err, data) => {
     if (err) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' })
+    if (req.method === 'GET' && file.endsWith('.html') && !isBot(req)) count('pages', clientIp(req))
     send(res, 200, data, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' })
   })
 }
