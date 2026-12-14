@@ -10,37 +10,25 @@
 <meta property="og:description" content="Үнэгүй REST API ба npm сан — монгол текстийн үсгийн алдааг өөрийн системд шалгах.">
 <meta property="og:image" content="https://mn-spellcheck.onrender.com/og.png">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<style>
-  :root { --bg: #f6f5f1; --panel: #fff; --ink: #1d1d1b; --muted: #6b6a65; --line: #e4e2db; --accent: #1f5fbf;
-    --font: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; --mono: ui-monospace, "Cascadia Code", Consolas, monospace; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); line-height: 1.55; }
-  .wrap { max-width: 860px; margin: 0 auto; padding: 22px 20px 60px; }
-  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
-  header h1 { font-size: 22px; margin: 0; }
-  header a { color: var(--accent); font-size: 14px; }
-  h2 { font-size: 18px; margin: 30px 0 8px; }
-  h3 { font-size: 15px; margin: 20px 0 6px; }
-  p, li { font-size: 15px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 12px 0; }
-  pre { background: #1d1d1b; color: #f3f1ea; padding: 12px 14px; border-radius: 8px; overflow-x: auto; font: 13px/1.5 var(--mono); margin: 8px 0; }
-  code { font-family: var(--mono); font-size: 13px; background: #efede6; padding: 1px 5px; border-radius: 4px; }
-  pre code { background: none; padding: 0; }
-  table { border-collapse: collapse; width: 100%; font-size: 14px; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; }
-  .muted { color: var(--muted); font-size: 14px; }
-  .try { display: flex; gap: 8px; margin-top: 8px; }
-  .try input { flex: 1; font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; }
-  .try button { font: inherit; font-size: 14px; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
-</style>
+<meta name="theme-color" content="#1f5fbf" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1420" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/site.css">
 </head>
 <body>
-<div class="wrap">
-<header><h1>API ба npm сан</h1><a href="/">← Алдаа шалгагч руу</a></header>
-<p>Монгол хэлний зөв бичгийн шалгагчийг өөрийн сайт, апп, системдээ хоёр янзаар ашиглаж болно: <b>вэб API</b> (суулгах шаардлагагүй) эсвэл <b>npm сан</b> (өөрийн сервер дээр, интернетгүй ажиллана).</p>
+<div class="top">
+  <a class="brand" href="/"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a6fd6"/><stop offset="1" stop-color="#1a4fa3"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><text x="32" y="44" font-family="Segoe UI,Arial,sans-serif" font-size="40" font-weight="700" fill="#fff" text-anchor="middle">Ө</text><path d="M13 53 Q19.5 48 26 53 T39 53 T52 53" stroke="#ff8a7a" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg><div><b>Зөв бичиг</b><small>Монгол хэлний үсгийн алдаа шалгагч</small></div></a>
+  <nav><a href="/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Шалгагч</span></a><a href="/api-docs" class="on"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg><span>API ба npm</span></a><a href="/privacy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Нууцлал</span></a></nav>
+</div>
+<div class="doc">
+<div class="doc-head"><h1><em>API</em> ба npm сан</h1>
+<p class="lead">Монгол хэлний зөв бичгийн шалгагчийг өөрийн сайт, апп, системдээ хоёр янзаар ашиглаж болно: <b>вэб API</b> (суулгах шаардлагагүй) эсвэл <b>npm сан</b> (өөрийн сервер дээр, интернетгүй ажиллана).</p></div>
+<div class="points">
+  <div class="point"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><b>Вэб API</b><span>Суулгах шаардлагагүй. Ямар ч хэл, платформоос HTTP-ээр дуудна.</span></div>
+  <div class="point"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg><b>npm сан</b><span>Өөрийн Node.js сервер дээр интернетгүй, хязгааргүй ажиллана.</span></div>
+  <div class="point"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><b>Текст хадгалахгүй</b><span>Илгээсэн текстийг бүртгэхгүй, гуравдагч этгээдэд өгөхгүй.</span></div>
+</div>
 
-<h2>Аль нь надад тохирох вэ?</h2>
+<h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/></svg>Аль нь надад тохирох вэ?</h2>
 <div class="card">
 <table>
 <tr><th>Хаана</th><th>Юуг ашиглах</th></tr>
@@ -85,7 +73,7 @@ export async function POST(req) {
 <p class="muted">npm санг ачаалахад ~0.5 секунд, ~250MB санах ой шаардана. Тиймээс серверт нэг удаа ачаалаад дахин ашиглана (дээрх жишээнүүд ингэж ажилладаг).</p>
 </div>
 
-<h2>1. Вэб API</h2>
+<h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Вэб API</h2>
 <div class="card">
 <h3>Текст шалгах</h3>
 <pre><code>POST https://mn-spellcheck.onrender.com/api/v1/check
@@ -115,7 +103,7 @@ Content-Type: application/json
 <pre><code>GET https://mn-spellcheck.onrender.com/api/v1/suggest?word=мунгу
 
 { "word": "мунгу", "correct": false, "type": "spelling", "suggestions": ["мөнгө"] }</code></pre>
-<div class="try"><input id="w" value="мунгу" aria-label="Шалгах үг"><button id="go">Турших</button></div>
+<div class="try"><input id="w" value="мунгу" aria-label="Шалгах үг"><button class="btn" id="go"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>Турших</button></div>
 <pre id="out" hidden></pre>
 
 <h3>JavaScript жишээ</h3>
@@ -134,7 +122,7 @@ print(r.json()['issues'])</code></pre>
 <p class="muted">Хязгаар: нэг IP-ээс минутад 120 хүсэлт. Бусад домэйноос (CORS) шууд дуудаж болно. Үнэгүй сервер тул удаан идэвхгүй байсны дараах эхний хүсэлт 30–50 секунд хүлээлгэж болно. Их хэмжээгээр ашиглах бол доорх npm санг өөрийн сервер дээр ажиллуулна уу.</p>
 </div>
 
-<h2>2. npm сан</h2>
+<h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>npm сан</h2>
 <div class="card">
 <pre><code>npm install mongolian-spellcheck</code></pre>
 <pre><code>import { check, suggest, spell } from 'mongolian-spellcheck'
@@ -148,13 +136,14 @@ npx mongolian-spellcheck --json file.txt</code></pre>
 <p class="muted">Node.js 20+, ES module. Интернетгүй, өөрийн сервер дээр ажилладаг тул хязгааргүй.</p>
 </div>
 
-<h2>Нууцлал</h2>
+<h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Нууцлал</h2>
 <p>API-д илгээсэн текстийг хадгалахгүй. Вэб хуудсан дээр засвар сонгох, алгасах, толинд нэмэх үед зөвхөн тухайн нэг үг, сонголтыг нэргүйгээр хадгалж толь, дүрмээ сайжруулахад ашигладаг.</p>
 
-<h2>Холбоо барих</h2>
+<h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Холбоо барих</h2>
 <p>Их хэмжээгээр ашиглах, хамтран ажиллах, санал хүсэлт: <a href="mailto:amanbolamo@gmail.com">amanbolamo@gmail.com</a></p>
 
 </div>
+<footer>Зөв бичиг · монгол хэлний нээлттэй үсэг шалгагч</footer>
 <script>
 const go = async () => {
   const out = document.getElementById('out')
