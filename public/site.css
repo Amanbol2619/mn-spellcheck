@@ -37,6 +37,7 @@ nav a.on { box-shadow: var(--shadow); }
 :root[data-theme="dark"] .theme-btn .sun { display: block; }
 :root[data-theme="dark"] .theme-btn .moon { display: none; }
 @media (max-width: 700px) { nav a span { display: none; } .brand small { display: none; } }
+@media (max-width: 480px) { .top { padding: 12px 14px 0; gap: 8px; } nav { gap: 0; flex-wrap: nowrap; } nav a { padding: 7px 8px; } .theme-btn { width: 32px; } .brand b { font-size: 17px; } .logo { width: 34px; height: 34px; } .doc { padding: 18px 14px 40px; } }
 
 .doc { max-width: 860px; width: 100%; margin: 0 auto; padding: 26px 20px 50px; flex: 1; }
 .doc-head h1 { margin: 0; font-size: clamp(24px, 3vw, 32px); letter-spacing: -.02em; line-height: 1.2; }

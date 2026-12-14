@@ -70,17 +70,18 @@
 
   .hero { max-width: 1180px; margin: 0 auto; width: 100%; padding: 22px 20px 6px; }
   .hero h1 { margin: 0; font-size: clamp(22px, 3vw, 30px); letter-spacing: -.02em; line-height: 1.2; }
-  .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
-  @media (max-width: 760px) { .tools { grid-template-columns: 1fr; } }
-  .tool { display: flex; align-items: center; gap: 11px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 11px 13px; color: var(--ink); box-shadow: var(--shadow); transition: border-color .15s, transform .15s; }
-  .tool:hover { text-decoration: none; border-color: var(--accent); transform: translateY(-1px); }
-  .tool b { display: block; font-size: 15px; }
-  .tool small { color: var(--muted); font-size: 13px; }
-  .tool .ti { width: 36px; height: 36px; border-radius: 10px; background: var(--accentbg); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; flex: none; }
-  .tool .ti .ic { width: 19px; height: 19px; }
   .mbi, .mbf { font-family: "Mongolian Baiti", "Noto Sans Mongolian", sans-serif; }
   .mbi { font-size: 22px; writing-mode: vertical-lr; }
   .hero .chips { margin-top: 10px; }
+  .hero .sub { margin: 6px 0 0; color: var(--muted); font-size: 14.5px; }
+  .modes { display: flex; gap: 4px; padding: 4px; background: var(--soft); border: 1px solid var(--line); border-radius: 13px; grid-column: 1 / -1; width: max-content; max-width: 100%; }
+  .mode { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 14px; border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .mode:hover { color: var(--ink); text-decoration: none; }
+  .mode.on { background: var(--panel); color: var(--accent); box-shadow: var(--shadow); }
+  .hint { padding: 8px 14px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--panel); }
+  .hint b { color: var(--ink); font-weight: 600; }
+  .hint:empty { display: none; }
+  .issue-jump { display: none; }
   .hero h1 em { font-style: normal; background: linear-gradient(transparent 62%, rgba(255,138,122,.45) 62%); }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); padding: 5px 10px; border-radius: 99px; }
@@ -90,6 +91,13 @@
   .chip.hot:hover { filter: brightness(1.03); box-shadow: 0 2px 8px rgba(31,95,191,.15); }
   button.lat { background: var(--accentbg); border-color: var(--accentline); color: var(--accent); font-weight: 600; }
   button.lat[hidden] { display: none; }
+  .toolbar button.undo { color: var(--accent); border-color: var(--accentline); background: var(--accentbg); }
+  .toolbar button:disabled { opacity: .55; cursor: default; filter: none; }
+  button.lat.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; border-color: transparent; }
+  .latbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--accentbg); border-bottom: 1px solid var(--accentline); color: var(--accent); font-size: 13.5px; font-weight: 600; }
+  .latbar[hidden] { display: none; }
+  .latbar span { flex: 1; }
+  .latbar button { padding: 4px 10px; font-size: 13px; }
   .issue.lat-sum .word { text-decoration: none; }
 
   main { max-width: 1180px; width: 100%; margin: 0 auto; padding: 16px 20px 30px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; flex: 1; }
@@ -180,6 +188,29 @@
   .links a small { margin-left: auto; color: var(--muted); font-size: 11.5px; }
   .info > .ic { width: 14px; height: 14px; vertical-align: -2px; color: var(--ok); }
   footer { text-align: center; font-size: 12px; color: var(--muted); padding: 0 20px 24px; }
+  /* Гар утас: толгой нэг мөрөнд, бичих талбар эхний дэлгэцэд, товч хуруунд таарсан */
+  @media (max-width: 860px) {
+    .modes { width: 100%; min-width: 0; } .mode { flex: 1 1 0; min-width: 0; padding: 9px 4px; } .mode span { overflow: hidden; text-overflow: ellipsis; }
+    .editor-card { min-height: 0; } .editor { flex: none; min-height: 240px; }
+    .issues { max-height: none; overflow: visible; }
+    .issue-jump { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 20; display: none; align-items: center; gap: 7px; padding: 9px 16px; border-radius: 99px; border: 0; color: #fff; font: 600 14px var(--font); background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 6px 20px rgba(31,95,191,.35); }
+    .issue-jump.show { display: inline-flex; }
+  }
+  @media (max-width: 480px) {
+    .top { padding: 12px 14px 0; gap: 8px; } nav { gap: 0; flex-wrap: nowrap; } nav a { padding: 7px 8px; } .theme-btn { width: 32px; }
+    .brand b { font-size: 17px; } .logo { width: 34px; height: 34px; }
+    .hero { padding: 12px 14px 0; } .hero h1 { font-size: 21px; } .hero .sub { font-size: 13.5px; } .hero .chips { display: none; }
+    main { padding: 10px 12px 24px; gap: 10px; }
+    .mode { font-size: 13px; } .mode .ic { display: none; }
+    .toolbar button.undo:not(.primary) span { display: inline; }
+    .toolbar { gap: 6px; padding: 8px; } .toolbar button { padding: 8px 10px; min-height: 38px; }
+    .toolbar button:not(.primary) span { display: none; }
+    .toolbar .stats { font-size: 12px; }
+    .editor textarea, .editor .backdrop { padding: 14px 14px; font-size: 17px; }
+    .sugs button { padding: 7px 13px; font-size: 15px; } .pop .acts button, .issue .acts button { padding: 6px 10px; font-size: 13px; }
+    .pop { max-width: calc(100% - 16px); }
+  }
+  @media (max-width: 350px) { .mode { font-size: 12px; } }
 </style>
 </head>
 <body>
@@ -194,11 +225,6 @@
 </div>
 <section class="hero">
   <h1>Монголоор <em>алдаагүй</em> бичээрэй</h1>
-  <div class="tools">
-    <a class="tool" href="#text" id="toolCheck"><span class="ti"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span><span><b>Алдаа шалгах</b><small>Үг үсгийн алдааг олж, засах санал өгнө</small></span></a>
-    <a class="tool" href="#text" id="latChip"><span class="ti"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7M7.5 7v10M14 17l3-10 3 10M15 14h4"/></svg></span><span><b>Латинаас кирилл</b><small>sain uu → сайн уу, нэг товчоор</small></span></a>
-    <a class="tool" href="/mongol-bichig" id="mbTool"><span class="ti"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v18M8 7c3 0 3 3 6 3M8 13c3 0 3 3 6 3M16 3v6"/></svg></span><span><b>Монгол бичиг</b><small>Кирилл ↔ монгол бичиг, хоёр тийш</small></span></a>
-  </div>
   <div class="chips">
     <span class="chip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>Үнэгүй</span>
     <span class="chip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>Бүртгэлгүй</span>
@@ -206,18 +232,23 @@
   </div>
 </section>
 <main>
+  <div class="modes" role="tablist" aria-label="Хэрэгсэл">
+    <a class="mode on" href="#text" id="toolCheck" role="tab" aria-selected="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Алдаа шалгах</span></a>
+    <a class="mode" href="#text" id="latChip" role="tab" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7M7.5 7v10M14 17l3-10 3 10M15 14h4"/></svg><span>Латин → Кирилл</span></a>
+    <a class="mode" href="/mongol-bichig" id="mbTool" role="tab" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v18M8 7c3 0 3 3 6 3M8 13c3 0 3 3 6 3M16 3v6"/></svg><span>Монгол бичиг</span></a>
+  </div>
   <section class="card editor-card">
     <div class="toolbar">
-      <button class="primary" id="copyBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Хуулах</span></button>
-      <button id="clearBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>Цэвэрлэх</button>
-      <button id="sampleBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4M17 5h4"/></svg>Жишээ</button>
-      <button class="lat" id="latBtn" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7M7.5 7v10M14 17l3-10 3 10M15 14h4"/></svg><span>Кирилл болгох</span></button>
-      <button id="mbBtn" title="Энэ текстийг монгол бичгээр харах"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v18M8 7c3 0 3 3 6 3M8 13c3 0 3 3 6 3M16 3v6"/></svg>Монгол бичгээр</button>
+      <button class="primary lat" id="latBtn" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7M7.5 7v10M14 17l3-10 3 10M15 14h4"/></svg><span>Кирилл болгох</span></button>
+      <button id="copyBtn" title="Текстийг хуулах" aria-label="Хуулах"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Хуулах</span></button>
+      <button id="clearBtn" title="Текстийг арилгах" aria-label="Цэвэрлэх"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg><span>Цэвэрлэх</span></button>
+      <button id="sampleBtn" title="Жишээ текст оруулах" aria-label="Жишээ"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4M17 5h4"/></svg><span>Жишээ</span></button>
       <span class="stats"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg><span id="stats">0 үг</span></span>
     </div>
+    <div class="hint" id="hint"></div>
     <div class="editor">
       <div class="backdrop" id="backdrop" aria-hidden="true"></div>
-      <textarea id="text" spellcheck="false" placeholder="Энд текстээ бичих эсвэл буулгана уу…"></textarea>
+      <textarea id="text" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" placeholder="Энд текстээ бичих эсвэл буулгана уу…"></textarea>
       <div class="pop" id="pop"></div>
     </div>
   </section>
@@ -239,11 +270,24 @@
     <div class="info"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Таны текст хадгалагдахгүй. Засвар сонгох, алгасах, толинд нэмэх үед зөвхөн тухайн <b>үг</b> нэргүйгээр илгээгдэж шалгагчийг сайжруулахад ашиглагдана. <span class="status" id="timing"></span></div>
   </aside>
 </main>
+<button type="button" class="issue-jump" id="issueJump"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg><span></span></button>
 <footer>Зөв бичиг · монгол хэлний нээлттэй алдаа шалгагч, хөрвүүлэгч</footer>
 <script>
 const $ = (id) => document.getElementById(id)
 const ta = $('text'), backdrop = $('backdrop'), issuesEl = $('issues')
-const DICT_KEY = 'mn-spell-dict', TEXT_KEY = 'mn-spell-text'
+const DICT_KEY = 'mn-spell-dict', TEXT_KEY = 'mn-spell-text', LAT_KEY = 'mn-spell-latin'
+// Латинаас кирилл горим: богино текстийг ч (sn bnu, bi) заавал хөрвүүлнэ
+let latinMode = sessionStorage.getItem(LAT_KEY) === '1'
+const PH = ta.placeholder
+function setLatinMode(on) {
+  latinMode = on
+  sessionStorage.setItem(LAT_KEY, on ? '1' : '0')
+  ta.placeholder = on ? 'Латинаар бичнэ үү: sain baina uu, bi margaash irne…' : PH
+  for (const [id, a] of [['toolCheck', !on], ['latChip', on]]) { $(id).classList.toggle('on', a); $(id).setAttribute('aria-selected', a) }
+  $('hint').innerHTML = on
+    ? 'Латинаар бичээд <b>Кирилл болгох</b> дарна. Товчилсон үг ч болно: sn bnu → сайн байна уу'
+    : 'Алдаатай үгийн доор зураас гарна. Үг дээр дарж <b>засах саналаа</b> сонгоно.'
+}
 let userDict = JSON.parse(localStorage.getItem(DICT_KEY) || '[]')
 let skipped = new Set()
 let issues = [], activeIdx = -1, timer = null, reqId = 0
@@ -337,17 +381,37 @@ function renderDict() {
 const isTranslit = (i) => i.type === 'latin' && i.message.startsWith('Латинаар')
 function renderLat() {
   const n = visibleIssues().filter(isTranslit).length
-  $('latBtn').hidden = n === 0
+  $('latBtn').hidden = n === 0 && !latinMode
+  $('latBtn').disabled = n === 0
   $('latBtn').querySelector('span').textContent = `Кирилл болгох (${n})`
 }
-function render() { renderBackdrop(); renderIssues(); renderStats(); renderLat() }
+// Гар утсанд хуудас өөрөө гүйдэг: бичих талбар текстээ дагаж өндөрсөнө, доорх алдааны жагсаалт ойрхон байна
+const narrow = matchMedia('(max-width: 860px)'), editorEl = ta.parentElement
+function fitEditor() {
+  if (!narrow.matches) { editorEl.style.height = ''; return }
+  editorEl.style.height = '240px'
+  editorEl.style.height = Math.max(240, ta.scrollHeight + 2) + 'px'
+  ta.scrollTop = 0; backdrop.scrollTop = 0
+}
+narrow.addEventListener('change', fitEditor)
+// Гар утсанд: алдааны жагсаалт дэлгэцээс гадуур байвал түүн рүү очих товч
+const jump = $('issueJump')
+function renderJump() {
+  const n = visibleIssues().filter((i) => i.type !== 'name').length
+  jump.querySelector('span').textContent = `${n} засах зүйл`
+  jump.classList.toggle('show', narrow.matches && n > 0 && !listSeen)
+}
+let listSeen = false
+new IntersectionObserver(([e]) => { listSeen = e.isIntersecting; renderJump() }).observe(issuesEl.parentElement)
+jump.onclick = () => issuesEl.parentElement.scrollIntoView({ behavior: 'smooth', block: 'start' })
+function render() { renderBackdrop(); renderIssues(); renderStats(); renderLat(); fitEditor(); renderJump() }
 
 async function runCheck() {
   const text = ta.value, id = ++reqId
   localStorage.setItem(TEXT_KEY, text)
   if (!text.trim()) { issues = []; render(); return }
   try {
-    const r = await fetch('/api/v1/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ignore: userDict }) })
+    const r = await fetch('/api/v1/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ignore: userDict, latin: latinMode ? 'force' : 'auto' }) })
     const data = await r.json()
     if (id !== reqId || text !== ta.value) return // хуучирсан хариу
     if (!r.ok) { issuesEl.innerHTML = `<div class="empty">${esc(data.error || 'Алдаа гарлаа')}</div>`; return }
@@ -389,7 +453,7 @@ function focusIssue(n) {
 
 ta.addEventListener('input', () => { hidePop(); renderStats(); schedule() })
 ta.addEventListener('scroll', () => { backdrop.scrollTop = ta.scrollTop; hidePop() })
-ta.addEventListener('input', syncWidth)
+ta.addEventListener('input', () => { syncWidth(); fitEditor() })
 // Алдаатай үг дээр дарвал саналын цонх гаргах
 ta.addEventListener('click', () => {
   const p = ta.selectionStart
@@ -458,7 +522,18 @@ $('copyBtn').onclick = async () => {
   l.textContent = 'Хуулсан ✓'
   setTimeout(() => (l.textContent = 'Хуулах'), 1200)
 }
-$('clearBtn').onclick = () => { ta.value = ''; skipped.clear(); issues = []; render(); localStorage.removeItem(TEXT_KEY); ta.focus() }
+// Цэвэрлэсний дараа 8 секунд "Буцаах" боломжтой (санамсаргүй дарвал текст алдагдахгүй)
+let undoText = null, undoTimer = null
+$('clearBtn').onclick = () => {
+  const b = $('clearBtn'), l = b.querySelector('span')
+  if (undoText !== null) { ta.value = undoText; undoText = null; clearTimeout(undoTimer); l.textContent = 'Цэвэрлэх'; b.classList.remove('undo'); render(); runCheck(); return }
+  if (!ta.value) return ta.focus()
+  undoText = ta.value
+  ta.value = ''; skipped.clear(); issues = []; render(); localStorage.removeItem(TEXT_KEY); ta.focus()
+  l.textContent = 'Буцаах'; b.classList.add('undo')
+  undoTimer = setTimeout(() => { undoText = null; l.textContent = 'Цэвэрлэх'; b.classList.remove('undo') }, 8000)
+}
+ta.addEventListener('input', () => { if (undoText !== null && ta.value) { undoText = null; clearTimeout(undoTimer); $('clearBtn').querySelector('span').textContent = 'Цэвэрлэх'; $('clearBtn').classList.remove('undo') } })
 // Латинаар бичсэн бүх үгийг нэг дор кирилл болгоно (ардаас нь урагш сольж байрлал хадгална)
 $('latBtn').onclick = () => {
   let text = ta.value
@@ -467,21 +542,25 @@ $('latBtn').onclick = () => {
   }
   ta.value = text; issues = []; render(); runCheck()
 }
-$('mbBtn').onclick = () => { sessionStorage.setItem('mb-text', ta.value); location.href = '/mongol-bichig' }
-$('toolCheck').onclick = (e) => { e.preventDefault(); ta.focus() }
+$('mbTool').onclick = () => { if (ta.value.trim()) sessionStorage.setItem('mb-text', ta.value) }
+$('toolCheck').onclick = (e) => { e.preventDefault(); if (latinMode) { setLatinMode(false); runCheck() } ta.focus() }
 $('latChip').onclick = (e) => {
   e?.preventDefault?.()
-  ta.value = 'sain baina uu? bi unuudur ajil deeree yavj baina. margaash chamtai uulzah uu?\n\nUlaanbaatar hotod tsas orood mash huiten baina.'
+  setLatinMode(true)
+  setTimeout(() => sessionStorage.setItem('lat-seen', '1'))
+  if (!ta.value.trim() && !sessionStorage.getItem('lat-seen')) ta.value = 'sain baina uu? bi unuudur ajil deeree yavj baina. margaash chamtai uulzah uu?\n\nUlaanbaatar hotod tsas orood mash huiten baina.'
   skipped.clear(); render(); runCheck(); ta.focus()
 }
 $('sampleBtn').onclick = () => {
-  ta.value = 'Монгол улсын эдийн засгийн хогжил сүүлийн жилүүдэд эрчимтэй байна байна. Өнөдөр би хүхэдтэйгээ сургуль руу oчлоо.\n\n' +
+  if (latinMode) ta.value = 'sain baina uu? bi unuudur ajil deeree yavj baina. margaash chamtai uulzah uu?\n\nUlaanbaatar hotod tsas orood mash huiten baina.'
+  else ta.value = 'Монгол улсын эдийн засгийн хогжил сүүлийн жилүүдэд эрчимтэй байна байна. Өнөдөр би хүхэдтэйгээ сургуль руу oчлоо.\n\n' +
     'МУИС-ийн оютанууд Уланбаатар хотод зохион байгуулагдсан тэмцээнд амжилтай оролцжээ. 2024 онд тус байгуулага 15-аад шинэ ажилтн авсан.\n\n' +
     'Хотийн захиргаанаас иргэдэд мэдэлэл хүргэх үйлчилгэ нээсэн.'
   skipped.clear(); render(); runCheck()
 }
 
 ta.value = localStorage.getItem(TEXT_KEY) || ''
+setLatinMode(latinMode)
 renderDict(); render()
 if (!ta.value) renderIssues()
 if (ta.value) runCheck()

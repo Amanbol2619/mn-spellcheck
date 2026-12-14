@@ -664,7 +664,7 @@ function translit(word) {
   return res
 }
 // Object.create(null): 'constructor' зэрэг англи үг прототипийн шинжтэй давхцахгүй
-const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', ym: 'юм', ni: 'нь', yuch: 'юу ч', bvl: 'бол', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд' })
+const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', bvl: 'бол', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд' })
 // Монгол чатад латинаар нь хольж бичдэг техникийн англи үг: хөрвүүлэхгүй, хэл тодорхойлоход тооцохгүй
 const TECH_WORDS = new Set('dark light mode site page link file app web default deploy npm publish commit push email online offline login logout update server api bug code chat online wifi'.split(' '))
 const EN_WORDS = new Set('end data the and is are was were be been to of in on at for with a an i you he she it we they this that these those my your our their me him her us them not but so do does did go no yes ok okay hi hello thanks thank please what when where who why how all can will just get got like love good bad time day new one two from by as or if then than have has had about up out more some any only also very much here there now'.split(' '))
@@ -797,11 +797,15 @@ export function check(text, ignore = [], opts = {}) {
   // Орос гараар бичсэн текст: ө/ү огт байхгүй, мөн у/о-г ү/ө болговол л зөв болох үг олон байна
   // Латинаар бичсэн монгол текст: латин үгсийн ихэнх нь түгээмэл монгол үг болж хөрвөх ёстой (англи текстийг хөндөхгүй)
   let latMode = false, latPrev = null
+  // Холбоос, имэйл, домэйн (www.ikon.mn, a@gmail.com): латинаас хөрвүүлэхгүй, хэл тодорхойлоход тооцохгүй
+  const urlR = []
+  for (const u of text.matchAll(/\S+@\S+\.\w+|https?:\/\/\S+|www\.\S+|\b[\w-]+\.(?:com|mn|net|org|io|gov|edu|info|ru|cn|jp|kr|me|app|dev)\b\S*/gi)) urlR.push([u.index, u.index + u[0].length])
+  const inUrl = (i) => urlR.some(([a, b]) => i >= a && i < b)
   {
     let lat = 0, hit = 0, en = 0, enAll = 0, hitF = 0
     for (const t of toks) {
       const w = t[0]
-      if (!/^[A-Za-zÖöÜü']+$/.test(w) || w.length < 2 || TECH_WORDS.has(w.toLowerCase())) continue
+      if (!/^[A-Za-zÖöÜü']+$/.test(w) || w.length < 2 || TECH_WORDS.has(w.toLowerCase()) || inUrl(t.index)) continue
       lat++
       const r = translit(w)
       if (EN_WORDS.has(w.toLowerCase())) enAll++
@@ -849,14 +853,14 @@ export function check(text, ignore = [], opts = {}) {
       continue
     }
     // USB-g → USB-г, NASA-d → NASA-д: товчлол хэвээр, нөхцөлийг кирилл болгоно
-    const am = latMode && word.match(/^([A-Z0-9]{2,})[-‑]([a-z]{1,5})$/)
+    const am = latMode && !inUrl(start) && word.match(/^([A-Z0-9]{2,})[-‑]([a-z]{1,5})$/)
     if (am) {
       const sf = Object.assign(Object.create(null), { g: 'г', d: 'д', iin: 'ийн', in: 'ын', iig: 'ийг', ig: 'ыг', aas: 'аас', ees: 'ээс', oos: 'оос', tai: 'тай', tei: 'тэй', toi: 'той', ruu: 'руу', luu: 'луу', ad: 'ад', ed: 'эд', od: 'од', aar: 'аар', eer: 'ээр', oor: 'оор', iihan: 'ийхан' })[am[2]]
       if (sf) issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [am[1] + word[am[1].length] + sf] })
       continue
     }
     // Mönkh-Erdene → Мөнх-Эрдэнэ, Ulaan-Ude: хэсэг бүрийг хөрвүүлнэ (бүгд олдвол л)
-    if (latMode && /^[A-Za-zÖöÜü]{2,}(?:[-‑][A-Za-zÖöÜü]{2,})+$/.test(word)) {
+    if (latMode && !inUrl(start) && /^[A-Za-zÖöÜü]{2,}(?:[-‑][A-Za-zÖöÜü]{2,})+$/.test(word)) {
       const hn = latHyph().get(latNorm(word.toLowerCase().replace('‑', '-'))) // Ulaan-Ude → Улаан-Үд (толины нэр)
       if (hn) { issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [hn] }); continue }
       const ps = word.split(/[-‑]/).map((p) => {
@@ -868,7 +872,7 @@ export function check(text, ignore = [], opts = {}) {
       if (ps.every(Boolean)) issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [ps.join('-')] })
       continue
     }
-    if (latMode && /^[A-Za-zÖöÜü']+$/.test(word) && !TECH_WORDS.has(word.toLowerCase()) && (word.length >= 2 || LAT_PART[word.toLowerCase()]) && !(word.length <= 5 && word === word.toUpperCase() && !(opts.latin === 'force' && !/[a-zöü]/.test(text)))) {
+    if (latMode && !inUrl(start) && !/^(?:([b-df-hj-np-tv-z])\1{2,}|(?:ha|he|hi|hu|xa|xe|ka|ke){2,}h?)$/i.test(word) && /^[A-Za-zÖöÜü']+$/.test(word) && !TECH_WORDS.has(word.toLowerCase()) && (word.length >= 2 || LAT_PART[word.toLowerCase()]) && !(word.length <= 5 && word === word.toUpperCase() && !(opts.latin === 'force' && !/[a-zöü]/.test(text)))) {
       let lp = LAT_PART[word.toLowerCase()] // l → л, n → нь, ch → ч
       if (lp && word === word.toUpperCase() && word.length > 1) lp = lp.toUpperCase()
       if (lp) { latPrev = lp.split(' ').pop(); issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [lp] }); continue }
