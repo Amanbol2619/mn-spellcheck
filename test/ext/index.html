@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="mn"><head><meta charset="utf-8"><title>ext test</title>
+<style>body{font:16px Segoe UI,sans-serif;padding:30px;max-width:700px} textarea,input,[contenteditable]{display:block;width:100%;margin:10px 0 30px;font:16px/1.5 Segoe UI,sans-serif;padding:8px;border:1px solid #bbb;border-radius:6px;box-sizing:border-box}
+[contenteditable]{min-height:80px} .scroll{height:90px;overflow:auto}</style></head><body>
+<h3>textarea</h3><textarea id="ta" rows="4">Бид маргааш уулзя. Та одоо хаана бн? Монгол улсын нийслэл Улаанбатар хот.</textarea>
+<h3>input</h3><input id="in" value="Сайн байна уу, би сайнн байна">
+<h3>contenteditable</h3><div id="ce" contenteditable="true"><div>Өнөөдөр цаг агаар сайхан байна.</div><div>Тэр ном <b>авчирж</b> өгсөн, гэрлүү явлаа.</div></div>
+<h3>scrolling textarea</h3><textarea id="ta2" class="scroll">мөр 1
+мөр 2
+мөр 3
+мөр 4 энд алдаа: хоит зүгт
+мөр 5
+мөр 6 бас: уулзя</textarea>
+<h3>password (must be skipped)</h3><input type="password" value="уулзя">
+<script>
+// chrome.* shim: background.js-ийн ажлыг энд хийнэ
+window.__log = []
+window.chrome = { runtime: { lastError: null, sendMessage(msg, cb) {
+  if (msg.type === 'check') fetch('http://localhost:3023/api/v1/check', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Client': 'zuv-bichig-ext' }, body: JSON.stringify({ text: msg.text, ignore: msg.ignore }) })
+    .then(r => r.json()).then(j => cb({ ok: true, issues: j.issues })).catch(e => cb({ ok: false, error: String(e) }))
+  else { __log.push(msg); cb && cb() } } },
+  storage: { sync: { _d: {}, get(def, cb) { cb({ ...def, ...this._d }) }, set(o, cb) { Object.assign(this._d, o); cb && cb() } }, onChanged: { addListener() {} } } }
+</script>
+<script src="../../extension/content.js"></script>
+</body></html>
