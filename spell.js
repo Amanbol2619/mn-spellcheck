@@ -567,6 +567,34 @@ function nameCaseOk(word, lower) {
   return !!m && spell(m[1][0].toUpperCase() + m[1].slice(1))
 }
 
+// Тооны сүүлийн дуудагдах үгийн эгшгийн төрөл: э (нэг, ер), ө (дөрөв, ес, дөч), а/о (бусад)
+function numClass(n) {
+  n = n.replace(/^0+/, '')
+  if (!n) return null
+  const z = n.length - n.replace(/0+$/, '').length
+  if (z === 0) return { 1: 'э', 4: 'ө', 9: 'ө', 2: 'о', 7: 'о' }[n.at(-1)] ?? 'а'
+  if (z === 1) return { 4: 'ө', 9: 'э', 2: 'о' }[n.at(-2)] ?? 'а'
+  return 'а' // зуу, мянга, сая
+}
+const NUM_SUF = /^[нг]?(ы|ий|ыг|ийг|ын|ийн|д|т|нд|[аэоө]{2}[срд]|[иу][аоэ]д|[иу][аоэ]с|т[аэо]й|ны|ний|ныг|нийг)$/
+const NUM_FRONT = { а: 'э', о: 'э', у: 'ү', ы: 'ий' }
+const NUM_BACK = { э: 'а', ө: 'о', ү: 'у' }
+function numSuffixFix(word) {
+  const m = /^(\d+)([-‑])([а-яөүё]+)$/.exec(word)
+  if (!m) return null
+  const cls = numClass(m[1]), suf = m[3]
+  if (!cls || suf.length > 6 || (suf.length >= 3 && !NUM_SUF.test(suf) && spell(suf))) return null // 11-сарын: нөхцөл биш, үг
+  let fixed
+  if (cls === 'а' || cls === 'о') {
+    if (!/[эөү]/.test(suf)) return null
+    fixed = suf.replace(/[эөү]/g, (c) => (c === 'э' && cls === 'о' ? 'о' : NUM_BACK[c])).replace(/ний$/, 'ны').replace(/ийг$/, 'ыг')
+  } else {
+    if (!/[аоуы]/.test(suf)) return null
+    fixed = suf.replace(/т[ао]й$/, 'тэй').replace(/[аоуы]/g, (c) => (cls === 'ө' && (c === 'а' || c === 'о') ? 'ө' : NUM_FRONT[c])).replace(/ни$/, 'ний').replace(/ыг$/, 'ийг')
+  }
+  return fixed === suf ? null : m[1] + m[2] + fixed
+}
+
 export function check(text, ignore = []) {
   const t0 = Date.now()
   const ignoreSet = new Set(ignore.map((w) => w.toLowerCase()))
@@ -597,7 +625,11 @@ export function check(text, ignore = []) {
       if (fix) issues.push({ start, end, word, type: 'spelling', message: 'Асуух сул үг', suggestions: [matchCase(word, fix)] })
       continue
     }
-    if (/\d/.test(word)) continue // 1990-ээд, 5-нд, 2-р
+    if (/\d/.test(word)) { // 1990-ээд, 5-нд, 2-р: зөвхөн эгшиг зохицоог шалгана (1-ны→1-ний)
+      const nf = numSuffixFix(word)
+      if (nf) issues.push({ start, end, word, type: 'spelling', message: 'Тоонд залгасан нөхцөлийн эгшиг зохицоогүй', suggestions: [nf] })
+      continue
+    }
     if (!CYR.test(word)) continue // латин үг
 
     if (LAT.test(word)) {
