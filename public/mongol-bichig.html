@@ -25,7 +25,7 @@
   .dir button { font: inherit; font-size: 14px; border: 0; background: transparent; color: var(--muted); padding: 7px 13px; border-radius: 8px; cursor: pointer; }
   .dir button.on { background: var(--accent); color: #fff; }
   .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
-  @media (max-width: 860px) { .panes { grid-template-columns: 1fr; } }
+  @media (max-width: 860px) { .panes { grid-template-columns: 1fr; } .pane { min-height: 0; } .pane textarea { height: 200px; flex: none; } .out.mb { height: 340px; } .dir button { font-size: 13px; padding: 7px 9px; } }
   .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 420px; overflow: hidden; }
   .pane-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 13.5px; color: var(--muted); }
   .pane-head b { color: var(--ink); font-weight: 600; }
@@ -84,6 +84,7 @@
 const $ = (id) => document.getElementById(id)
 const src = $('src'), out = $('out')
 let dir = 'mongol', timer = null, reqId = 0, last = ''
+const isMB = (t) => /[\u1820-\u18AF\uE234-\uE34F]/.test(t), isCyr = (t) => /[а-яөүё]/i.test(t)
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const SAMPLE = { mongol: 'Монгол Улсын нийслэл Улаанбаатар хотод олон хүн амьдардаг. Би номоо уншиж байна. Та юу хийж байгаа вэ?',
   cyrillic: 'ᠮᠣᠩᠭᠣᠯ ᠤᠯᠤᠰ ᠤᠨ ᠨᠡᠢᠰᠯᠡᠯ ᠤᠯᠠᠭᠠᠨᠪᠠᠭᠠᠲᠤᠷ ᠬᠣᠲᠠ ᠳᠤ ᠣᠯᠠᠨ ᠬᠦᠮᠦᠨ ᠠᠮᠢᠳᠤᠷᠠᠳᠠᠭ᠃' }
@@ -98,8 +99,9 @@ function setDir(d, keep) {
   if (!keep) { src.value = last && /[ᠠ-᢯]/.test(last) === (d === 'cyrillic') ? last : ''; }
   run()
 }
-$('toM').onclick = () => { const o = out.textContent; setDir('mongol', true); if (/[а-яөү]/i.test(o) && !src.value.trim()) src.value = o; run() }
-$('toC').onclick = () => { const o = out.dataset.text || ''; setDir('cyrillic', true); if (o) src.value = o; run() }
+// Чиглэл солиход өмнөх үр дүн шинэ оролт болно (хоёр тийш шалгахад хялбар)
+$('toM').onclick = () => { if (dir === 'mongol') return; const o = out.dataset.text || ''; src.value = isCyr(o) ? o : ''; setDir('mongol', true) }
+$('toC').onclick = () => { if (dir === 'cyrillic') return; const o = out.dataset.text || ''; src.value = isMB(o) ? o : ''; setDir('cyrillic', true) }
 $('sampleBtn').onclick = () => { src.value = SAMPLE[dir]; run() }
 $('clearBtn').onclick = () => { src.value = ''; run(); src.focus() }
 $('copyBtn').onclick = async () => {
@@ -108,7 +110,6 @@ $('copyBtn').onclick = async () => {
 }
 src.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 350) })
 
-const isMB = (t) => /[\u1820-\u18AF\uE234-\uE34F]/.test(t), isCyr = (t) => /[а-яөүё]/i.test(t)
 async function run() {
   const text = src.value
   last = text
