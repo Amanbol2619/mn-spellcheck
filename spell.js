@@ -664,7 +664,7 @@ function translit(word) {
   return res
 }
 // Object.create(null): 'constructor' зэрэг англи үг прототипийн шинжтэй давхцахгүй
-const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', bvl: 'бол', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд' })
+const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', bvl: 'бол', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд' })
 // Монгол чатад латинаар нь хольж бичдэг техникийн англи үг: хөрвүүлэхгүй, хэл тодорхойлоход тооцохгүй
 const TECH_WORDS = new Set('dark light mode site page link file app web default deploy npm publish commit push email online offline login logout update server api bug code chat online wifi'.split(' '))
 const EN_WORDS = new Set('end data the and is are was were be been to of in on at for with a an i you he she it we they this that these those my your our their me him her us them not but so do does did go no yes ok okay hi hello thanks thank please what when where who why how all can will just get got like love good bad time day new one two from by as or if then than have has had about up out more some any only also very much here there now'.split(' '))
@@ -872,8 +872,18 @@ export function check(text, ignore = [], opts = {}) {
       if (ps.every(Boolean)) issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [ps.join('-')] })
       continue
     }
-    if (latMode && !inUrl(start) && !/^(?:([b-df-hj-np-tv-z])\1{2,}|(?:ha|he|hi|hu|xa|xe|ka|ke){2,}h?)$/i.test(word) && /^[A-Za-zÖöÜü']+$/.test(word) && !TECH_WORDS.has(word.toLowerCase()) && (word.length >= 2 || LAT_PART[word.toLowerCase()]) && !(word.length <= 5 && word === word.toUpperCase() && !(opts.latin === 'force' && !/[a-zöü]/.test(text)))) {
+    if (latMode && !inUrl(start) && !/^(?:([b-df-hj-np-tv-z])\1{2,}|(?:ha|he|hi|hu|xa|xe|ka|ke){2,}h?)$/i.test(word) && /^[A-Za-zÖöÜü']+$/.test(word) && !TECH_WORDS.has(word.toLowerCase()) && (word.length >= 2 || LAT_PART[word.toLowerCase()] || /^[uvü]$/i.test(word)) && !(word.length <= 5 && word === word.toUpperCase() && !(opts.latin === 'force' && !/[a-zöü]/.test(text)))) {
       let lp = LAT_PART[word.toLowerCase()] // l → л, n → нь, ch → ч
+      // sain u, hun uu, chi yu hiij bn v: асуух сул үг өмнөх үгийн (кирилл ч бай) эгшиг зохицлоор уу/үү/юу/юү
+      if (/^(u|uu|v|vv|ü|üü)$/i.test(word)) {
+        const pm = k > 0 && !/\n/.test(text.slice(toks[k - 1].index, start)) ? toks[k - 1][0].toLowerCase() : null
+        const pw = (pm && CYRW.test(pm) ? pm : latPrev)?.toLowerCase()
+        if (pw && /^(уу|үү|юу|юү)$/.test(pw)) lp = null
+        else if (pw) {
+          const h = harmony(pw) ?? (/[өүэ]/.test(pw) ? 'front' : 'back')
+          lp = /[аэиоөуүыяеё][аэиоөуүыйь]$/.test(pw) ? (h === 'back' ? 'юу' : 'юү') : h === 'back' ? 'уу' : 'үү'
+        } else lp = /[vü]/i.test(word) ? 'үү' : 'уу'
+      }
       if (lp && word === word.toUpperCase() && word.length > 1) lp = lp.toUpperCase()
       if (lp) { latPrev = lp.split(' ').pop(); issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [lp] }); continue }
       let r = translit(word)
