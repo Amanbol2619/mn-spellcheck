@@ -6,6 +6,7 @@ const cases = [
   ['email@gmail.com ruu yavuulaarai', 'email@gmail.com руу явуулаарай'], ['covid 19 iin daraa', 'covid 19 ийн дараа'],
   ['naiz mini', 'найз минь'], ['kkk za', 'kkk за'], ['hehe za', 'hehe за'], ['ee tiim', 'ээ тийм'],
   ['ochno sn uu', 'очно сайн уу'], ['Hello how are you', 'Hello how are you'], ['zvgeer', 'зүгээр'],
+  ['сайн u', 'сайн уу'], ['sain u', 'сайн уу'], ['hun u', 'хүн үү'], ['margaash ireh u', 'маргааш ирэх үү'], ['tsai uu', 'цай юу'], ['сайн уу u', 'сайн уу u'], ['sain bainuu', 'сайн байна уу'],
   ['bi chamaig hvleej baina', 'би чамайг хүлээж байна'], ['Сайн уу, bi irlee', 'Сайн уу, би ирлээ'],
 ]
 let ok = 0
