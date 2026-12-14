@@ -1,0 +1,52 @@
+{
+  "name": "mongolian-script",
+  "version": "1.0.0",
+  "description": "Traditional Mongolian script ↔ Cyrillic converter (Mongol bichig, монгол бичиг). Offline, zero dependencies, Node and browsers, TypeScript types.",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "lexicon.js",
+    "freq.js",
+    "LICENSE",
+    "README.md"
+  ],
+  "keywords": [
+    "mongolian-script",
+    "traditional-mongolian",
+    "traditional-mongolian-script",
+    "mongolian traditional script",
+    "mongol-bichig",
+    "mongol bichig",
+    "монгол бичиг",
+    "classical-mongolian",
+    "hudum",
+    "uyghurjin",
+    "mongolian",
+    "cyrillic",
+    "transliteration",
+    "converter",
+    "unicode"
+  ],
+  "author": "Amo <amanbolamo@gmail.com>",
+  "license": "(MIT AND CC-BY-SA-4.0)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Amanbol2619/mn-spellcheck.git",
+    "directory": "packages/mongolian-script"
+  },
+  "homepage": "https://mn-spellcheck.onrender.com/mongol-bichig",
+  "bugs": {
+    "url": "https://github.com/Amanbol2619/mn-spellcheck/issues"
+  }
+}
