@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import crypto from 'node:crypto'
-import { check } from './spell.js'
+import { check, toCyrillic } from './spell.js'
 
 const PUBLIC = fileURLToPath(new URL('./public', import.meta.url))
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -91,6 +91,16 @@ async function api(req, res, url) {
     const src = req.headers['x-client'] === 'zuv-bichig-ext' ? 'ext' : ref && new URL(ref, 'http://x').host === req.headers.host ? 'web' : 'api'
     if (!isBot(req)) count(src, ip, text.length)
     return send(res, 200, { issues, ms: Date.now() - t }, h)
+  }
+  // Латинаас кирилл: POST /api/v1/cyrillic { text, auto? }
+  if (req.method === 'POST' && p === '/api/v1/cyrillic') {
+    const { text, auto } = await readJson(req)
+    if (typeof text !== 'string') return send(res, 400, { error: 'text шаардлагатай' }, h)
+    if (text.length > 50000) return send(res, 413, { error: 'Текст хэт урт (50,000 тэмдэгтээс ихгүй)' }, h)
+    const t = Date.now()
+    const r = toCyrillic(text, { details: true, auto: auto === true })
+    if (!isBot(req)) count('api', ip, text.length)
+    return send(res, 200, { ...r, ms: Date.now() - t }, h)
   }
   // Нэг үгийн шалгалт: GET /api/v1/suggest?word=мунгу
   if (req.method === 'GET' && p === '/api/v1/suggest') {

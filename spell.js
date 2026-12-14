@@ -34,6 +34,14 @@ const CTX_T = +(process.env.CTX_T ?? 30), CTX_E = +(process.env.CTX_E ?? 20), CT
 let FREQ_TOTAL = 0
 // Хоёр хувилбар хоёулаа түгээмэл, контекст нь ялгаж чаддаггүй: ба/бай, үнэ/үнээ, уг/үг
 const CTX_SKIP = new Set(['ба', 'үнэ', 'сар', 'уг', 'дан', 'өрийн', 'өртэй', 'өр', 'ажилла'])
+// Хөрш үгстэй (p, n) хэр зохицох оноо: contextAlt-тай ижил томьёо
+function ctxScore(x, p, n) {
+  if (!FREQ_TOTAL) for (const v of FREQ.values()) FREQ_TOTAL += v
+  const pr = (c) => (c === '<s>' || c === '</s>' ? 0.06 : (FREQ.get(c) ?? 0) / FREQ_TOTAL)
+  const u = CTX.get('U ' + x) ?? 0
+  const l = CTX.get('L ' + p + ' ' + x), r = CTX.get('R ' + x + ' ' + n)
+  return { s: Math.log(l ?? Math.max(CTX_S, u * pr(p))) + Math.log(r ?? Math.max(CTX_S, u * pr(n))) - Math.log(u + 1), e: (l ?? 0) + (r ?? 0) }
+}
 function contextAlt(w, p, n) {
   const alts = CTX_SKIP.has(w) ? null : PAIRS.get(w)
   if (!alts) return null
@@ -573,7 +581,7 @@ const CYR = /[А-Яа-яЁёӨөҮү]/
 const TR_RULES = [
   ['shch', ['щ']], ['kh', ['х']], ['ch', ['ч']], ['sh', ['ш']], ['ts', ['ц']], ['zh', ['ж']], ['tz', ['ц']],
   ['ya', ['я', 'яа', ['иа', 0.3]]], ['yu', ['ю', 'юу', ['ү', 0.3]]], ['yo', ['ё', 'ё']], ['ye', ['е', 'ыэ']], ['ia', ['я', 'иа']], ['iu', ['ю', 'иу']], ['io', ['ё']],
-  ['ai', ['ай', 'аи']], ['ei', ['эй', 'эи']], ['oi', ['ой', 'өй']], ['ui', ['уй', 'үй', 'үи']], ['ii', ['ий', 'ы', 'ии']], ['yi', ['ый', 'ий']],
+  ['ey', ['эй', ['эе', 0.5]]], ['oy', ['ой', ['оё', 0.5]]], ['ai', ['ай', 'аи']], ['ei', ['эй', 'эи']], ['oi', ['ой', 'өй']], ['ui', ['уй', 'үй', 'үи']], ['ii', ['ий', 'ы', 'ии', ['ъя', 0.4], ['ье', 0.4]]], ['yi', ['ый', 'ий']],
   ['a', ['а']], ['b', ['б']], ['v', ['в']], ['w', ['в', ['ү', 0.5]]], ['g', ['г']], ['d', ['д']], ['e', ['э', 'е', ['ө', 0.3]]], ['z', ['з']], ['j', ['ж']],
   ['i', ['и', 'ы', 'й']], ['y', ['й', 'ы', ['ү', 0.3], ['у', 0.2], ['я', 0.5]]], ['k', ['к', ['х', 0.5]]], ['l', ['л']], ['m', ['м']], ['n', ['н']], ['o', ['о', 'ө']],
   ['p', ['п']], ['r', ['р']], ['s', ['с']], ['t', ['т']], ['u', ['у', 'ү', ['ө', 0.5]]], ['f', ['ф']], ['h', ['х']], ['c', ['ц', 'ч', ['с', 0.5]]],
@@ -624,7 +632,7 @@ function translit(word) {
   trCache.set(lw, res)
   return res
 }
-const LAT_PART = { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', ym: 'юм' }
+const LAT_PART = { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', ym: 'юм', ni: 'нь' }
 const EN_WORDS = new Set('end data the and is are was were be been to of in on at for with a an i you he she it we they this that these those my your our their me him her us them not but so do does did go no yes ok okay hi hello thanks thank please what when where who why how all can will just get got like love good bad time day new one two from by as or if then than have has had about up out more some any only also very much here there now'.split(' '))
 const LAT = /[A-Za-z]/
 const WORD_RE = /[А-Яа-яЁёӨөҮүA-Za-z0-9]+(?:[-‑][А-Яа-яЁёӨөҮүA-Za-z0-9]+)*/g
@@ -736,7 +744,7 @@ function numSuffixFix(word) {
   return fixed === suf ? null : m[1] + m[2] + fixed
 }
 
-export function check(text, ignore = []) {
+export function check(text, ignore = [], opts = {}) {
   const t0 = Date.now()
   const ignoreSet = new Set(ignore.map((w) => w.toLowerCase()))
   const issues = []
@@ -760,7 +768,8 @@ export function check(text, ignore = []) {
       if (EN_WORDS.has(w.toLowerCase()) && !(r && r.freq >= 3000)) { en++; continue } // on → он, am → ам
       if (r && r.freq >= 100) hit++
     }
-    latMode = hit >= 2 && hit >= 0.6 * lat && en <= 0.2 * lat
+    // opts.latin: 'auto' (өгүүлбэрийн ихэнх нь латин монгол бол), 'force' (үргэлж хөрвүүлэх), 'off'
+    latMode = opts.latin === 'force' || (opts.latin !== 'off' && hit >= 2 && hit >= 0.6 * lat && en <= 0.2 * lat)
   }
   let ruMode = false
   if (!/[өүӨҮ]/.test(text)) {
@@ -795,19 +804,30 @@ export function check(text, ignore = []) {
       if (nf) issues.push({ start, end, word, type: 'spelling', message: 'Тоонд залгасан нөхцөлийн эгшиг зохицоогүй', suggestions: [nf] })
       continue
     }
-    if (latMode && /^[A-Za-z']+$/.test(word) && (word.length >= 2 || LAT_PART[word.toLowerCase()]) && !(word.length <= 5 && word === word.toUpperCase())) {
-      const lp = LAT_PART[word.toLowerCase()] // l → л, n → нь, ch → ч
+    // USB-g → USB-г, NASA-d → NASA-д: товчлол хэвээр, нөхцөлийг кирилл болгоно
+    const am = latMode && word.match(/^([A-Z0-9]{2,})[-‑]([a-z]{1,5})$/)
+    if (am) {
+      const sf = { g: 'г', d: 'д', iin: 'ийн', in: 'ын', iig: 'ийг', ig: 'ыг', aas: 'аас', ees: 'ээс', oos: 'оос', tai: 'тай', tei: 'тэй', toi: 'той', ruu: 'руу', luu: 'луу', ad: 'ад', ed: 'эд', od: 'од', aar: 'аар', eer: 'ээр', oor: 'оор', iihan: 'ийхан' }[am[2]]
+      if (sf) issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [am[1] + word[am[1].length] + sf] })
+      continue
+    }
+    if (latMode && /^[A-Za-z']+$/.test(word) && (word.length >= 2 || LAT_PART[word.toLowerCase()]) && !(word.length <= 5 && word === word.toUpperCase() && !(opts.latin === 'force' && !/[a-z]/.test(text)))) {
+      let lp = LAT_PART[word.toLowerCase()] // l → л, n → нь, ch → ч
+      if (lp && word === word.toUpperCase() && word.length > 1) lp = lp.toUpperCase()
       if (lp) { latPrev = lp.split(' ').pop(); issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [lp] }); continue }
       const r = translit(word)
-      if (r) {
+      // force горимд ч англи үгийг (hello, the) хөндөхгүй
+      if (r && !(EN_WORDS.has(word.toLowerCase()) && r.freq < 3000)) {
+        let ws = r.words
         // hun uu → хүн үү: асуух сул үгийг өмнөх үгийн эгшиг зохицлоор
-        if (latPrev && QPART.has(r.words[0])) {
-          const fx = particleFix(latPrev, r.words[0], '?')
-          if (fx) r.words = [fx, ...r.words.filter((x) => x !== fx)]
+        if (latPrev && QPART.has(ws[0])) {
+          // зөвхөн и-тэй үгийн ард үү (хийх үү, бичих үү)
+          const fx = harmony(latPrev) ? particleFix(latPrev, ws[0], '?') : ws[0] === 'уу' && !/[аэиоөуүыяеё][аэиоөуүыйь]$/.test(latPrev) ? 'үү' : null
+          if (fx) ws = [fx, ...ws.filter((x) => x !== fx)]
         }
-        latPrev = r.words[0].toLowerCase()
-        const cap = (w) => (word[0] !== word[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w)
-        issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: r.words.map(cap) })
+        latPrev = ws[0].toLowerCase()
+        const cap = (w) => (word.length > 1 && word === word.toUpperCase() ? w.toUpperCase() : word[0] !== word[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w)
+        issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: ws.map(cap) })
       }
       continue
     }
@@ -956,6 +976,24 @@ export function check(text, ignore = []) {
     }
     issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: sugs })
   }
+  // Латинаас хөрвүүлсэн хоёрдмол үгийг (bus → бус/бүс, ug → уг/үг) хөрш үгсээр нь сонгоно: нэг бүс авмаар
+  if (latMode) {
+    const latAt = new Map(issues.filter((i) => i.type === 'latin').map((i) => [i.start, i]))
+    const form = (t) => (latAt.get(t.index)?.suggestions[0] ?? t[0]).toLowerCase()
+    toks.forEach((t, k) => {
+      const li = latAt.get(t.index)
+      if (!li || li.suggestions.length < 2 || li.suggestions[0].includes(' ')) return
+      const cands = li.suggestions.slice(0, 3)
+      if (!cands.every((c) => CTX.has('U ' + c.toLowerCase()))) return
+      const gap = (a, b) => /[.!?\n]/.test(text.slice(a.index + a[0].length, b.index))
+      const p = k && !gap(toks[k - 1], t) ? form(toks[k - 1]) : '<s>'
+      const n = k + 1 < toks.length && !gap(t, toks[k + 1]) ? form(toks[k + 1]) : '</s>'
+      const sc = cands.map((c) => ctxScore(c.toLowerCase(), p, n))
+      let b = 0
+      for (let j = 1; j < sc.length; j++) if (sc[j].e >= 3 && sc[j].s >= sc[0].s + Math.log(3) && sc[j].s > sc[b].s) b = j
+      if (b) li.suggestions = [cands[b], ...li.suggestions.filter((x) => x !== cands[b])]
+    })
+  }
   // Нэг текстэд хэд хэдэн удаа ижил бичигдсэн нэр (Уайтхид, Жуффре/Жуффрегийн/Жуффретэй) санаатай бичлэг тул тэмдэглэхгүй
   const caps = toks.filter((t) => CYR.test(t[0]) && !LAT.test(t[0]) && t[0][0] !== t[0][0].toLowerCase()).map((t) => [t.index, t[0].toLowerCase()])
   const pre = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i }
@@ -971,11 +1009,15 @@ export function check(text, ignore = []) {
 
 // Латинаар бичсэн монгол текстийг кирилл болгоно: toCyrillic('sain baina uu') → 'сайн байна уу'
 // Англи үг, нэр, товчлол хэвээр үлдэнэ. Хөрвүүлэх үг олдохгүй бол текстийг өөрчлөхгүй
-export function toCyrillic(text) {
+// opts.auto: true бол текстийн ихэнх нь латин монгол биш үед (англи текст) хөндөхгүй.
+// opts.details: true бол { text, words: [{ start, end, word, to, alternatives }] } буцаана
+export function toCyrillic(text, opts = {}) {
+  const conv = check(text, [], { latin: opts.auto ? 'auto' : 'force' })
+    .filter((i) => i.type === 'latin' && i.message.startsWith('Латинаар') && i.suggestions[0])
   let out = text
-  const conv = check(text).filter((i) => i.type === 'latin' && i.message.startsWith('Латинаар') && i.suggestions[0])
-  for (const i of conv.sort((a, b) => b.start - a.start)) out = out.slice(0, i.start) + i.suggestions[0] + out.slice(i.end)
-  return out
+  for (const i of [...conv].sort((a, b) => b.start - a.start)) out = out.slice(0, i.start) + i.suggestions[0] + out.slice(i.end)
+  if (!opts.details) return out
+  return { text: out, words: conv.map((i) => ({ start: i.start, end: i.end, word: i.word, to: i.suggestions[0], alternatives: i.suggestions.slice(1) })) }
 }
 
 export { suggest, spell, wdist }

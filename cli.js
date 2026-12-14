@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// mongolian-spellcheck [--json] [файл | "текст"]   (аргументгүй бол stdin-ээс уншина)
+// mongolian-spellcheck [--json | --cyrillic] [файл | "текст"]   (аргументгүй бол stdin-ээс уншина)
 import fs from 'node:fs'
-import { check } from './spell.js'
+import { check, toCyrillic } from './spell.js'
 
 const args = process.argv.slice(2)
 const json = args.includes('--json')
-const rest = args.filter((a) => a !== '--json')
+const cyr = args.includes('--cyrillic') || args.includes('-c')
+const rest = args.filter((a) => !['--json', '--cyrillic', '-c'].includes(a))
 
 if (rest.includes('-h') || rest.includes('--help')) {
   console.log(`Монгол хэлний зөв бичгийн шалгагч
@@ -13,7 +14,9 @@ if (rest.includes('-h') || rest.includes('--help')) {
   mongolian-spellcheck "Өнөдөр би сургуль руу явлаа"
   mongolian-spellcheck file.txt
   cat file.txt | mongolian-spellcheck
-  --json   үр дүнг JSON-оор хэвлэх`)
+  --json       үр дүнг JSON-оор хэвлэх
+  --cyrillic   латинаар бичсэнийг кирилл болгож хэвлэх (-c)
+               mongolian-spellcheck -c "sain baina uu"  →  сайн байна уу`)
   process.exit(0)
 }
 
@@ -21,6 +24,11 @@ let text
 if (rest.length === 1 && fs.existsSync(rest[0])) text = fs.readFileSync(rest[0], 'utf8')
 else if (rest.length) text = rest.join(' ')
 else text = fs.readFileSync(0, 'utf8')
+
+if (cyr) {
+  process.stdout.write(toCyrillic(text) + (text.endsWith('\n') ? '' : '\n'))
+  process.exit(0)
+}
 
 const issues = check(text)
 if (json) {
