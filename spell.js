@@ -65,7 +65,7 @@ const ALPHABET = 'абвгдеёжзийклмноөпрстуүфхцчшщъы
 const VOWELS = new Set('аэиоөуүеёюяы')
 
 // Ихэвчлэн андуурдаг хос (орос гараар бичих, дуудлагаас)
-const CONFUSE_PAIRS = ['оө', 'уү', 'её', 'иы', 'ий', 'йы', 'ьъ', 'эе', 'шщ', 'кх']
+const CONFUSE_PAIRS = ['оө', 'уү', 'её', 'иы', 'ий', 'йы', 'ьъ', 'эе', 'шщ', 'кх', 'дт']
 const confuse = new Set()
 for (const [a, b] of CONFUSE_PAIRS) { confuse.add(a + b); confuse.add(b + a) }
 
@@ -240,6 +240,10 @@ const SUFFIX_RULES = [
   [/өөрөй$/, 'өөрэй', SUFFIX_RATIO],
   // давхар олон тоо: охидууд→охид
   [/ид(ууд|үүд)$/, 'ид', SUFFIX_RATIO],
+  // гийгүүлэгчээр төгссөн үгийн илэрхий бус н: нэрний→нэрийн, номны→номын
+  [/([^аэиоөуүыйьнг])ний$/, '$1ийн'], [/([^аэиоөуүыйьнг])ны$/, '$1ын'],
+  // ь-ээр төгссөн үг + л-тэй дагавар: хуваарьлах→хуваарилах, сургаальласан→сургаалиласан
+  [/ьл([аэоө])/, 'ил$1'],
   // гийгүүлэгчээр эхэлсэн нөхцөлийн өмнө эгшиг шилжинэ: эхлэнэ→эхэлнэ, батласан→баталсан, мэдрэнэ→мэдэрнэ
   [VSHIFT, '$1$3$2$4'], [VSHIFT, '$1и$2$4'], [VSHIFT_V, '$1$3$2б$4'], [VSHIFT_V, '$1и$2б$4'],
   // л, р, м, н-ийн ард -бал/-бэл: хэлвэл→хэлбэл, тулвал→тулбал
@@ -406,10 +410,11 @@ function suggest(word, fast = false) {
   for (const v of cheapEdits(lower)) if (spell(v)) add(v)
   for (const v of edits1(lower)) if (FREQ.has(v)) add(v)
   // Дагаварын түгээмэл алдаа (андуурсан үсэгтэй хамт)
+  let ruleHit = false
   for (const [re, rep] of SUFFIX_RULES) {
     if (!re.test(lower)) continue
     const base = lower.replace(re, rep)
-    for (const v of [base, ...confusionVariants(base)]) if (spell(v)) add(v, v === base ? -0.6 : -0.3)
+    for (const v of [base, ...confusionVariants(base)]) if (spell(v)) { add(v, v === base ? -0.6 : -0.3); if (v === base) ruleHit = true }
   }
   // Асуух сул үгийг нийлүүлж бичсэн: байнуу→байна уу, сайнуу→сайн уу, юмуу→юм уу
   // Сул үгийг нийлүүлж бичсэн: гэрлүү→гэр лүү, найзруугаа→найз руугаа, яагаадч→яагаад ч, мэдэхгүйээ→мэдэхгүй ээ
@@ -426,7 +431,7 @@ function suggest(word, fast = false) {
   }
   // Хоёр үгийг нийлүүлж бичсэн: сайнбайна→сайн байна. Хоёр хэсэг хоёулаа түгээмэл байх ёстой,
   // мөн ойрын нэг үгийн засвар олдоогүй үед л
-  const nearSingle = swapHits.length > 0 || [...cands.keys()].some((c) => !c.includes(' ') && wdist(lower, c.toLowerCase()) <= 0.6)
+  const nearSingle = swapHits.length > 0 || ruleHit || [...cands.keys()].some((c) => !c.includes(' ') && wdist(lower, c.toLowerCase()) <= 0.6)
   if (lower.length >= 6 && !nearSingle) {
     let bestSplit = null, bestF = 0
     for (let i = 2; i <= lower.length - 2; i++) {
