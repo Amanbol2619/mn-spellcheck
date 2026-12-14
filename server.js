@@ -25,11 +25,11 @@ const tally = new Map() // "type\tword\tsuggestion" → тоо
 // (зочныг ялгахдаа IP-г санамсаргүй давстай hash болгож, зөвхөн тоог нь авна). Цаг тутам логт бичнэ.
 const SALT = crypto.randomBytes(16).toString('hex')
 const day = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10) // Улаанбаатарын цаг
-const newUsage = () => ({ day: day(), pages: 0, web: 0, api: 0, suggest: 0, chars: 0, visitors: new Set() })
+const newUsage = () => ({ day: day(), pages: 0, web: 0, api: 0, ext: 0, suggest: 0, chars: 0, visitors: new Set() })
 let usage = newUsage()
-const total = { since: new Date().toISOString(), pages: 0, web: 0, api: 0, suggest: 0, chars: 0 }
+const total = { since: new Date().toISOString(), pages: 0, web: 0, api: 0, ext: 0, suggest: 0, chars: 0 }
 let usageDirty = false
-const usageJson = (u) => ({ day: u.day, pages: u.pages, checks_web: u.web, checks_api: u.api, suggest: u.suggest, chars: u.chars, visitors: u.visitors.size })
+const usageJson = (u) => ({ day: u.day, pages: u.pages, checks_web: u.web, checks_api: u.api, checks_ext: u.ext, suggest: u.suggest, chars: u.chars, visitors: u.visitors.size })
 function logUsage() {
   if (usageDirty) console.log('usage ' + JSON.stringify(usageJson(usage)))
   usageDirty = false
@@ -72,7 +72,7 @@ const cleanIgnore = (ignore) => (Array.isArray(ignore) ? ignore.slice(0, 5000).f
 
 async function api(req, res, url) {
   const ip = clientIp(req)
-  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' }
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Client' }
   if (req.method === 'OPTIONS') return send(res, 204, '', cors)
   const n = (hits.get(ip) ?? 0) + 1
   hits.set(ip, n)
@@ -88,7 +88,8 @@ async function api(req, res, url) {
     const issues = check(text, cleanIgnore(ignore))
     // Манай вэб хуудаснаас уу, гаднаас API-аар уу
     const ref = req.headers.referer ?? ''
-    if (!isBot(req)) count(ref && new URL(ref, 'http://x').host === req.headers.host ? 'web' : 'api', ip, text.length)
+    const src = req.headers['x-client'] === 'zuv-bichig-ext' ? 'ext' : ref && new URL(ref, 'http://x').host === req.headers.host ? 'web' : 'api'
+    if (!isBot(req)) count(src, ip, text.length)
     return send(res, 200, { issues, ms: Date.now() - t }, h)
   }
   // Нэг үгийн шалгалт: GET /api/v1/suggest?word=мунгу
@@ -130,7 +131,7 @@ async function api(req, res, url) {
   }
   if (p === '/api/health') return send(res, 200, { ok: true }, h)
   // Хэрэглээний нэгтгэл (зөвхөн тоо): өнөөдөр ба сервер ассанаас хойш
-  if (req.method === 'GET' && p === '/api/v1/stats') return send(res, 200, { today: usageJson(usage), since_start: { since: total.since, pages: total.pages, checks_web: total.web, checks_api: total.api, suggest: total.suggest, chars: total.chars } }, h)
+  if (req.method === 'GET' && p === '/api/v1/stats') return send(res, 200, { today: usageJson(usage), since_start: { since: total.since, pages: total.pages, checks_web: total.web, checks_api: total.api, checks_ext: total.ext, suggest: total.suggest, chars: total.chars } }, h)
   return send(res, 404, { error: 'not found' }, h)
 }
 
