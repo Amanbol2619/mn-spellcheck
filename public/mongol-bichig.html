@@ -108,9 +108,13 @@ $('copyBtn').onclick = async () => {
 }
 src.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 350) })
 
+const isMB = (t) => /[\u1820-\u18AF\uE234-\uE34F]/.test(t), isCyr = (t) => /[а-яөүё]/i.test(t)
 async function run() {
   const text = src.value
   last = text
+  // Буулгасан текстийн бичгээр чиглэлийг автоматаар солино
+  if (dir === 'mongol' && isMB(text) && !isCyr(text)) return setDir('cyrillic', true)
+  if (dir === 'cyrillic' && isCyr(text) && !isMB(text)) return setDir('mongol', true)
   if (!text.trim()) { out.innerHTML = '<span class="empty">Хөрвүүлсэн текст энд гарна.</span>'; out.dataset.text = ''; $('sum').textContent = ''; $('timing').textContent = ''; return }
   const id = ++reqId
   try {
