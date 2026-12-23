@@ -609,6 +609,7 @@ const CYR = /[А-Яа-яЁёӨөҮү]/
 // Латин үсэг бүрийн боломжит кирилл хувилбарыг үүсгээд, бодит текстэд хамгийн түгээмэл үгийг сонгоно
 const TR_RULES = [
   ['shch', ['щ']], ['kh', ['х']], ['ch', ['ч']], ['sh', ['ш']], ['ts', ['ц']], ['zh', ['ж']], ['tz', ['ц']],
+  ['eyee', [['ье', 0.8], ['ъе', 0.5], ['еэ', 0.3]]], ['ayaa', [['ъя', 0.8], ['ья', 0.5], ['аяа', 0.8]]], ['yaa', ['яа', ['ъя', 0.8], ['ья', 0.4]]], ['oyoo', [['ъё', 0.8], ['оёо', 0.8]]],
   ['ya', ['я', 'яа', ['иа', 0.3]]], ['yu', ['ю', 'юу', ['ү', 0.3]]], ['yo', ['ё', 'ё']], ['ye', ['е', 'ыэ']], ['ia', ['я', 'иа']], ['iu', ['ю', 'иу']], ['io', ['ё']],
   ['ey', ['эй', ['эе', 0.5]]], ['oy', ['ой', ['оё', 0.5]]], ['ai', ['ай', 'аи']], ['ei', ['эй', 'эи']], ['oi', ['ой', 'өй']], ['ui', ['уй', 'үй', 'үи']], ['ii', ['ий', 'ы', 'ии', ['ъя', 0.4], ['ье', 0.4], ['ья', 0.4], ['эе', 0.4], ['ъё', 0.3]]], ['iyo', [['ъё', 0.6], ['ьё', 0.6]]], ['iya', [['ъя', 0.6], ['ья', 0.6]]], ['iye', [['ье', 0.6], ['ъе', 0.5]]], ['ie', [['ье', 0.5], ['эе', 0.5], ['ие', 0.5]]], ['yi', ['ый', 'ий']],
   ['a', ['а']], ['b', ['б']], ['v', ['в', ['ү', 0.5]]], ['w', ['в', ['ү', 0.5]]], ['g', ['г']], ['d', ['д']], ['e', ['э', 'е', ['ө', 0.3]]], ['z', ['з']], ['j', ['ж']],
@@ -693,9 +694,16 @@ function translit(word) {
   return res
 }
 // Object.create(null): 'constructor' зэрэг англи үг прототипийн шинжтэй давхцахгүй
-const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', bvl: 'бол', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд' })
+const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', bvl: 'бол', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд',
+  sh: 'шүү', shd: 'шүү дээ', shde: 'шүү дээ', shdee: 'шүү дээ', shvvde: 'шүү дээ', shvvdee: 'шүү дээ', bnshd: 'байна шүү дээ', bnshde: 'байна шүү дээ', bnashd: 'байна шүү дээ', bnashde: 'байна шүү дээ', bnashdee: 'байна шүү дээ',
+  bizde: 'биз дээ', bizdee: 'биз дээ', bnda: 'байна даа', bndaa: 'байна даа', bnle: 'байна лээ', bnlee: 'байна лээ', ymda: 'юм даа', yumda: 'юм даа', ymaa: 'юм аа', ymbn: 'юм байна', ymbna: 'юм байна', yumbna: 'юм байна',
+  bku: 'байхгүй', bhku: 'байхгүй', bhgu: 'байхгүй', bhgui: 'байхгүй', tgd: 'тэгээд', tgeed: 'тэгээд', nz: 'найз', koffe: 'кофе' })
+// "10 min", "3 kg": тооны ард хэмжих нэгж
+const LAT_UNIT = Object.assign(Object.create(null), { min: 'мин', sek: 'сек', kg: 'кг', gr: 'гр', km: 'км', sm: 'см', tug: 'төг', say: 'сая' })
+// passwordoo → password-оо: латинаар үлдээх үгэнд залгасан нөхцөл
+const TECH_SUF = /^([a-z]{4,}?)(iin|iig|aas|ees|oos|aar|eer|oor|aa|ee|oo|tai|tei|toi)$/
 // Монгол чатад латинаар нь хольж бичдэг техникийн англи үг: хөрвүүлэхгүй, хэл тодорхойлоход тооцохгүй
-const TECH_WORDS = new Set('dark light mode site page link file app web default deploy npm publish commit push email online offline login logout update server api bug code chat online wifi nike adidas puma apple huawei toyota lexus prius bmw kfc youtube zoom tiktok instagram insta telegram messenger gmail google facebook fb netflix spotify discord whatsapp viber twitter iphone android samsung windows excel word pdf usb wifi bluetooth link lol omg brb btw idk wtf thx ty pls plz gg np ig dm'.split(' '))
+const TECH_WORDS = new Set('dark light mode site page link file app web default deploy npm publish commit push email online offline login logout update server api bug code chat online wifi nike adidas puma apple huawei toyota lexus prius bmw kfc youtube zoom tiktok instagram insta telegram messenger gmail google facebook fb netflix spotify discord whatsapp viber twitter iphone android samsung windows excel word pdf usb wifi password account screenshot story post comment inbox profile bluetooth link lol omg brb btw idk wtf thx ty pls plz gg np ig dm'.split(' '))
 const EN_WORDS = new Set('end data the and is are was were be been to of in on at for with a an i you he she it we they this that these those my your our their me him her us them not but so do does did go no yes ok okay hi hello thanks thank please what when where who why how all can will just get got like love good bad time day new one two from by as or if then than have has had about up out more some any only also very much here there now'.split(' '))
 // Толины зураастай нэрийн латин түлхүүр: Улаан-Үд → ulaan-ud
 const CYR2LAT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya', ө: 'o', ү: 'u' }
@@ -932,6 +940,14 @@ export function check(text, ignore = [], opts = {}) {
           lp = /[аэиоөуүыяеё][аэиоөуүыйь]$/.test(pw) ? (h === 'back' ? 'юу' : 'юү') : h === 'back' ? 'уу' : 'үү'
         } else lp = /[vü]/i.test(word) ? 'үү' : 'уу'
       }
+      if (k > 0 && /^\d+$/.test(toks[k - 1][0]) && /^ ?$/.test(text.slice(toks[k - 1].index + toks[k - 1][0].length, start)) && LAT_UNIT[word.toLowerCase()]) lp = LAT_UNIT[word.toLowerCase()]
+      const ts = !lp && word.toLowerCase().match(TECH_SUF)
+      if (ts && TECH_WORDS.has(ts[1]) && !((translit(word)?.freq ?? 0) >= 100)) {
+        const suf = latLiteral(ts[2])
+        latPrev = suf
+        issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [word.slice(0, ts[1].length) + '-' + suf] })
+        continue
+      }
       if (lp && word === word.toUpperCase() && word.length > 1) lp = lp.toUpperCase()
       if (lp) { latPrev = lp.split(' ').pop(); issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [lp] }); continue }
       let r = translit(word)
@@ -948,13 +964,28 @@ export function check(text, ignore = [], opts = {}) {
         }
       }
       // bolhgui, bolkhgui → болохгүй: -хгүй-н өмнөх эгшгийг чатад орхидог
-      const hm = !r && word.match(/^([a-zöü]+?[^aeiouyöü])(kh|h)(gui|gvi|guy|gu|güi)$/i)
+      const hm = !r && word.match(/^([a-zöü]+?[^aeiouyöü])(?:(?:kh|h)(?:gui|gvi|guy|gu|güi)|k(?:u|uu|ui|v|vv))$/i)
       if (hm) {
         for (const v of ['o', 'a', 'e', 'u', 'ö', 'i']) { const t = translit(hm[1] + v + 'hgui'); if (t && t.freq >= 50 && (!r || t.freq > r.freq)) r = t }
       }
+      // irehve → ирэх вэ: асуух "вэ"-г наалдуулж бичсэн
+      const vm = word.match(/^([A-Za-zÖöÜü]{3,}?)([vbw]e)$/)
+      if (vm) {
+        const rs = translit(vm[1])
+        if (rs && rs.freq >= 300 && !rs.words[0].includes(' ') && (!r || r.freq * 20 < rs.freq)) r = { words: [rs.words[0] + (/[мнв]$/.test(rs.words[0]) ? ' бэ' : ' вэ')], freq: rs.freq }
+      }
+      // ajiliin → ажлын: гээгдэх эгшгийг үлдээж бичсэн
+      if (!r && word.length >= 6) for (let j = 2; j < word.length - 2; j++) {
+        if (!/[aeiouöü]/i.test(word[j]) || /[aeiouyöü]/i.test(word[j - 1] + word[j + 1])) continue
+        const t = translit(word.slice(0, j) + word.slice(j + 1))
+        if (t && t.freq >= 200 && (!r || t.freq > r.freq)) r = t
+      }
       const gm = !r && word.match(/^([A-Za-zÖöÜü]{3,}?)(uu|u|üü|ü)$/)
       if (gm) {
-        const rs = translit(gm[1])
+        let rs = translit(gm[1])
+        // irhuu, yavhuu → ирэх үү, явах уу: -х-ийн өмнөх эгшиг орхигдсон
+        const xm = !rs && gm[1].match(/^(.*[^aeiouyöü])(h|kh)$/i)
+        if (xm) for (const v of ['a', 'e', 'o', 'i']) { const t = translit(xm[1] + v + 'h'); if (t && t.freq >= 300 && (!rs || t.freq > rs.freq)) rs = t }
         if (rs && rs.freq >= 100 && !rs.words[0].includes(' ')) {
           const st = rs.words[0], h = harmony(st.toLowerCase())
           const pt = /[аэиоөуүыяеё][аэиоөуүыйь]$/.test(st) ? (h === 'back' ? 'юу' : 'юү') : h === 'back' ? 'уу' : 'үү'
