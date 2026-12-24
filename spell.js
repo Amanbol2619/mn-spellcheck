@@ -208,6 +208,7 @@ function extraWord(lw) {
 }
 
 const spellCache = new Map()
+const particleFor = (w) => !/[аоуяёы]/.test(w) ? (/[аэиоөуүыяеё][аэиоөуүый]$/.test(w) ? 'юү' : 'үү') : (/[аэиоөуүыяеё][аэиоөуүый]$/.test(w) ? 'юу' : 'уу')
 function rawSpell(w) {
   let r = spellCache.get(w)
   if (r === undefined) {
@@ -229,6 +230,9 @@ function spell(w) {
   // -тэйгээ: өөртэй зөв бол өөртэйгээ зөв (толинд зарим үгэнд л байдаг)
   const r = w.match(/^(.{2,}т[аэоө]й)(гаа|гээ|гоо|гөө)$/i)
   if (r && r[2][1] === r[1].at(-2) && rawSpell(r[1])) return true
+  // эзэмшигчиддээ: эзэмшигчид зөв бол
+  const pl = w.match(/^(.{3,}гчид)(даа|дээ)$/i)
+  if (pl && rawSpell(pl[1])) return true
   // Үйлдүүлэх хэв -га-: хагарах зөв бол хагаргадаг, хагаргаж зөв (толинд зарим нь л байдаг)
   const c = w.match(/^(.{3,}[лр])г([аэоө])(х|ж|на|нэ|но|нө|даг|дэг|дог|дөг|сан|сэн|сон|сөн|аад|ээд|оод|өөд|ах|эх|ох|өх|в)$/i)
   if (c && (c[3].length < 2 || c[3].includes(c[2]) || !/[аэоө]/.test(c[3])) && rawSpell(c[1] + c[2] + 'х')) return true
@@ -575,6 +579,13 @@ function suggest(word, fast = false) {
     const s = opts.sort((a, b) => FREQ.get(b) - FREQ.get(a))[0]
     if (s) add(s + ' ' + part, -1.5)
   }
+  // болоху → болох уу, явлаашдээ → явлаа шүү дээ, явцгаанбиздээ → … биз дээ, уулзий → уулзъя, харисан → харьсан
+  const q1 = !q && !particleHit && lower.match(/^(.{2,}(?:х|на|нэ|но|нө|сан|сэн|сон|сөн|гаа))[уү]$/)
+  if (q1 && (FREQ.get(q1[1]) ?? 0) >= 300) add(q1[1] + ' ' + particleFor(q1[1]), -1.5)
+  const sd = lower.match(/^(.{3,}?)(шд|шдэ|шдээ|шүүдээ|биздэ|биздээ)$/)
+  if (sd && spell(sd[1]) && (FREQ.get(sd[1]) ?? 0) >= 20) add(sd[1] + (sd[2][0] === 'ш' ? ' шүү дээ' : ' биз дээ'), -1.8)
+  if (/[^аэиоөуүыйь]ий$/.test(lower)) for (const v of ['ъя', 'ъё', 'ье']) if ((FREQ.get(lower.slice(0, -2) + v) ?? 0) >= 5) add(lower.slice(0, -2) + v, -0.9)
+  if (/[^аэиоөуүыйь]и(с[аэо]н|ж$|д[аэо]г)/.test(lower)) { const c = lower.replace(/и(?=с[аэо]н|ж$|д[аэо]г)/, 'ь'); if ((FREQ.get(c) ?? 0) >= 20) add(c, -1.5) }
   // Хоёр үгийг нийлүүлж бичсэн: сайнбайна→сайн байна. Хоёр хэсэг хоёулаа түгээмэл байх ёстой,
   // мөн ойрын нэг үгийн засвар олдоогүй үед л
   const nearSingle = swapHits.length > 0 || ruleHit || [...cands.keys()].some((c) => !c.includes(' ') && wdist(lower, c.toLowerCase()) <= 0.6)
@@ -712,7 +723,7 @@ function translit(word) {
 const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', bvl: 'бол', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд',
   sh: 'шүү', shd: 'шүү дээ', shde: 'шүү дээ', shdee: 'шүү дээ', shvvde: 'шүү дээ', shvvdee: 'шүү дээ', bnshd: 'байна шүү дээ', bnshde: 'байна шүү дээ', bnashd: 'байна шүү дээ', bnashde: 'байна шүү дээ', bnashdee: 'байна шүү дээ',
   bizde: 'биз дээ', bizdee: 'биз дээ', bnda: 'байна даа', bndaa: 'байна даа', bnle: 'байна лээ', bnlee: 'байна лээ', ymda: 'юм даа', yumda: 'юм даа', ymaa: 'юм аа', ymbn: 'юм байна', ymbna: 'юм байна', yumbna: 'юм байна',
-  gsn: 'гэсэн', surguuli: 'сургууль', ogooroi: 'өгөөрэй', hiiy: 'хийе', hiiye: 'хийе', untraastai: 'унтраастай', bolhoor: 'болохоор', bolhoos: 'болохоос', gsen: 'гэсэн', gj: 'гэж', gd: 'гээд', maani: 'маань', bsn: 'байсан', bsan: 'байсан', bj: 'байж', bgad: 'байгаад', bgaad: 'байгаад', bdag: 'байдаг', bh: 'байх', yahve: 'яах вэ', medku: 'мэдэхгүй', medkue: 'мэдэхгүй ээ', chdku: 'чадахгүй', uguye: 'өгье', uguyu: 'өгье', ogyo: 'өгье', bku: 'байхгүй', bhku: 'байхгүй', bhgu: 'байхгүй', bhgui: 'байхгүй', tgd: 'тэгээд', tgeed: 'тэгээд', nz: 'найз', koffe: 'кофе' })
+  gsn: 'гэсэн', surguuli: 'сургууль', bdg: 'байдаг', erul: 'эрүүл', hulslene: 'хөлслөнө', hulsluh: 'хөлслөх', hulslesen: 'хөлсөлсөн', ogooroi: 'өгөөрэй', hiiy: 'хийе', hiiye: 'хийе', untraastai: 'унтраастай', bolhoor: 'болохоор', bolhoos: 'болохоос', gsen: 'гэсэн', gj: 'гэж', gd: 'гээд', maani: 'маань', bsn: 'байсан', bsan: 'байсан', bj: 'байж', bgad: 'байгаад', bgaad: 'байгаад', bdag: 'байдаг', bh: 'байх', yahve: 'яах вэ', medku: 'мэдэхгүй', medkue: 'мэдэхгүй ээ', chdku: 'чадахгүй', uguye: 'өгье', uguyu: 'өгье', ogyo: 'өгье', bku: 'байхгүй', bhku: 'байхгүй', bhgu: 'байхгүй', bhgui: 'байхгүй', tgd: 'тэгээд', tgeed: 'тэгээд', nz: 'найз', koffe: 'кофе' })
 // "10 min", "3 kg": тооны ард хэмжих нэгж
 const LAT_UNIT = Object.assign(Object.create(null), { min: 'мин', sek: 'сек', kg: 'кг', gr: 'гр', km: 'км', sm: 'см', tug: 'төг', say: 'сая' })
 // passwordoo → password-оо: латинаар үлдээх үгэнд залгасан нөхцөл
@@ -733,7 +744,7 @@ const CHAT_ABBR = Object.assign(Object.create(null), {
   'бх': 'байх', 'бхгүй': 'байхгүй', 'бхаа': 'байхаа', 'бдаг': 'байдаг', 'бйна': 'байна', 'бйгаа': 'байгаа',
   'мэдкү': 'мэдэхгүй', 'мэдкүй': 'мэдэхгүй', 'мэдэхгүээ': 'мэдэхгүй ээ',
   'хд': 'хэд', 'сн': 'сайн', 'ок': 'за', 'оки': 'за', 'тгээд': 'тэгээд', 'тгвэл': 'тэгвэл', 'тгэхээр': 'тэгэхээр',
-  'шдээ': 'шүү дээ', 'шд': 'шүү дээ', 'байан': 'байна', 'шдэ': 'шүү дээ', 'ямр': 'ямар', 'юмуу': 'юм уу', 'бгаарай': 'байгаарай', 'бгаач': 'байгаач', 'згр': 'зүгээр', 'зүгр': 'зүгээр', 'хдн': 'хэдэн', 'бж': 'байж', 'бсн': 'байсан',
+  'биздэ': 'биз дээ', 'биздээ': 'биз дээ', 'шдээ': 'шүү дээ', 'шд': 'шүү дээ', 'байан': 'байна', 'шдэ': 'шүү дээ', 'ямр': 'ямар', 'юмуу': 'юм уу', 'бгаарай': 'байгаарай', 'бгаач': 'байгаач', 'згр': 'зүгээр', 'зүгр': 'зүгээр', 'хдн': 'хэдэн', 'бж': 'байж', 'бсн': 'байсан',
 })
 const AFTER_SENT_END = /(^|[.!?…:;"«»(\n]\s*)$/
 
@@ -963,6 +974,9 @@ export function check(text, ignore = [], opts = {}) {
       if (/^hol$/i.test(word) && /^(uu|u|bna|bn|baina|bish|yum|bga|bgaa|yavah|yavna|gazar|zam|уу|байна|биш|юм)$/.test(nx)) lp = 'хол'
       if (/^(kh|h|x)uvi$/i.test(word) && /\d\s*$/.test(text.slice(Math.max(0, m.index - 4), m.index))) lp = 'хувь'
       if (/^nogoo$/i.test(word) && /^(huda|avl|avc|avs|avn|avah|av$|tari|ide|id|shol|ur|zar|худа|ав|тари|ид)/.test(nx)) lp = 'ногоо'
+      if (/^yumaa$/i.test(word) && latPrev && /гүй$/.test(latPrev)) lp = 'юм аа'
+      if (/^bol$/i.test(word) && latPrev && /гүй$/.test(latPrev)) lp = 'бол'
+      if (/^tarsan$/i.test(word) && latPrev && /^(хичээл|ажил|хурал|сургууль|цуглаан|хүмүүс|хүн)$/.test(latPrev)) lp = 'тарсан'
       if (/^uvs$/i.test(word) && /^(belt|hadl|hada|hudal|avl|ide|nogoo|бэлт|хад|худал|ав|ид|ногоо)/.test(nx)) lp = 'өвс'
       if (/^biy$/i.test(word) && /^(muu|uvd|ovd|uvduud|ovdood|муу|өвдөөд|султай)/.test(nx)) lp = 'бие'
       if (lp && lp.length > 2 && word[0] !== word[0].toLowerCase() && word !== word.toUpperCase()) lp = lp[0].toUpperCase() + lp.slice(1)

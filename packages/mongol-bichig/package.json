@@ -18,6 +18,7 @@
     "index.d.ts",
     "lexicon.js",
     "freq.js",
+    "rev.js",
     "LICENSE",
     "README.md"
   ],

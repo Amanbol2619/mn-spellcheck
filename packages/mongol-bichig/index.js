@@ -3,6 +3,7 @@
 // Тольд байхгүй хувирсан хэлбэрийг (номын, болсон, усанд …) үндэс + нөхцлөөр бүтээнэ.
 import LEX from './lexicon.js'
 import FREQ_TXT from './freq.js'
+import REV_WORDS from './rev.js'
 
 const NN = ' ' // нарийн зай: нөхцлийг үгэнд залгана (Unicode-ийн дүрэм)
 const FVS = /[᠋-᠍᠏]/g
@@ -414,6 +415,12 @@ let M2C = null
 // Бичлэгийн хувилбаруудыг нэгтгэнэ: FVS, MVS, нирүгү, ZWJ, эгшгийн ард ᠶᠢ/ᠢ (ᠪᠠᠶᠢᠨ᠎ᠠ = ᠪᠠᠢᠨ᠎ᠠ), ᠣ/ᠤ, ᠥ/ᠦ
 const mkey = (m) => harmonize(bare(m).replace(/[\u180A\u200C\u200D]/g, '')).replace(/\u180E/g, '')
   .replace(/([ᠠᠡᠢᠣᠤᠥᠦᠧ])ᠶᠢ/g, '$1ᠢ').replace(/ᠣ/g, 'ᠤ').replace(/ᠥ/g, 'ᠦ').replace(/ᠧ/g, 'ᠡ')
+// Дүрмээр буцаахад алдагддаг бодит үгс (scripts/build-mongol-rev.mjs): урагш хөрвүүлсэн бичлэгээр нь олно
+let REV = null
+const revWords = () => REV ??= REV_WORDS.split(' ').reduce((m, w) => {
+  const k = w && mkey(convertWord(w, null).to)
+  return k ? m.set(k, [...(m.get(k) ?? []), w]) : m
+}, new Map())
 function buildReverse() {
   M2C = new Map()
   for (const [c, ms] of C2M) for (const m of ms) {
@@ -711,7 +718,7 @@ function rguess1(m, fh, stemOnly) {
   k = k.replace(/\u180E/g, '')
   const f = fh ?? (/[ᠡᠥᠦ]/.test(k) || !/[ᠠᠣᠤ]/.test(k)) // ᠧ нь харь үгийн тэмдэг, эгшиг зохицол заахгүй (ᠫᠷᠣᠼᠧᠰᠰ)
   // Хуучин бичгийн V+ᠭ+V → урт эгшиг, хос эгшиг
-  k = k.replace(/ᠩᠭ/g, 'ᠩ').replace(/(?<=.)ᠠᠭᠠ/g, 'A').replace(/(?<=.)ᠡᠭᠡ/g, 'E').replace(/(?<=.)ᠣᠭᠣ/g, f ? 'U' : 'O').replace(/(?<=.)ᠤᠭᠤ/g, 'U').replace(/(?<=.)[ᠥᠦ]ᠭ[ᠥᠦ]/g, 'U')
+  k = k.replace(/ᠩᠭ/g, 'ᠩ').replace(/(?<=.)ᠠᠭᠠ/g, 'A').replace(/(?<=.)ᠡᠭᠡ/g, 'E').replace(/(?<=.)ᠣᠭᠣ/g, f ? 'U' : 'O').replace(/(?<=.)ᠤᠭᠤ/g, 'U').replace(/(?<=.)[ᠥᠦ]ᠭ[ᠥᠦ]/g, 'U').replace(/(?<=ᠥ.*)ᠥᠭᠡ/g, 'Q')
   // Үгийн төгсгөлийн ᠤ/ᠦ орчин үеийн бичигт гээгддэг (ᠤᠰᠤ → ус)
   if (!mvs && (k.match(/[ᠠᠡᠢᠣᠤᠥᠦAEUO]/g) ?? []).length > 1) k = k.replace(stemOnly ? /(?<=[^ᠠᠡᠢᠣᠤᠥᠦ])[ᠣᠤᠥᠦ]$/ : /(?<=[^ᠠᠡᠢᠣᠤᠥᠦ])[ᠤᠦ]$/, '')
   k = k.replace(/(?<=.[^ᠢ]*)ᠴᠢ$/, 'ᠴ') // найрагч, гээч
@@ -723,7 +730,7 @@ function rguess1(m, fh, stemOnly) {
   for (let i = 0; i < k.length; i++) {
     const ch = k[i], nx = k[i + 1]
     if (ch === 'A') { out += 'аа'; continue } if (ch === 'E') { out += 'ээ'; continue }
-    if (ch === 'U') { out += f ? 'үү' : 'уу'; continue } if (ch === 'O') { out += 'оо'; continue }
+    if (ch === 'U') { out += f ? 'үү' : 'уу'; continue } if (ch === 'O') { out += 'оо'; continue } if (ch === 'Q') { out += 'өө'; continue }
     if (ch === 'ᠶ' && i === 0 && nx && 'ᠠᠡᠣᠤᠥᠦ'.includes(nx)) { out += { ᠠ: 'я', ᠡ: 'е', ᠣ: 'ё', ᠤ: f ? 'ю' : 'ю', ᠥ: 'ё', ᠦ: 'ю' }[nx]; i++; continue }
     if ((ch === 'ᠤ' || ch === 'ᠣ') && f) { out += i === 0 || !/[ᠠᠡᠢᠣᠤᠥᠦ]/.test(k.slice(0, i)) ? (ch === 'ᠣ' ? 'ө' : 'ү') : 'ү'; continue }
     if (ch === 'ᠢ' && i > 0 && 'ᠠᠡᠣᠤᠥᠦ'.includes(k[i - 1])) { out += 'й'; continue }
@@ -732,7 +739,9 @@ function rguess1(m, fh, stemOnly) {
     if (ch === 'ᠪ' && i > 0 && /[ᠠᠡᠢᠣᠤᠥᠦᠷᠯAEUO]/.test(k[i - 1])) { out += 'в'; continue }
     out += RL[ch] ?? ch
   }
-  return out
+  // ойутолгой → оюутолгой, үйэ → үе; ᠰᠢ → ши (харь үсэгтэй бол си)
+  out = out.replace(/йа/g, 'я').replace(/йэ/g, 'е').replace(/йо/g, 'ё').replace(/й[уү]/g, 'ю').replace(/сь/g, 'ш').replace(/инх(?=[аэоөны]|$)/g, 'ийнх')
+  return /[фквпэ]|е/.test(out) && /[ᠧᠹᠺᠻᠸᠫᠼᠽ]/.test(k) ? out : out.replace(/си/g, 'ши')
 }
 const SUF_BACK = { ᠤ: 'ын', ᠦ: 'ийн', ᠶᠢᠨ: 'ийн', ᠤᠨ: 'ын', ᠦᠨ: 'ийн', ᠳᠤ: 'д', ᠳᠦ: 'д', ᠲᠤ: 'т', ᠲᠦ: 'т', ᠠᠴᠠ: 'аас', ᠡᠴᠡ: 'ээс', ᠢᠶᠠᠷ: 'аар', ᠢᠶᠡᠷ: 'ээр', ᠪᠠᠷ: 'аар', ᠪᠡᠷ: 'ээр', ᠲᠠᠢ: 'тай', ᠲᠡᠢ: 'тэй', ᠢ: 'г', ᠶᠢ: 'г' }
 const REV_FIX = { ᠰᠠᠭᠤᠯᠠᠭᠠ: 'суулаа', ᠴᠤ: 'ч', ᠴᠦ: 'ч', ᠯᠠ: 'л', ᠯᠡ: 'л', ᠤᠤ: 'уу', ᠦᠦ: 'үү', ᠨᠢ: 'нь' }
@@ -744,6 +753,7 @@ function reverseWord1(piece, freq) {
   const cands = []
   const add = (list, source, prior) => list.forEach((c, i) => cands.push({ c, source, prior: prior - i * 0.01 }))
   for (const c of M2C.get(k) ?? []) cands.push({ c, source: 'dict', prior: 1.5 + Math.min(Math.log1p(FQ.get(c) ?? 0) / 3, 1.5) + (bare(C2M.get(c)?.[0] ?? '') === bare(piece) ? 1.5 : 0) }) // яг ижил үсэгтэй нь түрүүлнэ (ᠵᠤᠨ: зун, жон биш)
+  if (freq) for (const c of revWords().get(k) ?? []) cands.push({ c, source: 'rule', prior: 2 })
   if (sufs.length) {
     const sk = mkey(stem)
     add(nounToCyr(nounStemsRev(sk), sufs), 'rule', M2C.has(sk) ? 2 : 1.7)
@@ -873,7 +883,11 @@ export function fromMongolScript(text, opts = {}) {
         const sc = (c) => freq ? freq(c) ?? 0 : 0
         if (vs.length) merged = [...vs, prevNow.to + 'гүй'].sort((a, b) => sc(b) - sc(a))[0]
         else if (/ᠯ$/.test(prevNow.k) && !M2C.has(prevNow.k) && verbToCyr(prevNow.k + 'ᠦᠭᠡᠢ').length) merged = verbToCyr(prevNow.k + 'ᠦᠭᠡᠢ').map((x) => x.c).sort((a, b) => sc(b) - sc(a))[0] // хийлгүй
-        else if (/ᠭᠰ[ᠠᠡ]ᠨ$/.test(prevNow.k) && sc(prevNow.to + 'гүй') > 20) merged = prevNow.to + 'гүй' // байсангүй
+        else if (/ᠭᠰ[ᠠᠡ]ᠨ$/.test(prevNow.k) && /с[аэоө]н$/.test(prevNow.to)) { // байсангүй, бүтээгүй
+          const b = prevNow.to.slice(0, -3), a = b + (/([аэоөуү])\1$/.test(b) ? '' : prevNow.to.at(-2).repeat(2)) + 'гүй', n = prevNow.to + 'гүй'
+          const w = sc(n) > 0 ? n : a
+          if (sc(w) > 0) merged = w
+        }
         else if (/ᠳ[ᠠᠡ]ᠭ$/.test(prevNow.k)) merged = prevNow.to + 'гүй' // болдоггүй
         // Нэр + ᠦᠭᠡᠢ → -гүй (боломжгүй); "ч үгүй", "эсвэл үгүй" тусдаа
         else if ((prevNow.source !== 'guess' || (freq?.(prevNow.to.toLowerCase() + 'гүй') > 0)) && !/ᠭᠰ[ᠠᠡ]ᠨ$/.test(prevNow.k) && !REV_FIX[prevNow.k] && (opts.freq ? (opts.freq(prevNow.to.toLowerCase() + 'гүй') ?? 0) > 0 : true)) merged = prevNow.to + 'гүй'

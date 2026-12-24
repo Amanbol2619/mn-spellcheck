@@ -24,6 +24,7 @@
     "data/latctx.tsv.br",
     "mongol-bichig.js",
     "data/mongol-lexicon.js",
+    "data/mongol-rev.js",
     "README.md",
     "LICENSE"
   ],
