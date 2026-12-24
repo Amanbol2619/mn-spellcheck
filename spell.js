@@ -233,6 +233,9 @@ function spell(w) {
   // эзэмшигчиддээ: эзэмшигчид зөв бол
   const pl = w.match(/^(.{3,}гчид)(даа|дээ)$/i)
   if (pl && rawSpell(pl[1])) return true
+  // компьютерынхаа, процессынхаа: харь үгэнд -хаа ч хэрэглэдэг
+  const lh = w.match(/^(.*е[^аоуө]*ын)хаа$/i)
+  if (lh && rawSpell(lh[1])) return true
   // Үйлдүүлэх хэв -га-: хагарах зөв бол хагаргадаг, хагаргаж зөв (толинд зарим нь л байдаг)
   const c = w.match(/^(.{3,}[лр])г([аэоө])(х|ж|на|нэ|но|нө|даг|дэг|дог|дөг|сан|сэн|сон|сөн|аад|ээд|оод|өөд|ах|эх|ох|өх|в)$/i)
   if (c && (c[3].length < 2 || c[3].includes(c[2]) || !/[аэоө]/.test(c[3])) && rawSpell(c[1] + c[2] + 'х')) return true
@@ -351,6 +354,8 @@ const SUFFIX_RULES = [
   // гэрэнд→гэрт, хотонд→хотод
   [/([^аэиоөуүыйь])[аэоө]нд$/, '$1т', SUFFIX_RATIO], [/([аэоө])нд$/, '$1д', SUFFIX_RATIO],
   [/өөрөй$/, 'өөрэй', SUFFIX_RATIO],
+  // ажилчидын → ажилчдын, төгрөгний → төгрөгийн, цагны → цагийн, хэрэгтэе → хэрэгтэй
+  [/чид(ын|аас|аар|ыг|ад)$/, 'чд$1', SUFFIX_RATIO], [/чид(ийн|ээс|ээр|ийг|эд)$/, 'чд$1', SUFFIX_RATIO], [/([гк])(ний|ны)$/, '$1ийн', 5], [/т([аэо])е$/, 'т$1й', 5],
   // давхар олон тоо: охидууд→охид
   [/ид(ууд|үүд)$/, 'ид', SUFFIX_RATIO],
   // гийгүүлэгчээр төгссөн үгийн илэрхий бус н: нэрний→нэрийн, номны→номын
@@ -586,6 +591,10 @@ function suggest(word, fast = false) {
   if (sd && spell(sd[1]) && (FREQ.get(sd[1]) ?? 0) >= 20) add(sd[1] + (sd[2][0] === 'ш' ? ' шүү дээ' : ' биз дээ'), -1.8)
   if (/[^аэиоөуүыйь]ий$/.test(lower)) for (const v of ['ъя', 'ъё', 'ье']) if ((FREQ.get(lower.slice(0, -2) + v) ?? 0) >= 5) add(lower.slice(0, -2) + v, -0.9)
   if (/[^аэиоөуүыйь]и(с[аэо]н|ж$|д[аэо]г)/.test(lower)) { const c = lower.replace(/и(?=с[аэо]н|ж$|д[аэо]г)/, 'ь'); if ((FREQ.get(c) ?? 0) >= 20) add(c, -1.5) }
+  // хэлээгүээ → хэлээгүй ээ, хүртлэ → хүртэл
+  const ge = lower.match(/^(.+г)үээ$/)
+  if (ge && ((FREQ.get(ge[1] + 'үй') ?? 0) >= 5 || spell(ge[1] + 'үй'))) add(ge[1] + 'үй ээ', -1.6)
+  if (/[^аэиоөуүыйь]л[аэоө]$/.test(lower)) { const c = lower.slice(0, -2) + lower.at(-1) + 'л'; if ((FREQ.get(c) ?? 0) >= 500) add(c, -0.8) }
   // Хоёр үгийг нийлүүлж бичсэн: сайнбайна→сайн байна. Хоёр хэсэг хоёулаа түгээмэл байх ёстой,
   // мөн ойрын нэг үгийн засвар олдоогүй үед л
   const nearSingle = swapHits.length > 0 || ruleHit || [...cands.keys()].some((c) => !c.includes(' ') && wdist(lower, c.toLowerCase()) <= 0.6)
@@ -723,7 +732,7 @@ function translit(word) {
 const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', bvl: 'бол', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд',
   sh: 'шүү', shd: 'шүү дээ', shde: 'шүү дээ', shdee: 'шүү дээ', shvvde: 'шүү дээ', shvvdee: 'шүү дээ', bnshd: 'байна шүү дээ', bnshde: 'байна шүү дээ', bnashd: 'байна шүү дээ', bnashde: 'байна шүү дээ', bnashdee: 'байна шүү дээ',
   bizde: 'биз дээ', bizdee: 'биз дээ', bnda: 'байна даа', bndaa: 'байна даа', bnle: 'байна лээ', bnlee: 'байна лээ', ymda: 'юм даа', yumda: 'юм даа', ymaa: 'юм аа', ymbn: 'юм байна', ymbna: 'юм байна', yumbna: 'юм байна',
-  gsn: 'гэсэн', surguuli: 'сургууль', bdg: 'байдаг', erul: 'эрүүл', hulslene: 'хөлслөнө', hulsluh: 'хөлслөх', hulslesen: 'хөлсөлсөн', ogooroi: 'өгөөрэй', hiiy: 'хийе', hiiye: 'хийе', untraastai: 'унтраастай', bolhoor: 'болохоор', bolhoos: 'болохоос', gsen: 'гэсэн', gj: 'гэж', gd: 'гээд', maani: 'маань', bsn: 'байсан', bsan: 'байсан', bj: 'байж', bgad: 'байгаад', bgaad: 'байгаад', bdag: 'байдаг', bh: 'байх', yahve: 'яах вэ', medku: 'мэдэхгүй', medkue: 'мэдэхгүй ээ', chdku: 'чадахгүй', uguye: 'өгье', uguyu: 'өгье', ogyo: 'өгье', bku: 'байхгүй', bhku: 'байхгүй', bhgu: 'байхгүй', bhgui: 'байхгүй', tgd: 'тэгээд', tgeed: 'тэгээд', nz: 'найз', koffe: 'кофе' })
+  gsn: 'гэсэн', surguuli: 'сургууль', surguulid: 'сургуульд', avya: 'авъя', avyaa: 'авъя', mori: 'морь', bdg: 'байдаг', erul: 'эрүүл', hulslene: 'хөлслөнө', hulsluh: 'хөлслөх', hulslesen: 'хөлсөлсөн', ogooroi: 'өгөөрэй', hiiy: 'хийе', hiiye: 'хийе', untraastai: 'унтраастай', bolhoor: 'болохоор', bolhoos: 'болохоос', gsen: 'гэсэн', gj: 'гэж', gd: 'гээд', maani: 'маань', bsn: 'байсан', bsan: 'байсан', bj: 'байж', bgad: 'байгаад', bgaad: 'байгаад', bdag: 'байдаг', bh: 'байх', yahve: 'яах вэ', medku: 'мэдэхгүй', medkue: 'мэдэхгүй ээ', chdku: 'чадахгүй', uguye: 'өгье', uguyu: 'өгье', ogyo: 'өгье', bku: 'байхгүй', bhku: 'байхгүй', bhgu: 'байхгүй', bhgui: 'байхгүй', tgd: 'тэгээд', tgeed: 'тэгээд', nz: 'найз', koffe: 'кофе' })
 // "10 min", "3 kg": тооны ард хэмжих нэгж
 const LAT_UNIT = Object.assign(Object.create(null), { min: 'мин', sek: 'сек', kg: 'кг', gr: 'гр', km: 'км', sm: 'см', tug: 'төг', say: 'сая' })
 // passwordoo → password-оо: латинаар үлдээх үгэнд залгасан нөхцөл
@@ -813,7 +822,7 @@ const REDUP = new Set(['тус', 'өөр', 'сая', 'олон', 'янз', 'хэ
 
 // Хойт эгшигтэй гадаад нэрийн сүүлийн и: Путиныг, Путины (Путинийг ч хэрэглэгддэг)
 function nameCaseOk(word, lower) {
-  if (word[0] === lower[0]) return false
+  if (word[0] === lower[0] || /[гч]чид/.test(lower) || /жилчид/.test(lower)) return false // Ажилчидын → Ажилчдын
   const m = /^(.*[аоуы].*и[бвдзклмнпрстфхц])(ы|ыг|ын|ыд|ыгаа|ынх|ынхан|ынхаа)$/.exec(lower)
   return !!m && spell(m[1][0].toUpperCase() + m[1].slice(1))
 }
@@ -976,6 +985,7 @@ export function check(text, ignore = [], opts = {}) {
       if (/^nogoo$/i.test(word) && /^(huda|avl|avc|avs|avn|avah|av$|tari|ide|id|shol|ur|zar|худа|ав|тари|ид)/.test(nx)) lp = 'ногоо'
       if (/^yumaa$/i.test(word) && latPrev && /гүй$/.test(latPrev)) lp = 'юм аа'
       if (/^bol$/i.test(word) && latPrev && /гүй$/.test(latPrev)) lp = 'бол'
+      if (/^nuuh$/i.test(word) && latPrev && /^(хэзээ|хаашаа|айл|байр|байранд|гэр|гэртээ|байрандаа)$/.test(latPrev)) lp = 'нүүх'
       if (/^tarsan$/i.test(word) && latPrev && /^(хичээл|ажил|хурал|сургууль|цуглаан|хүмүүс|хүн)$/.test(latPrev)) lp = 'тарсан'
       if (/^uvs$/i.test(word) && /^(belt|hadl|hada|hudal|avl|ide|nogoo|бэлт|хад|худал|ав|ид|ногоо)/.test(nx)) lp = 'өвс'
       if (/^biy$/i.test(word) && /^(muu|uvd|ovd|uvduud|ovdood|муу|өвдөөд|султай)/.test(nx)) lp = 'бие'
@@ -1091,7 +1101,7 @@ export function check(text, ignore = [], opts = {}) {
     // Дараагийн үгээр нь илт алдаа: зуун талд → зүүн талд, дуу охин → дүү охин, бий муу → бие муу
     const nw = toks[k + 1] && /^[ \t]+$/.test(text.slice(end, toks[k + 1].index)) ? toks[k + 1][0].toLowerCase() : ''
     const last = !nw && !/^[-‑\p{L}]/u.test(text.slice(end)) // өгүүлбэрийн төгсгөл
-    const nf = last && lower === 'шүүдээ' ? 'шүү дээ' : last && lower === 'байн' && k > 0 && toks[k - 1][0].toLowerCase() !== 'байн' && /^ +$/.test(text.slice(toks[k - 1].index + toks[k - 1][0].length, start)) && !/^\s*,/.test(text.slice(end)) ? 'байна' : lower === 'гараж' && /^(ир|яв[аж]|амар|ирс|чад)/.test(nw) ? 'гарч' : lower === 'зуун' && /^(тал|талд|талаас|талын|тийш|тийшээ|аймаг|аймгийн)$/.test(nw) ? 'зүүн' : lower === 'дуу' && /^(охин|хүү|эрэгтэй|эмэгтэй)$/.test(nw) ? 'дүү' : lower === 'бий' && /^муу/.test(nw) ? 'бие' : null
+    const nf = last && lower === 'шүүдээ' ? 'шүү дээ' : last && lower === 'байн' && k > 0 && toks[k - 1][0].toLowerCase() !== 'байн' && /^ +$/.test(text.slice(toks[k - 1].index + toks[k - 1][0].length, start)) && !/^\s*,/.test(text.slice(end)) ? 'байна' : lower === 'хувиар' && /^(хичээлийн|цагийн|ажлын|шалгалтын|долоо хоногийн|хоногийн|эргүүлийн|тоглолтын)$/.test(k > 0 ? toks[k - 1][0].toLowerCase() : '') ? 'хуваарь' : /с(аа|ээ|оо|өө)н$/.test(lower) && (FREQ.get(lower) ?? 0) < 5 && (FREQ.get(lower.slice(0, -2) + 'н') ?? 0) >= 1000 ? lower.slice(0, -2) + 'н' : lower === 'гараж' && /^(ир|яв[аж]|амар|ирс|чад)/.test(nw) ? 'гарч' : lower === 'зуун' && /^(тал|талд|талаас|талын|тийш|тийшээ|аймаг|аймгийн)$/.test(nw) ? 'зүүн' : lower === 'дуу' && /^(охин|хүү|эрэгтэй|эмэгтэй)$/.test(nw) ? 'дүү' : lower === 'бий' && /^муу/.test(nw) ? 'бие' : null
     if (nf) { issues.push({ start, end, word, type: 'suspect', message: `Энд “${matchCase(word, nf)}” байх уу?`, suggestions: [matchCase(word, nf)] }); continue }
     // Чатын товчлол: бн→байна, бгаа→байгаа
     const ab = CHAT_ABBR[lower]
