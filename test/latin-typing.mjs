@@ -7,7 +7,7 @@
 import fs from 'node:fs'
 import { check } from '../spell.js'
 
-const files = process.argv.slice(2).length ? process.argv.slice(2) : ['test/latin-chat.txt', 'test/latin-chat2.txt', 'test/latin-typing.txt', 'test/latin-chat3.txt', 'test/latin-chat4.txt', 'test/latin-chat5.txt', 'test/latin-chat6.txt']
+const files = process.argv.slice(2).length ? process.argv.slice(2) : ['test/latin-chat.txt', 'test/latin-chat2.txt', 'test/latin-typing.txt', 'test/latin-chat3.txt', 'test/latin-chat4.txt', 'test/latin-chat5.txt', 'test/latin-chat6.txt', 'test/latin-chat7.txt']
 const pairs = files.flatMap((f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).filter((l) => l.includes('|')).map((l) => l.split('|')))
 
 // Сайтын товч хийдэгтэй адил: латин саналыг ардаас нь урагш сольно
@@ -60,7 +60,7 @@ for (const [k, s] of Object.entries(S)) {
 }
 // Үг бүрийн дараа дарахад нэг дор дарсантай адил үр дүн гарах ёстой
 // Зөвхөн дараагийн үгээр ялгагддаг (зуун/зүүн талд, дуу/дүү охин): B горимд тэр үг хараахан бичигдээгүй тул тооцохгүй
-const LOOKAHEAD = /^(зүүн ≠ зуун|дүү ≠ дуу|бие ≠ бий|бүс ≠ бус) /
+const LOOKAHEAD = /^(зүүн ≠ зуун|дүү ≠ дуу|бие ≠ бий|бүс ≠ бус|хол ≠ хөл) /
 const a = S['A бүгдийг нэг дор'], b = S['B үг бүрийн дараа дарах']
 const worse = a.ok - b.ok - (b.bad.filter((x) => LOOKAHEAD.test(x)).length - a.bad.filter((x) => LOOKAHEAD.test(x)).length)
 if (worse > 2) { console.log(`✗ Үг бүрийн дараа дарахад ${worse} үг муу болж байна`); fail = true }

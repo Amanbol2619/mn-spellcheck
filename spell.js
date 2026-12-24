@@ -571,7 +571,7 @@ function suggest(word, fast = false) {
   const q = !particleHit && !swapHits.length && lower.match(/^(.+?)(уу|үү|юу|юү)$/)
   if (q) {
     const [, stem, part] = q
-    const opts = [stem, stem + 'а', stem + 'э', stem + 'о', stem + 'ө'].filter((s) => s.length > 1 && FREQ.has(s))
+    const opts = [stem, stem + 'а', stem + 'э', stem + 'о', stem + 'ө'].filter((s) => s.length > 1 && FREQ.has(s) && /[аэиоөуүыяеё]/.test(s))
     const s = opts.sort((a, b) => FREQ.get(b) - FREQ.get(a))[0]
     if (s) add(s + ' ' + part, -1.5)
   }
@@ -591,6 +591,8 @@ function suggest(word, fast = false) {
     }
     if (bestSplit && bestF >= 200) add(bestSplit, -1.2)
   }
+  // хүнй → хүний, хүнтй → хүнтэй: төгсгөлийн й-ийн өмнөх эгшиг орхигдсон
+  if (/[^аэиоөуүыяеёю]й$/.test(lower)) for (const v of 'иэаоүу') { const c = lower.slice(0, -1) + v + 'й'; if ((FREQ.get(c) ?? 0) >= 20) add(c, -0.6) }
   const best = () => Math.min(Infinity, ...cands.values())
   // Үндэс + нөхцөл хоёуланд алдаатай: банкиний→банкны, тэтгэвэрийн→тэтгэврийн.
   // Үндсийг таниад тухайн нөхцөлийн бодит хэлбэрүүдээс сонгоно
@@ -706,7 +708,7 @@ function translit(word) {
 const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', bvl: 'бол', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд',
   sh: 'шүү', shd: 'шүү дээ', shde: 'шүү дээ', shdee: 'шүү дээ', shvvde: 'шүү дээ', shvvdee: 'шүү дээ', bnshd: 'байна шүү дээ', bnshde: 'байна шүү дээ', bnashd: 'байна шүү дээ', bnashde: 'байна шүү дээ', bnashdee: 'байна шүү дээ',
   bizde: 'биз дээ', bizdee: 'биз дээ', bnda: 'байна даа', bndaa: 'байна даа', bnle: 'байна лээ', bnlee: 'байна лээ', ymda: 'юм даа', yumda: 'юм даа', ymaa: 'юм аа', ymbn: 'юм байна', ymbna: 'юм байна', yumbna: 'юм байна',
-  gsn: 'гэсэн', bolhoor: 'болохоор', bolhoos: 'болохоос', gsen: 'гэсэн', gj: 'гэж', gd: 'гээд', maani: 'маань', bsn: 'байсан', bsan: 'байсан', bj: 'байж', bgad: 'байгаад', bgaad: 'байгаад', bdag: 'байдаг', bh: 'байх', yahve: 'яах вэ', medku: 'мэдэхгүй', medkue: 'мэдэхгүй ээ', chdku: 'чадахгүй', uguye: 'өгье', uguyu: 'өгье', ogyo: 'өгье', bku: 'байхгүй', bhku: 'байхгүй', bhgu: 'байхгүй', bhgui: 'байхгүй', tgd: 'тэгээд', tgeed: 'тэгээд', nz: 'найз', koffe: 'кофе' })
+  gsn: 'гэсэн', untraastai: 'унтраастай', bolhoor: 'болохоор', bolhoos: 'болохоос', gsen: 'гэсэн', gj: 'гэж', gd: 'гээд', maani: 'маань', bsn: 'байсан', bsan: 'байсан', bj: 'байж', bgad: 'байгаад', bgaad: 'байгаад', bdag: 'байдаг', bh: 'байх', yahve: 'яах вэ', medku: 'мэдэхгүй', medkue: 'мэдэхгүй ээ', chdku: 'чадахгүй', uguye: 'өгье', uguyu: 'өгье', ogyo: 'өгье', bku: 'байхгүй', bhku: 'байхгүй', bhgu: 'байхгүй', bhgui: 'байхгүй', tgd: 'тэгээд', tgeed: 'тэгээд', nz: 'найз', koffe: 'кофе' })
 // "10 min", "3 kg": тооны ард хэмжих нэгж
 const LAT_UNIT = Object.assign(Object.create(null), { min: 'мин', sek: 'сек', kg: 'кг', gr: 'гр', km: 'км', sm: 'см', tug: 'төг', say: 'сая' })
 // passwordoo → password-оо: латинаар үлдээх үгэнд залгасан нөхцөл
@@ -954,6 +956,7 @@ export function check(text, ignore = [], opts = {}) {
       const nx = toks[k + 1] && /^ +$/.test(text.slice(end, toks[k + 1].index)) ? toks[k + 1][0].toLowerCase() : ''
       if (/^zuun$/i.test(word) && /^(tal|tald|talaas|talruu|talaa|tiish|tiishee|gar|garaa|garaar|gart|huruu|hoid|omno|umnu|urd|aimag|aimgiin|zugt|zug|тал|талд|тийш|тийшээ|гар|аймаг|зүг)$/.test(nx)) lp = 'зүүн'
       if (/^duu$/i.test(word) && /^(ohin|huu|eregtei|emegtei|nar|mini|min|chin|chini|охин|хүү|нар|минь|чинь)$/.test(nx)) lp = 'дүү'
+      if (/^hol$/i.test(word) && /^(uu|u|bna|bn|baina|bish|yum|bga|bgaa|yavah|yavna|gazar|zam|уу|байна|биш|юм)$/.test(nx)) lp = 'хол'
       if (/^biy$/i.test(word) && /^(muu|uvd|ovd|uvduud|ovdood|муу|өвдөөд|султай)/.test(nx)) lp = 'бие'
       if (lp && lp.length > 2 && word[0] !== word[0].toLowerCase() && word !== word.toUpperCase()) lp = lp[0].toUpperCase() + lp.slice(1)
       // duudaad ug, avch ug → өг: нөхцөл үйл үгийн ард
@@ -995,6 +998,9 @@ export function check(text, ignore = [], opts = {}) {
       // bolison → больсон, barijee → барьжээ: ь-г i-ээр бичсэн
       const im = word.match(/^(.*[aeiouöü][^aeiouyöü])i(s[aeo]n.*|j.*|d[aeo]g.*|l[aeo]{2}.*)$/i)
       if (im && !(FREQ.get(latLiteral(word).toLowerCase()) > 0)) { const w = translit(im[1] + "'" + im[2])?.words.find((x) => /ь/.test(x)), f = FREQ.get(w) ?? 0; if (f >= 10) r = { words: [w], freq: Math.max(f, 100) } }
+      // solichihloo → сольчихлоо
+      const ic = !(r && /ь/.test(r.words[0])) && word.match(/^(.*[aeiouöü][^aeiouyöü])i(chih.*)$/i), iw = ic && translit(ic[1] + 'ih')?.words.find((x) => /их$/.test(x))
+      if (iw) r = { words: [iw.slice(0, -2) + 'ь' + latLiteral(ic[2])], freq: 100 }
       // ajiliin → ажлын: гээгдэх эгшгийг үлдээж бичсэн
       if (!r && word.length >= 6) for (let j = 2; j < word.length - 2; j++) {
         if (!/[aeiouöü]/i.test(word[j]) || /[aeiouyöü]/i.test(word[j - 1] + word[j + 1])) continue
