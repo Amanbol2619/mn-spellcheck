@@ -333,6 +333,9 @@ const VSHIFT_V = new RegExp('([^аэоөиуүыйь])([лр])([аэоө])[вб]
 const IVERB = new RegExp(`([^аэоөиуүыйь])и${CSUF.replace('(', '(лаа|лээ|лоо|лөө|вал|вэл|бал|бэл|')}$`)
 const IMP = /(?:[ая]я|[ьъ][яеё]|[эъ]е)$/
 const SUFFIX_RULES = [
+  // ж, ч, ш, г, к-ийн ард ямагт -ийн/-ийг: дараагын→дараагийн, мужын→мужийн, америкын→америкийн
+  [/([жчшгк])ын$/, '$1ийн', 5], [/([жчшгк])ыг$/, '$1ийг', 5],
+  [/^(нэг)үн$/, '$1эн', 5], [/^бэрэн$/, 'бүрэн', 5], [/^(байнг)ийн$/, '$1ын', 5], [/^(санхүүжилт)ын$/, '$1ийн', 5], [/^(тохижилт)ийн$/, '$1ын', 5],
   [/ын$/, 'ийн'], [/ийн$/, 'ын'], [/ыг$/, 'ийг'], [/ийг$/, 'ыг'],
   // -ийн/-ийг нь ж, ч, ш, г, и, ь-ийн ард л: малийн→малын, номийг→номыг (сэжиглэхэд бага харьцаа хангалттай)
   [/([^жчшгиьйкх])ийн$/, '$1ын', SUFFIX_RATIO], [/([^жчшгиьйкх])ийг$/, '$1ыг', SUFFIX_RATIO],
@@ -548,6 +551,12 @@ function suggest(word, fast = false) {
     if (base.includes(' ')) { if (base.split(' ').every((w) => spell(w))) { add(base, -0.6); ruleHit = true } continue }
     for (const v of [base, ...confusionVariants(base)]) if (spell(v)) { add(v, v === base ? -0.6 : -0.3); if (v === base) ruleHit = true }
   }
+  // Олон тоо: ажилтангууд → ажилтнууд; -гч-ийн г, эгшиг гээгдсэн: хэрэглчид → хэрэглэгчид; баярлла → баярлалаа
+  const tn = lower.replace(/т([аэоө])нг(ууд|үүд)/, 'тн$2')
+  if (tn !== lower && spell(tn)) add(tn, -1.5)
+  if (/[бвглмнрст]ч(?!и?х)/.test(lower)) for (const v of ['аг', 'эг', 'ог', 'өг']) { const c = lower.replace(/([бвглмнрст])ч(?!и?х)/, '$1' + v + 'ч'); if ((FREQ.get(c) ?? 0) >= 50) add(c, -0.9) }
+  if (/^бай?рл+а+(л+а*)?$/.test(lower)) add('баярлалаа', -1.5)
+  if (/^баярл{2,}а*$/.test(lower)) add('баярлалаа', -1.5)
   // Асуух сул үгийг нийлүүлж бичсэн: байнуу→байна уу, сайнуу→сайн уу, юмуу→юм уу
   // Сул үгийг нийлүүлж бичсэн: гэрлүү→гэр лүү, найзруугаа→найз руугаа, яагаадч→яагаад ч, мэдэхгүйээ→мэдэхгүй ээ
   const particle = lower.match(/^(.+?)(руугаа|рүүгээ|луугаа|лүүгээ|руу|рүү|луу|лүү)$/) ||
@@ -697,7 +706,7 @@ function translit(word) {
 const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', bvl: 'бол', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд',
   sh: 'шүү', shd: 'шүү дээ', shde: 'шүү дээ', shdee: 'шүү дээ', shvvde: 'шүү дээ', shvvdee: 'шүү дээ', bnshd: 'байна шүү дээ', bnshde: 'байна шүү дээ', bnashd: 'байна шүү дээ', bnashde: 'байна шүү дээ', bnashdee: 'байна шүү дээ',
   bizde: 'биз дээ', bizdee: 'биз дээ', bnda: 'байна даа', bndaa: 'байна даа', bnle: 'байна лээ', bnlee: 'байна лээ', ymda: 'юм даа', yumda: 'юм даа', ymaa: 'юм аа', ymbn: 'юм байна', ymbna: 'юм байна', yumbna: 'юм байна',
-  bku: 'байхгүй', bhku: 'байхгүй', bhgu: 'байхгүй', bhgui: 'байхгүй', tgd: 'тэгээд', tgeed: 'тэгээд', nz: 'найз', koffe: 'кофе' })
+  gsn: 'гэсэн', bolhoor: 'болохоор', bolhoos: 'болохоос', gsen: 'гэсэн', gj: 'гэж', gd: 'гээд', maani: 'маань', bsn: 'байсан', bsan: 'байсан', bj: 'байж', bgad: 'байгаад', bgaad: 'байгаад', bdag: 'байдаг', bh: 'байх', yahve: 'яах вэ', medku: 'мэдэхгүй', medkue: 'мэдэхгүй ээ', chdku: 'чадахгүй', uguye: 'өгье', uguyu: 'өгье', ogyo: 'өгье', bku: 'байхгүй', bhku: 'байхгүй', bhgu: 'байхгүй', bhgui: 'байхгүй', tgd: 'тэгээд', tgeed: 'тэгээд', nz: 'найз', koffe: 'кофе' })
 // "10 min", "3 kg": тооны ард хэмжих нэгж
 const LAT_UNIT = Object.assign(Object.create(null), { min: 'мин', sek: 'сек', kg: 'кг', gr: 'гр', km: 'км', sm: 'см', tug: 'төг', say: 'сая' })
 // passwordoo → password-оо: латинаар үлдээх үгэнд залгасан нөхцөл
@@ -871,6 +880,7 @@ export function check(text, ignore = [], opts = {}) {
     const start = m.index, end = start + word.length
     const lower = word.toLowerCase()
 
+    if (CYRW.test(word)) latPrev = lower // хагас хөрвүүлсэн бичвэр: кирилл өмнөх үг ч эгшиг зохицолд оролцоно
     // Давхар үг: "байна байна" (тоо биш)
     if (prev && prev.lower === lower && !REDUP.has(lower) && !/\d/.test(word) && word.length > 1 && /^[ \t]+$/.test(text.slice(prev.end, start))) {
       issues.push({ start: prev.end, end, word: text.slice(prev.end, end), type: 'repeat', message: 'Үг давхардсан', suggestions: [''] })
@@ -940,6 +950,14 @@ export function check(text, ignore = [], opts = {}) {
           lp = /[аэиоөуүыяеё][аэиоөуүыйь]$/.test(pw) ? (h === 'back' ? 'юу' : 'юү') : h === 'back' ? 'уу' : 'үү'
         } else lp = /[vü]/i.test(word) ? 'үү' : 'уу'
       }
+      // Дараагийн үгээр ялгах: zuun tald → зүүн талд, duu ohin → дүү охин, biy muu → бие муу
+      const nx = toks[k + 1] && /^ +$/.test(text.slice(end, toks[k + 1].index)) ? toks[k + 1][0].toLowerCase() : ''
+      if (/^zuun$/i.test(word) && /^(tal|tald|talaas|talruu|talaa|tiish|tiishee|gar|garaa|garaar|gart|huruu|hoid|omno|umnu|urd|aimag|aimgiin|zugt|zug|тал|талд|тийш|тийшээ|гар|аймаг|зүг)$/.test(nx)) lp = 'зүүн'
+      if (/^duu$/i.test(word) && /^(ohin|huu|eregtei|emegtei|nar|mini|min|chin|chini|охин|хүү|нар|минь|чинь)$/.test(nx)) lp = 'дүү'
+      if (/^biy$/i.test(word) && /^(muu|uvd|ovd|uvduud|ovdood|муу|өвдөөд|султай)/.test(nx)) lp = 'бие'
+      if (lp && lp.length > 2 && word[0] !== word[0].toLowerCase() && word !== word.toUpperCase()) lp = lp[0].toUpperCase() + lp.slice(1)
+      // duudaad ug, avch ug → өг: нөхцөл үйл үгийн ард
+      if (/^ug$/i.test(word) && latPrev && /([аэоө])\1д$|[жч]$/.test(latPrev) && latPrev.length > 3) lp = 'өг'
       if (k > 0 && /^\d+$/.test(toks[k - 1][0]) && /^ ?$/.test(text.slice(toks[k - 1].index + toks[k - 1][0].length, start)) && LAT_UNIT[word.toLowerCase()]) lp = LAT_UNIT[word.toLowerCase()]
       const ts = !lp && word.toLowerCase().match(TECH_SUF)
       if (ts && TECH_WORDS.has(ts[1]) && !((translit(word)?.freq ?? 0) >= 100)) {
@@ -974,6 +992,9 @@ export function check(text, ignore = [], opts = {}) {
         const rs = translit(vm[1])
         if (rs && rs.freq >= 300 && !rs.words[0].includes(' ') && (!r || r.freq * 20 < rs.freq)) r = { words: [rs.words[0] + (/[мнв]$/.test(rs.words[0]) ? ' бэ' : ' вэ')], freq: rs.freq }
       }
+      // bolison → больсон, barijee → барьжээ: ь-г i-ээр бичсэн
+      const im = word.match(/^(.*[aeiouöü][^aeiouyöü])i(s[aeo]n.*|j.*|d[aeo]g.*|l[aeo]{2}.*)$/i)
+      if (im && !(FREQ.get(latLiteral(word).toLowerCase()) > 0)) { const w = translit(im[1] + "'" + im[2])?.words.find((x) => /ь/.test(x)), f = FREQ.get(w) ?? 0; if (f >= 10) r = { words: [w], freq: Math.max(f, 100) } }
       // ajiliin → ажлын: гээгдэх эгшгийг үлдээж бичсэн
       if (!r && word.length >= 6) for (let j = 2; j < word.length - 2; j++) {
         if (!/[aeiouöü]/i.test(word[j]) || /[aeiouyöü]/i.test(word[j - 1] + word[j + 1])) continue
@@ -1040,6 +1061,10 @@ export function check(text, ignore = [], opts = {}) {
     if (LAUGH.test(lower)) continue // чатын инээд: хахаха, хэхэ, ккк
     // Овгийн үсгийн ард орсон хүний нэр: Д.Цэрэнням, Б.Пүрэвдагвын (толинд бүх нэр байх боломжгүй)
     if (word[0] !== lower[0] && /(^|[^\p{L}])\p{Lu}\.\s?$/u.test(text.slice(Math.max(0, start - 4), start))) continue
+    // Дараагийн үгээр нь илт алдаа: зуун талд → зүүн талд, дуу охин → дүү охин, бий муу → бие муу
+    const nw = toks[k + 1] && /^[ \t]+$/.test(text.slice(end, toks[k + 1].index)) ? toks[k + 1][0].toLowerCase() : ''
+    const nf = lower === 'зуун' && /^(тал|талд|талаас|талын|тийш|тийшээ|аймаг|аймгийн)$/.test(nw) ? 'зүүн' : lower === 'дуу' && /^(охин|хүү|эрэгтэй|эмэгтэй)$/.test(nw) ? 'дүү' : lower === 'бий' && /^муу/.test(nw) ? 'бие' : null
+    if (nf) { issues.push({ start, end, word, type: 'suspect', message: `Энд “${matchCase(word, nf)}” байх уу?`, suggestions: [matchCase(word, nf)] }); continue }
     // Чатын товчлол: бн→байна, бгаа→байгаа
     const ab = CHAT_ABBR[lower]
     if (ab && word[0] === lower[0]) {
@@ -1232,7 +1257,14 @@ export { suggest, spell, wdist }
 import { toMongolScript as _toMS, fromMongolScript as _fromMS } from './mongol-bichig.js'
 export function toMongolScript(text, opts = {}) { return _toMS(text, opts) }
 // Хүн, газрын нэрийг толь (Hunspell) дээр том үсгээр байвал том үсгээр бичнэ: улаанбаатар → Улаанбаатар
-const capName = (w) => w.length > 1 && w === w.toLowerCase() && !spell(w) && spell(w[0].toUpperCase() + w.slice(1)) ? w[0].toUpperCase() + w.slice(1) : w
+const CASE_END = /^(.{4,}?)(ын|ийн|ы|ий|ыг|ийг|т|д|ад|эд|од|өд|аас|ээс|оос|өөс|аар|ээр|оор|өөр|тай|тэй|той)$/
+const capName = (w) => {
+  if (w.length < 2 || w !== w.toLowerCase() || spell(w)) return w
+  const up = w[0].toUpperCase() + w.slice(1)
+  if (spell(up)) return up
+  const st = w.match(CASE_END)?.[1] // америкаас → Америкаас
+  return st && !spell(st) && spell(st[0].toUpperCase() + st.slice(1)) ? up : w
+}
 export function fromMongolScript(text, opts = {}) {
   const r = _fromMS(text, { freq: (w) => FREQ.get(w) ?? (KNOWN.has(w) ? 1 : 0), ...opts, details: true })
   const out = r.text.replace(/[А-ЯЁӨҮа-яёөү]+/g, capName)
