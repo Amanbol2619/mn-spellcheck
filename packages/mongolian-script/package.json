@@ -1,6 +1,6 @@
 {
   "name": "mongolian-script",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Traditional Mongolian script ↔ Cyrillic converter (Mongol bichig, монгол бичиг). Offline, zero dependencies, Node and browsers, TypeScript types.",
   "type": "module",
   "main": "index.js",
