@@ -345,7 +345,9 @@ export function toMongolScript(text, opts = {}) {
     }
     out += punct(gap)
     // Хүний нэрийн эхний үсэг: Б.Болд
-    const r = /^[А-ЯЁӨҮ]$/.test(mt[0]) && text[mt.index + 1] === '.' ? { to: guess(lw), source: 'abbr', alternatives: [] } : convertWord(mt[0], prevFront)
+    const r = /^[А-ЯЁӨҮ]$/.test(mt[0]) && text[mt.index + 1] === '.' ? { to: guess(lw), source: 'abbr', alternatives: [] }
+      // гэр лүү, газар луу → ᠤᠷᠤᠭᠤ (р-ийн ард биш "луу" нь амьтан)
+      : lw === 'лүү' || (lw === 'луу' && /р\s+$/i.test(text.slice(0, mt.index))) ? { to: 'ᠤᠷᠤᠭᠤ', source: 'dict', alternatives: [] } : convertWord(mt[0], prevFront)
     prevFront = r.source === 'abbr' ? prevFront : front(r.to)
     words.push({ start: mt.index, end: mt.index + mt[0].length, word: mt[0], ...r })
     out += r.to
