@@ -7,7 +7,7 @@
 import fs from 'node:fs'
 import { check } from '../spell.js'
 
-const files = process.argv.slice(2).length ? process.argv.slice(2) : ['test/latin-chat.txt', 'test/latin-chat2.txt', 'test/latin-typing.txt', 'test/latin-chat3.txt', 'test/latin-chat4.txt', 'test/latin-chat5.txt', 'test/latin-chat6.txt', 'test/latin-chat7.txt', 'test/latin-chat8.txt']
+const files = process.argv.slice(2).length ? process.argv.slice(2) : ['test/latin-chat.txt', 'test/latin-chat2.txt', 'test/latin-typing.txt', 'test/latin-chat3.txt', 'test/latin-chat4.txt', 'test/latin-chat5.txt', 'test/latin-chat6.txt', 'test/latin-chat7.txt', 'test/latin-chat8.txt', 'test/latin-chat9.txt']
 const pairs = files.flatMap((f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).filter((l) => l.includes('|')).map((l) => l.split('|')))
 
 // Сайтын товч хийдэгтэй адил: латин саналыг ардаас нь урагш сольно
