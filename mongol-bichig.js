@@ -352,7 +352,7 @@ function guessMorph(w) {
   return guess(w)
 }
 // Тоо, товчилсон үгийн ард зураасаар залгасан нөхцөл: 2019-ийн, COVID-19-өөс
-const SUF_ALONE = { ын: 'ᠤ', ийн: 'ᠦ', ны: 'ᠤ', ний: 'ᠦ', н: 'ᠤ', д: 'ᠳᠤ', т: 'ᠲᠤ', нд: 'ᠳᠤ', ад: 'ᠳᠤ', эд: 'ᠳᠦ', од: 'ᠳᠤ', өд: 'ᠳᠦ',
+const SUF_ALONE = { гийн: 'ᠶᠢᠨ', ын: 'ᠤ', ийн: 'ᠦ', ны: 'ᠤ', ний: 'ᠦ', н: 'ᠤ', д: 'ᠳᠤ', т: 'ᠲᠤ', нд: 'ᠳᠤ', ад: 'ᠳᠤ', эд: 'ᠳᠦ', од: 'ᠳᠤ', өд: 'ᠳᠦ',
   аас: 'ᠠᠴᠠ', ээс: 'ᠡᠴᠡ', оос: 'ᠠᠴᠠ', өөс: 'ᠡᠴᠡ', наас: 'ᠠᠴᠠ', нээс: 'ᠡᠴᠡ', аар: 'ᠢᠶᠠᠷ', ээр: 'ᠢᠶᠡᠷ', оор: 'ᠢᠶᠠᠷ', өөр: 'ᠢᠶᠡᠷ',
   тай: 'ᠲᠠᠢ', тэй: 'ᠲᠡᠢ', той: 'ᠲᠠᠢ', г: 'ᠢ', ыг: 'ᠢ', ийг: 'ᠢ', ч: 'ᠴᠦ' }
 
@@ -852,6 +852,7 @@ const cpunct = (s) => s.replace(/[᠂᠃᠄᠁]/g, (c) => CPUNCT[c])
  * @param {{details?: boolean, freq?: (word: string) => number}} [opts]
  *   freq: кирилл үгийн давтамж (байвал хэд хэдэн боломжит хэлбэрээс зөвийг нь илүү сайн сонгоно)
  */
+const HYPH_NAME = /(?<![А-ЯЁӨҮа-яёөү])(говь алтай|замын үүд|баян өлгий|улаан үд|дархан уул(?=\S* айм)|хан уул(?=\S* дүүр)|говь сүмбэр(?=\S* айм))/gi
 export function fromMongolScript(text, opts = {}) {
   if (!M2C) buildReverse()
   // Нөхцлийг энгийн зайгаар тусгаарласан бол нарийн зайгаар солино: ᠬᠣᠲᠠ ᠳᠤ → ᠬᠣᠲᠠ\u202Fᠳᠤ
@@ -865,7 +866,7 @@ export function fromMongolScript(text, opts = {}) {
     // Тоо, товчилсон үгийн ард залгасан нөхцөл: 2019\u202Fᠦ → 2019-ийн, ЦЕГ\u202Fᠤ → ЦЕГ-ын
     let sa = /\u202F$/.test(gap) && /[0-9A-Za-zА-ЯЁӨҮ%)"”»']\u202F$/.test(out + gap) && SUF_BACK[mkey(mt[0])]
     // Эгшгээр төгссөн товчлолын ард: НАХЯ-ны
-    if (sa && /[АЭОӨУҮЯЕИЫ]\u202F$/.test(out + gap)) sa = { ын: 'ны', ийн: 'ний' }[sa] ?? sa
+    if (sa && /[АЭОӨУҮЯЕИЫ]\u202F$/.test(out + gap)) sa = /У\u202F$/.test(out + gap) ? (/^(ын|ийн)$/.test(sa) ? 'ын' : sa) : /О\u202F$/.test(out + gap) && sa === 'ийн' ? 'гийн' : { ын: 'ны', ийн: 'ний' }[sa] ?? sa // АНУ-ын, НАТО-гийн
     // Огноо: 12-ны өдөр, 1-ний
     if (sa && /^(ын|ийн)$/.test(sa) && /(^|\D)([12]?\d|3[01])\u202F$/.test(out + gap)) sa = /(^|\D)([12]?[149]|)\u202F$/.test(out + gap) ? 'ний' : 'ны'
     if (sa) {
@@ -932,12 +933,13 @@ export function fromMongolScript(text, opts = {}) {
     if (mt[0] === 'ᠲᠠᠨ\u180Eᠤ') pick('танай', true)
     // ᠡᠪᠦᠭᠡ: өвөг дээдэс ↔ өвөө
     if (mk === 'ᠡᠪᠦᠭᠡ') pick(/^\s*(ᠳᠡᠭᠡᠳᠦ|ᠡᠴᠢᠭᠡ)/.test(after) ? 'өвөг' : 'өвөө', true)
+    if (/^ᠡᠪᠦᠭᠡ[\u202F ]?ᠡᠴᠡ$/.test(mk) && /^\s*ᠡᠭᠦᠰ/.test(after)) pick('өвгөөс', true)
     // ᠤᠷᠢᠳᠠ: урьд нь, урьд өмнө ↔ урд
     if (mk === 'ᠤᠷᠢᠳᠠ') pick('урьд', /^\s*(ᠨᠢ|ᠡᠮᠦᠨ|ᠥᠮᠦᠨ|ᠰᠥᠨᠢ|ᠡᠳᠦᠷ|ᠥᠳᠦᠷ|ᠣᠷᠣᠢ)/.test(after))
     // ᠤᠷᠤᠭᠤ: өмнөх үгийн эгшиг, сүүлийн р-ээр руу/рүү/луу/лүү
     if (mk === 'ᠤᠷᠤᠭᠤ' && pw) pick((/р$/.test(pw) ? 'л' : 'р') + (cyrFront(pw) ? 'үү' : 'уу'), true)
     // ᠪᠤᠢ: "хийж буй" ↔ "асуудал бий"
-    if (mk === 'ᠪᠤᠢ' && r.to !== 'вэ' && r.to !== 'бэ') pick(/[жч]$/.test(pw) ? 'буй' : 'бий', true)
+    if (mk === 'ᠪᠤᠢ' && r.to !== 'вэ' && r.to !== 'бэ') pick((/[жч]$/.test(pw) || pw === 'хүрээлэн') && !/^\s*ᠪᠣᠯ/.test(after) ? 'буй' : 'бий', true)
     const to = sentStart ? r.to.charAt(0).toUpperCase() + r.to.slice(1) : r.to
     sentStart = false
     words.push({ start: mt.index, end: last, word: mt[0], ...r, to })
@@ -945,9 +947,12 @@ export function fromMongolScript(text, opts = {}) {
     out += to
   }
   out += cpunct(text.slice(last))
+  // Зураастай газрын нэр: Говь-Алтай, Замын-Үүд, Дархан-Уул аймаг
+  if (!opts.details) out = _hyphNames(out)
   return opts.details ? { text: out, words } : out
 }
 
 export default { toMongolScript, fromMongolScript }
 // Тест/хэмжилтэд зориулсан дотоод хэсэг
+export const _hyphNames = (s) => s.replace(HYPH_NAME, (x) => x.split(' ').map((w) => w[0].toUpperCase() + w.slice(1)).join('-'))
 export const _internal = { C2M, FQ, analyze, harmonize: (m) => harmonize(m), mkey }

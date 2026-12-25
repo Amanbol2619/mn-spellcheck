@@ -113,6 +113,7 @@ node test/bench.mjs                        # гараар бэлдсэн алд�
 CASES=cases2.txt node test/bench.mjs       # тохируулгад ашиглаагүй жагсаалт (cases3-5 мөн)
 node test/synth.mjs <freq.tsv> 3000        # автоматаар алдаа оруулж шалгах
 node test/fp.mjs <зөв текстийн хавтас>      # зөв текстэд буруу тэмдэглэх хувь
+node test/sentence-convert.mjs             # бүтэн өгүүлбэр: латин (4 хэв), монгол бичгийн хөрвүүлэлт
 ```
 
 ## Эх сурвалж

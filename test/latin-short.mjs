@@ -7,6 +7,7 @@ const cases = [
   ['naiz mini', 'найз минь'], ['kkk za', 'kkk за'], ['hehe za', 'hehe за'], ['ee tiim', 'ээ тийм'],
   ['ochno sn uu', 'очно сайн уу'], ['Hello how are you', 'Hello how are you'], ['zvgeer', 'зүгээр'],
   ['сайн u', 'сайн уу'], ['sain u', 'сайн уу'], ['hun u', 'хүн үү'], ['margaash ireh u', 'маргааш ирэх үү'], ['tsai uu', 'цай юу'], ['сайн уу u', 'сайн уу u'], ['sain bainuu', 'сайн байна уу'],
+  ['bair turees', 'байр түрээс'], ['kino filmiig uzsen', 'кино фильмийг үзсэн'], ['programmuudiin', 'программуудын'], ['paypaliig', 'paypal-ийг'],
   ['bi chamaig hvleej baina', 'би чамайг хүлээж байна'], ['Сайн уу, bi irlee', 'Сайн уу, би ирлээ'],
 ]
 let ok = 0
