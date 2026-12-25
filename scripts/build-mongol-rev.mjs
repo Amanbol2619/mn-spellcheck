@@ -1,10 +1,15 @@
 // Буцаахад дүрмээр алдагддаг бодит үгсийн жагсаалт → data/mongol-rev.js. mongol-bichig.js эсвэл толь өөрчлөгдвөл дахин ажиллуулна
 import fs from 'node:fs'
 const out = new URL('../data/mongol-rev.js', import.meta.url)
-const MIN = +(process.argv[2] ?? 5), SKIP = +(process.argv[3] ?? 0)
+const MIN = +(process.argv[2] ?? 2), SKIP = +(process.argv[3] ?? 0)
 fs.writeFileSync(out, "export default ''\n")
-const { toMongolScript, fromMongolScript, spell } = await import('../spell.js')
+const { spell } = await import('../spell.js')
+// Багцууд зөв бичгийн тольгүй, сайт толин дахь нэрийг (known.tsv) мэддэг: аль нэгэнд нь алдагдах үгийг жагсаана
+const { toMongolScript, fromMongolScript } = await import('../mongol-bichig.js')
 const FQ = new Map(fs.readFileSync(new URL('../data/freq.tsv', import.meta.url), 'utf8').split('\n').map((l) => l.split('\t')).map(([w, f]) => [w, +f || 0]))
+const KN = new Map(fs.readFileSync(new URL('../data/known.tsv', import.meta.url), 'utf8').split('\n').map((l) => l.split('\t')).map(([w, f]) => [w, +f || 0]))
+// толинд байхгүй ч 20 дахин түгээмэл нэрийг (Кубын) ховор үгээр (кубийн) солихгүй
+const HOOKS = [(x) => FQ.get(x) ?? 0, (x) => FQ.get(x) ?? (KN.has(x) ? 1 : 0)]
 const list = []
 let i = 0
 for (const [w, f] of FQ) {
@@ -13,8 +18,7 @@ for (const [w, f] of FQ) {
   if (SKIP && i++ % SKIP === 0) continue // хэмжилт: үлдээсэн үгсийг жагсаалтад оруулахгүй
   const m = toMongolScript(w)
   if (/[ а-яөүё]/.test(m)) continue
-  const b = fromMongolScript(m).toLowerCase()
-  if (b !== w && (FQ.get(b) ?? 0) < f) list.push(w)
+  if (HOOKS.some((freq) => { const b = fromMongolScript(m, { freq }).toLowerCase(); return b !== w && (FQ.get(b) ?? (KN.get(b) ?? 0) / 20) < f })) list.push(w)
 }
 fs.writeFileSync(out, '// Дүрмээр буцаахад алдагддаг үгс (scripts/build-mongol-rev.mjs), CC BY-SA 4.0\nexport default ' + JSON.stringify(list.join(' ')) + '\n')
 console.log('words', list.length)

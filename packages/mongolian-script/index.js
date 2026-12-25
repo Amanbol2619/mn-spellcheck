@@ -710,7 +710,7 @@ const RL = { ь: 'ь', ᠠ: 'а', ᠡ: 'э', ᠢ: 'и', ᠣ: 'о', ᠤ: 'у', �
   ᠲ: 'т', ᠳ: 'д', ᠴ: 'ч', ᠵ: 'ж', ᠶ: 'й', ᠷ: 'р', ᠸ: 'в', ᠹ: 'ф', ᠺ: 'к', ᠻ: 'к', ᠼ: 'ц', ᠽ: 'з', ᠾ: 'х', ᠿ: 'ж', ᡀ: 'лх', ᡁ: 'ж', ᡂ: 'ч' }
 // Таамаг: түгээмэл нөхцлийг тасдаж кирилл дүрмээр, үндсийг үсэг үсгээр
 const RG_SUF = [[/[ᠤᠦ]?ᠭᠰ([ᠠᠡ])ᠨ$/, 'сан', 'сэн'], [/[ᠤᠦ]?ᠭ([ᠠᠡ])ᠳ$/, 'аад', 'ээд'], [/([ᠳᠲ])([ᠠᠡ])ᠭ$/, 'даг', 'дэг'], [/[ᠵ][ᠤᠦ]$/, 'ж', 'ж'], [/[ᠴ][ᠤᠦ]$/, 'ч', 'ч'],
-  [/ᠬ[ᠤᠦ]$/, 'х', 'х'], [/[ᠤᠦ]?ᠯ[ᠠᠡ]ᠭ[ᠠᠡ]$/, 'лаа', 'лээ'], [/ᠨ[ᠤᠦ]ᠭ[ᠤᠦ]ᠳ$/, 'нууд', 'нүүд'], [/ᠴ[ᠤᠦ]ᠳ$/, 'чууд', 'чүүд'], [/[ᠤᠦ]ᠳ$/, 'ууд', 'үүд'], [/ᠯᠠᠭᠴᠢ$|ᠯᠡᠭᠴᠢ$/, 'лагч', 'лэгч'], [/ᠭᠴᠢ$/, 'гч', 'гч']]
+  [/ᠬ[ᠤᠦ]$/, 'х', 'х'], [/[ᠤᠦ]?ᠯ[ᠠᠡ]ᠭ[ᠠᠡ]$/, 'лаа', 'лээ'], [/ᠨ[ᠤᠦ]ᠭ[ᠤᠦ]ᠳ$/, 'нууд', 'нүүд'], [/ᠴ[ᠤᠦ](?:ᠭ[ᠤᠦ])?ᠳ$/, 'чууд', 'чүүд'], [/[ᠤᠦ](?:ᠭ[ᠤᠦ])?ᠳ$/, 'ууд', 'үүд'], [/ᠯᠠᠭᠴᠢ$|ᠯᠡᠭᠴᠢ$/, 'лагч', 'лэгч'], [/ᠭᠴᠢ$/, 'гч', 'гч']]
 function rguess(m) {
   const k0 = harmonize(bare(m).replace(/[\u180A\u180E\u200C\u200D\u202F ]/g, ''))
   const f0 = /[ᠡᠥᠦᠧ]/.test(k0) || !/[ᠠᠣᠤ]/.test(k0)
@@ -721,6 +721,8 @@ function rguess(m) {
     let suf = f0 ? e : a
     suf = lastV(st) === 'о' ? suf.replace(/а/g, 'о') : lastV(st) === 'ө' ? suf.replace(/э/g, 'ө') : suf
     if (/^[аэоө]{2}/.test(suf) && /[аэоөуүи]$/.test(st)) st = /([аэоөуү])\1$|[аэоөуү]й$/.test(st) ? st + 'г' : st.slice(0, -1)
+    // Хоёр гийгүүлэгчийн ард гийгүүлэгчээр эхэлсэн нөхцөл: шургуулах, онгойлгосон
+    if (/[^аэиоөуүыйьяеёю]$/.test(st) && ((/^х$/.test(suf) && !/([аэоө])\1р$/.test(st)) || (/^(с|д|л|ж$|ч$)/.test(suf) && /[^аэиоөуүыйьяеёю]{2}$/.test(st) && !/(нг|[лр][дтжч])$/.test(st)))) st += { о: 'о', ө: 'ө' }[lastV(st)] ?? (f0 ? 'э' : 'а')
     return st + suf
   }
   return rguess1(m)
@@ -735,7 +737,7 @@ function rguess1(m, fh, stemOnly) {
   // Үгийн төгсгөлийн ᠤ/ᠦ орчин үеийн бичигт гээгддэг (ᠤᠰᠤ → ус)
   if (!mvs && (k.match(/[ᠠᠡᠢᠣᠤᠥᠦAEUO]/g) ?? []).length > 1) k = k.replace(stemOnly ? /(?<=[^ᠠᠡᠢᠣᠤᠥᠦ])[ᠣᠤᠥᠦ]$/ : /(?<=[^ᠠᠡᠢᠣᠤᠥᠦ])[ᠤᠦ]$/, '')
   k = k.replace(/(?<=.[^ᠢ]*)ᠴᠢ$/, 'ᠴ') // найрагч, гээч
-  if (stemOnly) k = k.replace(/(?<=[^ᠠᠡᠢᠣᠤᠥᠦᠵᠴᠱ])ᠢ$/, 'ь')
+  if (stemOnly) k = k.replace(/(?<=[^ᠠᠡᠢᠣᠤᠥᠦᠧᠵᠴᠱ])ᠢ$/, 'ь')
   k = k.replace(/ᠧᠢ/g, 'ᠧй') // музейн, швейцар
   if (!stemOnly) k = k.replace(/(?<=[ᠠᠡᠣᠤᠥᠦ])ᠢ$/, 'й')
   // Үгийн дундах ᠪ эгшиг, ᠷ, ᠯ-ийн ард в болно (ᠠᠪᠤᠷᠠᠬᠤ → аврах)
@@ -762,7 +764,9 @@ const QWORD = /(^|\s)(юу|юуг|юунд|юуны|яаж|яагаад|хэн|�
 function reverseWord1(piece, freq) {
   const k = mkey(piece)
   if (REV_FIX[k]) return { to: REV_FIX[k], source: 'dict', alternatives: [] }
-  const [stem, ...sufs] = piece.split(NN)
+  let [stem, ...sufs] = piece.split(NN)
+  // Нийлмэл үг (ᠬᠥᠯ ᠪᠥᠮᠪᠦᠭᠡ) + нөхцөл: хөлбөмбөгийн
+  for (let i = sufs.length - 1; i > 0; i--) { if (SUFKIND.some(([re]) => re.test(mkey(sufs[0])))) break; const st = [stem, ...sufs.slice(0, i)].join(NN); if (M2C.has(mkey(st))) { sufs = sufs.slice(i); stem = st; break } }
   const cands = []
   const add = (list, source, prior) => list.forEach((c, i) => cands.push({ c, source, prior: prior - i * 0.01 }))
   for (const c of M2C.get(k) ?? []) cands.push({ c, source: 'dict', prior: 1.5 + Math.min(Math.log1p(FQ.get(c) ?? 0) / 3, 1.5) + (bare(C2M.get(c)?.[0] ?? '') === bare(piece) ? 1.5 : 0) }) // яг ижил үсэгтэй нь түрүүлнэ (ᠵᠤᠨ: зун, жон биш)
@@ -858,7 +862,7 @@ export function fromMongolScript(text, opts = {}) {
   if (!M2C) buildReverse()
   // Нөхцлийг энгийн зайгаар тусгаарласан бол нарийн зайгаар солино: ᠬᠣᠲᠠ ᠳᠤ → ᠬᠣᠲᠠ\u202Fᠳᠤ
   text = String(text).replace(/(?<=[\u1820-\u18AF\u180B-\u180F]) ([\u1820-\u18AF\u180B-\u180F]+)(?=[^\u1800-\u18AF\u202F]|$)/g, (x, suf) =>
-    SUFKIND.some(([re]) => re.test(mkey(suf))) ? NN + suf : x)
+    !/^ᠣ/.test(suf) && SUFKIND.some(([re]) => re.test(mkey(suf))) ? NN + suf : x) // ᠣᠨ (он) нь ᠤᠨ нөхцөл биш
   const freq = opts.freq ?? defaultFreq()
   const words = []
   let out = '', last = 0, sentStart = true, prev = null
@@ -866,6 +870,7 @@ export function fromMongolScript(text, opts = {}) {
     const gap = cpunct(text.slice(last, mt.index))
     // Тоо, товчилсон үгийн ард залгасан нөхцөл: 2019\u202Fᠦ → 2019-ийн, ЦЕГ\u202Fᠤ → ЦЕГ-ын
     let sa = /\u202F$/.test(gap) && /[0-9A-Za-zА-ЯЁӨҮ%)"”»']\u202F$/.test(out + gap) && SUF_BACK[mkey(mt[0])]
+    if (sa === 'ийн' && mkey(mt[0]) === 'ᠶᠢᠨ' && /[^0-9А-ЯЁӨҮ]\u202F$/.test(out + gap)) sa = 'гийн' // A-гийн
     // Эгшгээр төгссөн товчлолын ард: НАХЯ-ны
     if (sa && /[АЭОӨУҮЯЕИЫ]\u202F$/.test(out + gap)) sa = /У\u202F$/.test(out + gap) ? (/^(ын|ийн)$/.test(sa) ? 'ын' : sa) : /О\u202F$/.test(out + gap) && sa === 'ийн' ? 'гийн' : { ын: 'ны', ийн: 'ний' }[sa] ?? sa // АНУ-ын, НАТО-гийн
     // Огноо: 12-ны өдөр, 1-ний
@@ -888,7 +893,7 @@ export function fromMongolScript(text, opts = {}) {
     let r = reverseWord(mt[0], freq)
     // ᠪᠤᠢ асуултын төгсгөлд: вэ/бэ (в, м, н-ийн ард бэ)
     const tail = out.slice(-200), clause = tail.slice(Math.max(tail.lastIndexOf('.'), tail.lastIndexOf('!'), tail.lastIndexOf('?'), tail.lastIndexOf(',')) + 1)
-    if (mkey(mt[0]) === 'ᠪᠤᠢ' && (/^\s*[?？]/.test(text.slice(mt.index + mt[0].length)) || QWORD.test(clause) || /^[\s\u202F]*ᠭᠡ(ᠵᠦ|ᠬᠦ|ᠭᠰᠡᠨ|ᠰᠡᠨ)/.test(text.slice(mt.index + mt[0].length)))) r = { to: /[внм] $/.test(out) ? 'бэ' : 'вэ', source: 'rule', alternatives: [] }
+    if (mkey(mt[0]) === 'ᠪᠤᠢ' && (/^\s*[?？]/.test(text.slice(mt.index + mt[0].length)) || (QWORD.test(clause) && !/[жч] $/.test(out) && !/^\s*ᠪᠣᠯ/.test(text.slice(mt.index + mt[0].length))) || /^[\s\u202F]*ᠭᠡ(ᠵᠦ|ᠬᠦ|ᠭᠰᠡᠨ|ᠰᠡᠨ)/.test(text.slice(mt.index + mt[0].length)))) r = { to: /[внм] $/.test(out) ? 'бэ' : 'вэ', source: 'rule', alternatives: [] }
     // ᠬᠤ ᠦᠭᠡᠢ → -хгүй, ᠭᠠᠷᠤᠭ᠎ᠠ ᠦᠭᠡᠢ → гараагүй, ᠠᠷᠭ᠎ᠠ ᠦᠭᠡᠢ → аргагүй
     const ug = mkey(mt[0]).match(new RegExp('^ᠦᠭᠡᠢ(?:' + NN + '(.+))?$')), ugs = ug && (ug[1] ? { ᠪᠡᠷ: 'гээр', ᠡᠴᠡ: 'гээс', ᠢ: 'г', ᠶᠢ: 'г', ᠢᠨ: 'н', ᠶᠢᠨ: 'н', ᠳᠦ: 'д', ᠲᠡᠢ: 'тэй' }[ug[1]] : '')
     if (ug && ugs !== undefined && prevNow && gap === ' ') {
@@ -906,6 +911,7 @@ export function fromMongolScript(text, opts = {}) {
         }
         else if (/ᠳ[ᠠᠡ]ᠭ$/.test(prevNow.k)) merged = prevNow.to + 'гүй' // болдоггүй
         // Нэр + ᠦᠭᠡᠢ → -гүй (боломжгүй); "ч үгүй", "эсвэл үгүй" тусдаа
+        else if (freq && /ᠠᠢ$/.test(prevNow.k) && /ая$/.test(prevNow.to) && sc(prevNow.to.replace(/я$/, 'йгүй')) > 0) merged = prevNow.to.replace(/я$/, 'йгүй') // сайгүй
         else if ((prevNow.source !== 'guess' || (freq?.(prevNow.to.toLowerCase() + 'гүй') > 0)) && !/ᠭᠰ[ᠠᠡ]ᠨ$/.test(prevNow.k) && !REV_FIX[prevNow.k] && (opts.freq ? (opts.freq(prevNow.to.toLowerCase() + 'гүй') ?? 0) > 0 : true)) merged = prevNow.to + 'гүй'
       }
       if (merged) {
@@ -927,14 +933,16 @@ export function fromMongolScript(text, opts = {}) {
     const pick = (c, why) => { if (why && r.to !== c) r = { ...r, to: c, source: 'rule', alternatives: [r.to, ...r.alternatives.filter((x) => x !== c)] } }
     const mk = mkey(mt[0])
     // ᠳᠠᠷᠤᠭ᠎ᠠ: "ирсний дараа", "жилийн дараа", "дараа нь" ↔ "хотын дарга"
-    if (mk === 'ᠳᠠᠷᠤᠭᠠ') pick('дараа', /(с|сн|х)(ы|ий|ний|ны)$|^(хоногийн|жилийн|сарын|өдрийн|цагийн|минутын|хоног|жил|сар|өдөр|цаг|минут|үүний|түүний|үүнээс|үйлдлийн|хурлын|тоглолтын|сонгуулийн|арга|хэмжээний)$/.test(pw) || /^[\s]*ᠨᠢ/.test(after))
+    // Их Хурлын дарга, дарга Д.Бат
+    if (mk === 'ᠳᠠᠷᠤᠭᠠ' && (/их хурлын $/i.test(out) || /^\s*[\u1820-\u1842]{1,2}᠃/.test(after))) pick('дарга', true)
+    else if (mk === 'ᠳᠠᠷᠤᠭᠠ') pick('дараа', /(с|сн|х)(ы|ий|ний|ны)$|^(хоногийн|жилийн|сарын|өдрийн|цагийн|минутын|хоног|жил|сар|өдөр|цаг|минут|үүний|түүний|үүнээс|үйлдлийн|хурлын|тоглолтын|сонгуулийн|арга|хэмжээний)$/.test(pw) || /^[\s]*ᠨᠢ/.test(after))
     if (mk === 'ᠳᠠᠷᠤᠭᠠ' + NN + 'ᠶᠢᠨ' || mk === 'ᠳᠠᠷᠤᠭᠠ' + NN + 'ᠢᠨ') pick(!/(ын|ийн|ны|ний|гийн)$/.test(pw) && /^\s*(ᠵᠢᠯ|ᠰᠠᠷ|ᠡᠳᠦᠷ|ᠥᠳᠦᠷ|ᠤᠳᠠᠭ|ᠳᠣᠯᠤᠭ|ᠬᠣᠨᠤᠭ|ᠴᠠᠭ|ᠦᠶ᠎ᠡ|ᠲᠣᠭᠯᠠᠯᠲᠠ|ᠠᠯᠬᠤᠮ)/.test(after) ? 'дараагийн' : 'даргын', true) // дараагийн жил (хуучин бичлэг) ↔ хотын даргын
     if (mt[0] === 'ᠴᠠᠭ ᠲᠠᠭᠠᠨ' || mt[0] === 'ᠴᠠᠭ\u202Fᠲᠠᠭᠠᠨ') pick('цагтаа', true)
     // ᠲᠠᠨ᠎ᠤ → танай (ᠲᠠᠨ ᠤ → таны)
     if (mt[0] === 'ᠲᠠᠨ\u180Eᠤ') pick('танай', true)
     // ᠡᠪᠦᠭᠡ: өвөг дээдэс ↔ өвөө
     if (mk === 'ᠡᠪᠦᠭᠡ') pick(/^\s*(ᠳᠡᠭᠡᠳᠦ|ᠡᠴᠢᠭᠡ)/.test(after) ? 'өвөг' : 'өвөө', true)
-    if (/^ᠡᠪᠦᠭᠡ[\u202F ]?ᠡᠴᠡ$/.test(mk) && /^\s*ᠡᠭᠦᠰ/.test(after)) pick('өвгөөс', true)
+    if (/^ᠡᠪᠦᠭᠡ[\u202F ]?ᠡᠴᠡ$/.test(mk) && /^\s*(ᠡᠭᠦᠰ|ᠤᠯᠠᠮᠵᠢ|ᠰᠠᠯᠪᠤᠷᠢ|ᠭᠠᠷᠤᠯ)/.test(after)) pick('өвгөөс', true)
     // ᠤᠷᠢᠳᠠ: урьд нь, урьд өмнө ↔ урд
     if (mk === 'ᠤᠷᠢᠳᠠ') pick('урьд', /^\s*(ᠨᠢ|ᠡᠮᠦᠨ|ᠥᠮᠦᠨ|ᠰᠥᠨᠢ|ᠡᠳᠦᠷ|ᠥᠳᠦᠷ|ᠣᠷᠣᠢ)/.test(after))
     // ᠤᠷᠤᠭᠤ: өмнөх үгийн эгшиг, сүүлийн р-ээр руу/рүү/луу/лүү
@@ -958,4 +966,4 @@ const defaultFreq = () => DF ??= ((m) => (w) => m.get(w) ?? 0)(new Map(FREQ_TXT.
 export default { toMongolScript, fromMongolScript }
 // Тест/хэмжилтэд зориулсан дотоод хэсэг
 export const _hyphNames = (s) => s.replace(HYPH_NAME, (x) => x.split(' ').map((w) => w[0].toUpperCase() + w.slice(1)).join('-'))
-export const _internal = { C2M, FQ, analyze, harmonize: (m) => harmonize(m), mkey }
+export const _internal = { C2M, FQ, analyze, harmonize: (m) => harmonize(m), mkey, bare }

@@ -40,6 +40,6 @@ function run(name, conv, minW, minS) {
   if (SHOW) console.log([...miss].sort((x, y) => y[1] - x[1]).slice(0, SHOW).map(([k, v]) => `    ${v} ${k}`).join('\n'))
 }
 for (const [name, over, w, q] of STYLES) run(name, (s) => toCyrillic(latin(s, over)), w, q)
-run('монгол бичиг', (s) => fromMongolScript(toMongolScript(s)), 98.5, 80)
+run('монгол бичиг', (s) => fromMongolScript(toMongolScript(s)), 99, 87)
 console.log(`${all.size} өөр үг шалгав`)
 process.exit(bad ? 1 : 0)

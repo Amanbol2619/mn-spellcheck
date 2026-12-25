@@ -154,13 +154,13 @@ function gramAlt(w, p, n) {
 const gapMark = (g, side, w) => (/\d/.test(g) ? '0' : g.includes(',') ? ',' : /[;:()"«»“”.!?\n]/.test(g) ? side : w)
 // Хөрвүүлэлтийн хоёрдмол үг (narii n → нарийн/нарын, ᠬᠤᠮᠤᠨ): эхнийхээс хөрш үгтэйгээ илт дээр таарах хувилбарын дугаар
 const PG_A = 0.7
-function gramPick(cands, p, n, min) {
+function gramPick(cands, p, n, min, minX = PG_X) {
   const sc = cands.map((c) => { const w = c.toLowerCase(); return gramScore(p, w, n) + PG_A * Math.log((FREQ.get(w) ?? 0) + 1) })
   let b = 0
   for (let j = 1; j < sc.length; j++) if (sc[j] > sc[b]) b = j
   // загварт өөрийн ангитай биш (зөвхөн төгсгөлөөр нь мэддэг) үгэнд илүү итгэлтэй байх шаардлагатай: байр түрээс (төрөөс биш)
   const own = (c) => { const w = c.toLowerCase(); return gramClass(w) === w }
-  return b && sc[b] - sc[0] >= (own(cands[0]) && own(cands[b]) ? min : PG_X) ? b : 0
+  return b && sc[b] - sc[0] >= (own(cands[0]) && own(cands[b]) ? min : minX) ? b : 0
 }
 // Эгшиг зохицлоор шийдэгддэг сул үг, хөршөөр ялгагддаггүй үг
 const LAT_FIXED = new Set('руу рүү луу лүү лээ лэе шүү даа дээ доо дөө оноо юу уу үү вэ бэ'.split(' '))
@@ -1515,7 +1515,7 @@ export function toCyrillic(text, opts = {}) {
 export { suggest, spell, wdist }
 
 // Монгол бичиг ↔ кирилл. Буцаах чиглэлд үгийн давтамжаар зөв хэлбэрийг сонгоно (газрын/газарын)
-import { toMongolScript as _toMS, fromMongolScript as _fromMS, _hyphNames } from './mongol-bichig.js'
+import { toMongolScript as _toMS, fromMongolScript as _fromMS, _hyphNames, _internal as _ms } from './mongol-bichig.js'
 export function toMongolScript(text, opts = {}) { return _toMS(text, opts) }
 // Хүн, газрын нэрийг толь (Hunspell) дээр том үсгээр байвал том үсгээр бичнэ: улаанбаатар → Улаанбаатар
 const CASE_END = /^(.{4,}?)(ын|ийн|ы|ий|ыг|ийг|т|д|ад|эд|од|өд|аас|ээс|оос|өөс|аар|ээр|оор|өөр|тай|тэй|той)$/
@@ -1526,8 +1526,125 @@ const capName = (w) => {
   const st = w.match(CASE_END)?.[1] // америкаас → Америкаас
   return st && !spell(st) && spell(st[0].toUpperCase() + st.slice(1)) ? up : w
 }
+// Толинд байхгүй тул таамгаар буцаасан үгийг засна: ᠱᠤᠷᠭᠤᠭᠤᠯᠬᠤ → шургуулах (шургуулх биш).
+// Ойролцоо хувилбаруудаас зөв бичгийн толинд байгаа, монгол бичгээр яг ижил бичигддэгийг л авна.
+const msFixCache = new Map()
+const okWord = (w) => spell(w) || spell(w[0].toUpperCase() + w.slice(1))
+function msVowelEdits(w) {
+  const back = /[аоуяёы]/.test(w), out = [], V = 'аэиоөуүыйяеёюь'
+  const ins = back ? 'аоуи' : 'эөүи', swap = { у: 'о', о: 'у', ү: 'ө', ө: 'ү', и: 'ь', ь: 'и', э: 'и' }
+  for (let i = 1; i < w.length; i++) {
+    const c = w[i], pv = w[i - 1], nx = w[i + 1] ?? ''
+    if (!V.includes(c) && !V.includes(pv)) for (const v of ins) out.push(w.slice(0, i) + v + w.slice(i))
+    if (/[аэоөуү]/.test(c)) {
+      if (pv !== c && nx !== c) { out.push(w.slice(0, i) + c + w.slice(i)); out.push(w.slice(0, i) + w.slice(i + 1)) }
+      if (nx === c) out.push(w.slice(0, i) + w.slice(i + 1))
+    }
+    if (c === 'и' && nx !== 'й') { out.push(w.slice(0, i + 1) + 'й' + w.slice(i + 1)); out.push(w.slice(0, i) + w.slice(i + 1)) }
+    if (swap[c] && pv !== c && nx !== c) out.push(w.slice(0, i) + swap[c] + w.slice(i + 1))
+  }
+  const g = w.match(/^(.+)(ийн|ын|ийг|ыг)(хаа|хээ)?$/)
+  if (g) out.push(g[1] + { ийн: 'ын', ын: 'ийн', ийг: 'ыг', ыг: 'ийг' }[g[2]] + (g[3] ?? ''))
+  const c0 = w[0]
+  if (/[аэоөуү]/.test(c0) && w[1] !== c0) out.push(c0 + w)
+  return out
+}
+function msRepair(piece, to, rule) {
+  const key = piece + '|' + to
+  if (msFixCache.has(key)) return msFixCache.get(key)
+  const k = _ms.mkey(piece), low = to.toLowerCase()
+  // үсэг нь яг таарсан таамгийг (Мохаммед) ᠣ/ᠤ зөрүүтэй үгээр солихгүй
+  const raw = _ms.bare(piece), strict = _ms.bare(_toMS(low)) === raw
+  const same0 = (c) => { if (!okWord(c)) return false; const m = _toMS(c); return strict ? _ms.bare(m) === raw : _ms.mkey(m) === k }
+  let same = same0
+  // ᠵ: ж/з, ᠴ: ч/ц, ᠪ: в/б
+  let bases = [low]
+  for (let i = 0; i < low.length && bases.length < 16; i++) {
+    const alt = { ж: 'з', ч: 'ц', в: 'б', б: i ? 'в' : null }[low[i]]
+    if (alt) bases = bases.flatMap((b) => [b, b.slice(0, i) + alt + b.slice(i + 1)])
+  }
+  // дүрмээр гаргасан нөхцлийг (Паулын, Португалд) өөрчлөхгүй
+  const tail = rule && low.match(/(?:ын|ийн|ыг|ийг|[дт]|[аэоө]{2}[срн]?|т[аэо]й)$/)?.[0]
+  if (tail) same = (c) => c.endsWith(tail) && c.at(-tail.length - 1) === low.at(-tail.length - 1) && same0(c)
+  let hit = bases.filter(same)
+  if (!hit.length) {
+    const one = bases.map(msVowelEdits)
+    hit = [...new Set(one.flat())].filter(same)
+    if (!hit.length && low.length <= 18) hit = [...new Set(one.slice(0, 4).flat().flatMap(msVowelEdits))].filter(same)
+  }
+  const exact = (c) => _ms.bare(_toMS(c)) === raw
+  const best = [...new Set(hit)].sort((a, b) => exact(b) - exact(a) || (FREQ.get(b) ?? 0) - (FREQ.get(a) ?? 0) || wdist(low, a) - wdist(low, b)).slice(0, 4)
+  if (msFixCache.size > 20000) msFixCache.clear()
+  msFixCache.set(key, best)
+  return best
+}
+// Монгол бичгээр яг ижил бичигддэг үгсийг (ᠣᠳᠣ: од/одоо) хөрш үгсээр нь сонгоно
+const PG_S = 1, PG_SX = 2
+const MS_FIXED = new Set('руу рүү луу лүү уу үү юу юү вэ бэ буй бий даа дээ доо дөө шүү ч дараа дарга өөрийгөө'.split(' '))
+function msContext(r) {
+  const low = r.words.map((w) => w.to.toLowerCase()), pos = []
+  let at = 0
+  for (const w of r.words) { const i = r.text.indexOf(w.to, at); if (i < 0) return; pos.push(i); at = i + w.to.length }
+  const end = (k) => pos[k] + low[k].length, sw = []
+  r.words.forEach((w, k) => {
+    if (!w.alternatives?.length || MS_FIXED.has(low[k]) || !/^[а-яөүё]+$/i.test(w.to)) return
+    const key = _ms.mkey(w.word)
+    const c = [low[k], ...new Set(w.alternatives.map((x) => x.toLowerCase()).filter((x) => x !== low[k] && /^[а-яөүё]+$/.test(x) && (FREQ.get(x) ?? 0) >= 20 && spell(x) && _ms.mkey(_toMS(x)) === key))].slice(0, 5)
+    if (c.length < 2) return
+    const p = k ? gapMark(r.text.slice(end(k - 1), pos[k]), '<s>', low[k - 1]) : '<s>'
+    const n = k + 1 < low.length ? gapMark(r.text.slice(end(k), pos[k + 1]), '</s>', low[k + 1]) : /^\s*[.!?\n]/.test(r.text.slice(end(k))) ? '</s>' : '?'
+    if (/^(<s>|,)$/.test(p) && /^(<\/s>|,|\?)$/.test(n)) return
+    const b = gramPick(c, p, n, PG_S, PG_SX)
+    if (b) sw.push([k, c[b]])
+  })
+  for (const [k, x] of sw.reverse()) {
+    const w = r.words[k], to = w.to[0] !== w.to[0].toLowerCase() ? x[0].toUpperCase() + x.slice(1) : x
+    r.text = r.text.slice(0, pos[k]) + to + r.text.slice(end(k))
+    r.words[k] = { ...w, to, source: 'rule', alternatives: [w.to, ...w.alternatives.filter((a) => a.toLowerCase() !== x)] }
+  }
+}
+// Зураастай нэр монгол бичигт зайтай бичигдэнэ: ᠨᠢᠦ ᠶᠣᠷᠺ → Нью-Йорк. Энгийн хоёр үг байж болохыг (дархан уул) орхино
+let MS_HYPH = null
+const msHyph = () => MS_HYPH ??= new Map([...new Set(HYPH.values())]
+  .filter((n) => !n.toLowerCase().split('-').every((x) => (FREQ.get(x) ?? 0) >= 30 && spell(x)))
+  .map((n) => [n.split('-').map((x) => _ms.mkey(_toMS(x))).join(' '), n.split('-')]))
+function msHyphens(r) {
+  const H = msHyph(), W = r.words
+  let at = 0
+  const pos = W.map((w) => { const i = r.text.indexOf(w.to, at); if (i >= 0) at = i + w.to.length; return i })
+  for (let k = W.length - 2; k >= 0; k--) for (const n of [3, 2]) {
+    if (k + n > W.length) continue
+    const g = W.slice(k, k + n), [last, ...suf] = g[n - 1].word.split('\u202F')
+    const name = H.get([...g.slice(0, -1).map((w) => _ms.mkey(w.word)), _ms.mkey(last)].join(' '))
+    if (!name || g.some((w, i) => pos[k + i] < 0 || (i && r.text.slice(pos[k + i - 1] + g[i - 1].to.length, pos[k + i]) !== ' '))) continue
+    const tail = g[n - 1].to, end = name[n - 1]
+    if (suf.length && !tail.toLowerCase().startsWith(end.toLowerCase())) continue
+    const to = [...name.slice(0, -1), end + (suf.length ? tail.slice(end.length) : '')]
+    r.text = r.text.slice(0, pos[k]) + to.join('-') + r.text.slice(pos[k + n - 1] + tail.length)
+    to.forEach((x, i) => { W[k + i] = { ...g[i], to: x, source: 'dict' } })
+    break
+  }
+}
 export function fromMongolScript(text, opts = {}) {
-  const r = _fromMS(text, { freq: (w) => FREQ.get(w) ?? (KNOWN.has(w) ? 1 : 0), ...opts, details: true })
+  const r = _fromMS(text, { freq: (w) => FREQ.get(w) ?? (KNOWN.has(w) ? 1 : /гүй$/.test(w) && spell(w) ? 0.5 : 0), ...opts, details: true })
+  if (opts.freq === undefined) {
+    let at = 0, txt = ''
+    r.words = r.words.map((w) => {
+      const i = r.text.indexOf(w.to, at)
+      if (i < 0) return w
+      let to = w.to, res = w
+      if (/^(guess|rule)$/.test(w.source) && /^[а-яөүё]{3,}$/i.test(to) && !okWord(to.toLowerCase()) && !FREQ.has(to.toLowerCase()) && !KNOWN.has(to.toLowerCase())) {
+        const c = msRepair(w.word, to, w.source === 'rule')
+        if (c.length) { to = to[0] !== to[0].toLowerCase() ? c[0][0].toUpperCase() + c[0].slice(1) : c[0]; res = { ...w, to, source: 'rule', alternatives: c.slice(1) } }
+      }
+      txt += r.text.slice(at, i) + to
+      at = i + w.to.length
+      return res
+    })
+    r.text = txt + r.text.slice(at)
+    msContext(r)
+    msHyphens(r)
+  }
   const out = _hyphNames(r.text.replace(/[А-ЯЁӨҮа-яёөү]+/g, capName)) // зай → зураас: үсгийн байрлал хэвээр
   return opts.details ? { ...r, text: out, words: r.words.map((w) => ({ ...w, to: capName(w.to) })) } : out
 }
