@@ -1,10 +1,12 @@
 // Жинхэнэ өгүүлбэрийн үг бүрт санамсаргүй нэг алдаа (дутуу, солигдсон, хөрш товч) оруулж, эхний санал зөв эсэхийг хэмжинэ
+// WIKI=1 чатын оронд Википедиагийн өгүүлбэр (хөрш үгийн тоонд ороогүй нийтлэлүүд, үг бүрийг хамгийн ихдээ 2 удаа)
 // SEED=5 өөр алдаанууд, SHOW=50 алдсаныг жагсаана
 import fs from 'node:fs'
 import { check, spell } from '../spell.js'
 const dir = new URL('./', import.meta.url)
-const sents = new Set()
-for (const f of fs.readdirSync(dir)) if (/latin.*\.txt$/.test(f)) for (const l of fs.readFileSync(new URL(f, dir), 'utf8').split(/\r?\n/)) {
+const WIKI = !!process.env.WIKI
+const sents = new Set(WIKI ? fs.readFileSync(new URL('wiki-sentences.txt', dir), 'utf8').split(/\r?\n/).filter((l) => l && l[0] !== '#') : [])
+if (!WIKI) for (const f of fs.readdirSync(dir)) if (/latin.*\.txt$/.test(f)) for (const l of fs.readFileSync(new URL(f, dir), 'utf8').split(/\r?\n/)) {
   const c = l.split('|')[1]?.trim()
   if (c && /^[а-яөүёА-ЯӨҮЁ ,.?!-]+$/.test(c) && c.split(' ').length >= 3) sents.add(c)
 }
@@ -20,8 +22,10 @@ const KINDS = {
 const words = new Set()
 for (const [name, [min, f]] of Object.entries(KINDS)) {
   let n = 0, top1 = 0, top3 = 0
-  const bad = []
-  for (const s of sents) for (const m of s.matchAll(/[а-яөүё]{4,}/g)) {
+  const bad = [], seen = new Map()
+  for (const s of sents) for (const m of s.matchAll(/(?<![А-Яа-яӨөҮүЁё-])[а-яөүё]{4,}(?![а-яөүё-])/g)) {
+    if (WIKI && ((seen.get(m[0]) ?? 0) >= 2 || !spell(m[0]))) continue
+    seen.set(m[0], (seen.get(m[0]) ?? 0) + 1)
     const w = m[0], x = f(w), end = m.index + x.length
     if (x === w || spell(x)) continue
     words.add(w); n++

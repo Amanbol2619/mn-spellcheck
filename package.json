@@ -22,6 +22,7 @@
     "data/known.tsv.br",
     "data/context.tsv.br",
     "data/latctx.tsv.br",
+    "data/gram.tsv.br",
     "mongol-bichig.js",
     "data/mongol-lexicon.js",
     "data/mongol-rev.js",
