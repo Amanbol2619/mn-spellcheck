@@ -1,6 +1,6 @@
 {
   "name": "mongol-bichig",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Кирилл ↔ монгол бичиг хөрвүүлэгч. Cyrillic ↔ traditional Mongolian script converter, offline, no dependencies, works in Node and browsers.",
   "type": "module",
   "main": "index.js",
