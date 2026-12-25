@@ -124,7 +124,7 @@ const VERB_END = [
   [/^в$/, 'v'], [/^л[аэоө]{2}$/, 'laa'], [/^в[аэоө]л$/, 'val'], [/^хгүй$/, 'hgui'], [/^х$/, 'h'], [/^гүй$/, 'gui'], [/^г?[аэоө]{2}гүй$/, 'aagui'], [/^иагүй$/, 'aagui'], [/^иад$/, 'aad'],
   [/^ж[аэоө]{2}$/, 'jee'], [/^(ъя|ъё|ье|ьё|я|е|ё)$/, 'ya'], [/^ч[аэоө]{2}$/, 'jee'], [/^с[аэоө]н[аэоө]{2}$/, 'sanaa'],
   [/^т[аэоө]л$/, 'tal'], [/^г?[аэоө]{2}ч$/, 'aach'], [/^н$/, 'n'], [/^вч$/, 'vch'], [/^б[аэо]л$/, 'val'], [/^лт$/, 'lt'], [/^с[аэоө]{2}р$/, 'saar'], [/^м[аэоө]гц$/, 'magts'], [/^г?[аэоө]{2}р[аэо]й$/, 'aarai'],
-  [/^д[аэоө]ггүй$/, 'daggui'], [/^с[аэоө]нгүй$/, 'gui'], [/^лгүй$/, 'lgui'],
+  [/^д[аэоө]ггүй$/, 'daggui'], [/^с[аэоө]нгүй$/, 'sgui'], [/^лгүй$/, 'lgui'],
 ]
 function verbSuffix(stem, kind) {
   const f = front(stem), l = lastOf(stem), V = isV(l)
@@ -151,7 +151,9 @@ function verbSuffix(stem, kind) {
     case 'h': return stem + (f ? 'ᠬᠦ' : 'ᠬᠤ')
     case 'hgui': return stem + (f ? 'ᠬᠦ' : 'ᠬᠤ') + ' ᠦᠭᠡᠢ'
     case 'aagui': return stem + (V ? (f ? 'ᠭᠡ' : 'ᠭ᠎ᠠ') : (f ? 'ᠦᠭᠡ' : 'ᠤᠭ᠎ᠠ')) + ' ᠦᠭᠡᠢ'
-    case 'gui': return stem + (V ? (f ? 'ᠭᠰᠡᠨ' : 'ᠭᠰᠠᠨ') : (f ? 'ᠦᠭᠰᠡᠨ' : 'ᠤᠭᠰᠠᠨ')) + ' ᠦᠭᠡᠢ'
+    case 'gui': if (/ᠴᠢᠬ[ᠠᠡ]$/.test(stem)) return verbSuffix(stem, 'hgui') // хаячихгүй
+    // falls through
+    case 'sgui': return stem + (V ? (f ? 'ᠭᠰᠡᠨ' : 'ᠭᠰᠠᠨ') : (f ? 'ᠦᠭᠰᠡᠨ' : 'ᠤᠭᠰᠠᠨ')) + ' ᠦᠭᠡᠢ'
     case 'ya': return stem + (V ? '' : f ? 'ᠦ' : 'ᠤ') + (f ? 'ᠶ᠎ᠡ' : 'ᠶ᠎ᠠ')
     case 'jee': return stem + (soft(l) ? (f ? 'ᠵᠡᠢ' : 'ᠵᠠᠢ') : (f ? 'ᠴᠡᠢ' : 'ᠴᠠᠢ'))
   }
@@ -889,7 +891,7 @@ export function fromMongolScript(text, opts = {}) {
     const ug = mkey(mt[0]).match(new RegExp('^ᠦᠭᠡᠢ(?:' + NN + '(.+))?$')), ugs = ug && (ug[1] ? { ᠪᠡᠷ: 'гээр', ᠡᠴᠡ: 'гээс', ᠢ: 'г', ᠶᠢ: 'г', ᠢᠨ: 'н', ᠶᠢᠨ: 'н', ᠳᠦ: 'д', ᠲᠡᠢ: 'тэй' }[ug[1]] : '')
     if (ug && ugs !== undefined && prevNow && gap === ' ') {
       let merged = null
-      if (/х$/.test(prevNow.to)) merged = prevNow.to + 'гүй'
+      if (/х$/.test(prevNow.to)) merged = prevNow.to.replace(/чих[аэоө]х$/, 'чих') + 'гүй' // хийчихгүй
       else {
         const vs = /ᠭ[ᠠᠡ]$/.test(prevNow.k) ? verbToCyr(prevNow.k + 'ᠦᠭᠡᠢ').map((x) => x.c) : []
         const sc = (c) => freq ? freq(c) ?? 0 : 0
@@ -897,8 +899,8 @@ export function fromMongolScript(text, opts = {}) {
         else if (/ᠯ$/.test(prevNow.k) && !M2C.has(prevNow.k) && verbToCyr(prevNow.k + 'ᠦᠭᠡᠢ').length) merged = verbToCyr(prevNow.k + 'ᠦᠭᠡᠢ').map((x) => x.c).sort((a, b) => sc(b) - sc(a))[0] // хийлгүй
         else if (/ᠭᠰ[ᠠᠡ]ᠨ$/.test(prevNow.k) && /с[аэоө]н$/.test(prevNow.to)) { // байсангүй, бүтээгүй
           const b = prevNow.to.slice(0, -3), a = b + (/([аэоөуү])\1$/.test(b) ? '' : prevNow.to.at(-2).repeat(2)) + 'гүй', n = prevNow.to + 'гүй'
-          const w = sc(n) > 0 ? n : a
-          if (sc(w) > 0) merged = w
+          const w = /чихс[аэоө]н$/.test(prevNow.to) || sc(n) > 0 && !(sc(a) > sc(n) && /([аэоөуү])\1$/.test(b)) ? n : a // хэлсэнгүй; үндэс нь урт эгшигтэй бол тараагүй
+          if (sc(w) > 0 || /чихс[аэоө]н$/.test(prevNow.to)) merged = w
         }
         else if (/ᠳ[ᠠᠡ]ᠭ$/.test(prevNow.k)) merged = prevNow.to + 'гүй' // болдоггүй
         // Нэр + ᠦᠭᠡᠢ → -гүй (боломжгүй); "ч үгүй", "эсвэл үгүй" тусдаа
