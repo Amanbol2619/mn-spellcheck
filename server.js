@@ -8,7 +8,8 @@ import { check, toCyrillic, toMongolScript, fromMongolScript } from './spell.js'
 
 const PUBLIC = fileURLToPath(new URL('./public', import.meta.url))
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.ttf': 'font/ttf', '.woff2': 'font/woff2' }
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.ttf': 'font/ttf', '.woff2': 'font/woff2',
+  '.apk': 'application/vnd.android.package-archive' }
 const MAX_BODY = 200 * 1024
 
 // IP тус бүрд минутад RATE_LIMIT хүсэлт (үнэгүй серверийг хэт ачаалахаас сэргийлнэ)
