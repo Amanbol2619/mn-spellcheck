@@ -60,7 +60,7 @@ const CTX_RARE = +(process.env.CTX_RARE ?? 50), CTX_T_RARE = +(process.env.CTX_T
 const CTX_T = +(process.env.CTX_T ?? 30), CTX_E = +(process.env.CTX_E ?? 20), CTX_S = +(process.env.CTX_S ?? 1.5) // тоологдоогүй (<3) хөршийн тоо
 let FREQ_TOTAL = 0
 // Хоёр хувилбар хоёулаа түгээмэл, контекст нь ялгаж чаддаггүй: ба/бай, үнэ/үнээ, уг/үг
-const CTX_SKIP = new Set(['ба', 'үнэ', 'сар', 'уг', 'дан', 'өрийн', 'өртэй', 'өр', 'ажилла'])
+const CTX_SKIP = new Set(['ба', 'үнэ', 'сар', 'уг', 'дан', 'өрийн', 'өртэй', 'өр', 'ажилла', 'тор', 'бол', 'эс', 'бараг', 'нэгдсэн', 'дэд', 'тод', 'га', 'дугаар', 'гар', 'зан', 'ор', 'тул', 'эр', 'үлдэх', 'барилдан'])
 // Хөрш үгстэй (p, n) хэр зохицох оноо: contextAlt-тай ижил томьёо
 function ctxScore(x, p, n) {
   if (!FREQ_TOTAL) for (const v of FREQ.values()) FREQ_TOTAL += v
@@ -105,6 +105,53 @@ function gramScore(p, x, n) {
   const end = n === '?' ? GRAM_OPEN : 1
   return (GRAM.b.get(gramClass(p) + '\t' + c) ?? 0) + end * (GRAM.b.get(c + '\t' + (n === '?' ? '</s>' : gramClass(n))) ?? 0)
 }
+// Зөв үг ч өгүүлбэртээ таарахгүй бол (ирч байна → орч байсан, хүүн амь → хүн амь) ердийн алдааны хувилбараас сонгоно.
+// Төрөл бүрд босго өөр: давхар эгшиг, ь, -ж/-ч, о/ө у/ү, дутуу гийгүүлэгч
+const GRAM_OWN = 1.5
+const GRAM_T = { v: 3.5, ь: 1.8, ж: 0.7, ө: 1.5, д: 6 }
+// Өөрөө түгээмэл хэрэглэгддэг, хөршөөр нь ялгахад найдваргүй үгс
+const GRAM_SKIP = new Set('гоол гоолын гоолоор ханы хан ханд хааны зуны боол боолын харь завь хун хуны торийн тор онго зуун уг чин ач ачийн инж тууль хөвч аж бай болон зааг урж барьсан зав тал тооны уул ор орд хуур бус нуур эс цоор шав бурхад өрөө дур зан тул эр даль сум хон бах дэд га угийн үнсэн үнс эхийг овор үлдэх заах нугас ажаа эх эд ур урд бараг барааг тарж тулалдан тээн хол цоог гүйцээд амаар үгээс барьжээ төрж барж оноо зуу багтаах үүсэн'.split(' '))
+const gramAltCache = new Map()
+function gramAlts(w) {
+  let o = gramAltCache.get(w)
+  if (o) return o
+  o = new Map()
+  const add = (x, k) => { if (x !== w && !o.has(x) && (FREQ.get(x) ?? 0) >= 20 && spell(x)) o.set(x, k) }
+  for (let i = 1; i < w.length; i++) {
+    if ('аэоөуү'.includes(w[i])) {
+      if (w[i + 1] === w[i]) i + 2 < w.length && add( // төгсгөлийн -аа/-оо нь өөрт хамаатах зөв хэлбэр (бодлогоо)
+        w.slice(0, i) + w.slice(i + 1), 'v')
+      else if (w[i - 1] !== w[i]) add(w.slice(0, i) + w[i] + w.slice(i), 'v')
+    }
+    if (w[i] === 'ь') add(w.slice(0, i) + w.slice(i + 1), 'ь')
+    else if (!'аэиоөуүыйьеёюя'.includes(w[i])) add(w.slice(0, i + 1) + 'ь' + w.slice(i + 1), 'ь')
+  }
+  if (/[жч]$/.test(w)) add(w.slice(0, -1) + (w.endsWith('ж') ? 'ч' : 'ж'), 'ж')
+  if (/[оу]/.test(w)) for (const x of [w.replace(/о/g, 'ө').replace(/у/g, 'ү'), w.replace(/у/g, 'ү'), w.replace(/о/g, 'ө')]) add(x, 'ө')
+  if (w.length >= 3) for (let i = 1; i <= w.length; i++) for (const c of 'бвгджзлмнрстхцчшй') {
+    const x = w.slice(0, i) + c + w.slice(i)
+    if (c === 'с' && /[^с]с[аэоө]н$/.test(x) && /[аэоө]н$/.test(w)) continue // аван, байгуулагдан: зөв нөхцөл
+    add(x, 'д')
+  }
+  if (gramAltCache.size > 20000) gramAltCache.clear()
+  gramAltCache.set(w, o)
+  return o
+}
+function gramAlt(w, p, n) {
+  if (GRAM_SKIP.has(w) || (p[0] === '<' && (n[0] === '<' || n === '?'))) return null
+  const own = gramScore(p, w, n), fw = Math.log((FREQ.get(w) ?? 0) + 1)
+  let best = null, bs = 0
+  const common = (FREQ.get(w) ?? 0) >= 500 ? GRAM_OWN : 0
+  for (const [x, k] of gramAlts(w)) {
+    const g = gramScore(p, x, n) - own
+    if (g <= 0) continue
+    const z = g + 0.8 * (Math.log(FREQ.get(x) + 1) - fw) - GRAM_T[k] - (k === 'ж' ? 0 : common)
+    if (z > bs) { bs = z; best = x }
+  }
+  return best
+}
+// Хоёр үгийн хоорондох тэмдэгтээс хөршийн ангийг гаргана: тоо, таслал, өгүүлбэрийн зааг
+const gapMark = (g, side, w) => (/\d/.test(g) ? '0' : g.includes(',') ? ',' : /[;:()"«»“”.!?\n]/.test(g) ? side : w)
 // Үйл үгийн хэлбэр хөрш үгтэйгээ таарах оноо: хийж → байна, явах/явсан → уу, вэ; унших → дуртай
 const VF = [/(на|нэ|но|нө)$/, /[аэоөий]х$/, /[сн][аэоө]н$/, /[жч]$/, /д[аэоө]г$/]
 function verbCtx(x, p, n) {
@@ -1242,6 +1289,14 @@ export function check(text, ignore = [], opts = {}) {
         const after = k + 1 < toks.length && !/\n/.test(text.slice(end, toks[k + 1].index)) ? nb(k + 1) : null
         const c = (before || after) && contextAlt(lower, before ?? '<s>', after ?? '</s>') // ганц үгэнд контекст байхгүй
         if (c) issues.push({ start, end, word, type: 'suspect', message: `Энд “${matchCase(word, c)}” гэх үү?`, suggestions: [matchCase(word, c)] })
+        if (c) continue
+      }
+      if (word === lower && parts.length === 1 && lower.length > 1 && !ruMode) {
+        const a = toks[k - 1], b = toks[k + 1]
+        const gp = a ? gapMark(text.slice(a.index + a[0].length, start), '<s>', nb(k - 1)) : '<s>'
+        const gn = b ? gapMark(text.slice(end, b.index), '</s>', nb(k + 1)) : /^\s*[.!?\n]/.test(text.slice(end)) ? '</s>' : '?'
+        const c = gp && gn && gramAlt(lower, gp, gn)
+        if (c) issues.push({ start, end, word, type: 'suspect', message: `Энд “${c}” гэх үү?`, suggestions: [c] })
       }
       continue
     }
