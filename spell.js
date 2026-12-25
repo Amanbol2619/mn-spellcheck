@@ -1333,7 +1333,7 @@ export function check(text, ignore = [], opts = {}) {
       const li = latAt.get(t.index)
       if (!li || li.suggestions.length < 2 || li.suggestions[0].includes(' ')) return
       const cands = li.suggestions.slice(0, 3)
-      const gap0 = (a, b) => /[.!?\n]/.test(text.slice(a.index + a[0].length, b.index))
+      const gap0 = (a, b) => /[.,;!?\n]/.test(text.slice(a.index + a[0].length, b.index))
       if (!cands.every((c) => CTX.has('U ' + c.toLowerCase()))) {
         // CTX-д байхгүй бол латин хоёрдмол үгийн статистикаар (дуу сонсож / дүү минь)
         const p = k && !gap0(toks[k - 1], t) ? form(toks[k - 1]) : '<s>'
@@ -1347,7 +1347,7 @@ export function check(text, ignore = [], opts = {}) {
         if (b) li.suggestions = [cands[b], ...li.suggestions.filter((x) => x !== cands[b])]
         return
       }
-      const gap = (a, b) => /[.!?\n]/.test(text.slice(a.index + a[0].length, b.index))
+      const gap = (a, b) => /[.,;!?\n]/.test(text.slice(a.index + a[0].length, b.index))
       const p = k && !gap(toks[k - 1], t) ? form(toks[k - 1]) : '<s>'
       const n = k + 1 < toks.length && !gap(t, toks[k + 1]) ? form(toks[k + 1]) : '</s>'
       const sc = cands.map((c) => ctxScore(c.toLowerCase(), p, n))
