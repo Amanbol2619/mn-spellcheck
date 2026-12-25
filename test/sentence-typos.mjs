@@ -15,9 +15,9 @@ const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
 const KEYS = 'йцукенгшүзхфыворолдпячёсмитьбюаэөжъ'
 const at = (w, d) => 1 + Math.floor(rnd() * (w.length - d))
 const KINDS = {
-  'үсэг дутуу': [70, (w) => { const i = at(w, 1); return w.slice(0, i) + w.slice(i + 1) }],
-  'байр солигдсон': [90, (w) => { const i = at(w, 2); return w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2) }],
-  'хөрш товч': [82, (w) => { const i = at(w, 1); return w.slice(0, i) + (KEYS[KEYS.indexOf(w[i]) + (rnd() < 0.5 ? 1 : -1)] ?? 'а') + w.slice(i + 1) }],
+  'үсэг дутуу': [77, (w) => { const i = at(w, 1); return w.slice(0, i) + w.slice(i + 1) }],
+  'байр солигдсон': [93, (w) => { const i = at(w, 2); return w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2) }],
+  'хөрш товч': [89, (w) => { const i = at(w, 1); return w.slice(0, i) + (KEYS[KEYS.indexOf(w[i]) + (rnd() < 0.5 ? 1 : -1)] ?? 'а') + w.slice(i + 1) }],
 }
 const words = new Set()
 for (const [name, [min, f]] of Object.entries(KINDS)) {

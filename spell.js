@@ -26,7 +26,7 @@ const FREQ = loadTsv('./data/freq.tsv')
 // Толинд байхгүй ч Википедиад 15+ удаа гарсан үгс (нэр, толинд орж амжаагүй хэлбэр)
 const KNOWN = loadTsv('./data/known.tsv')
 // Вэб бичвэрт давтагддаг ч илт алдаатай хэлбэр: зөв гэж үзэхгүй
-const KNOWN_TYPO = new Set('болс оронг хиех мүн тизм дасин бариж орчон ангила думд ацил цахи мапай байгуула өзгөн хүчинг шинжлэ боломтой хүмүү хүртэ тамирчи болтон машсн шинэн зура үнэнг оролсон сэдэ нейт үнб абшиг номтын шинжэлгээ нунц бареа тависан боаж тоонын тэнцээний мүнь бүртэгдсэн яридаг зөвлөлгөө зөвлөлгөөн дэвсэрт хэрэгслэл тоглолтон тэргүүнэй сургуулии номон явдлы соронзын таниж дууриан үргэлжүүлэн үргэлжүүлж экспор чөлгөөний чөлгөөг тэдээс цугуулж тэлэ эрдэмтийн тэйдээ одвогийн хийнд тухн суугчын нуудыг шөвгөрө үлэй хойхно хуулии өргөжинө заса өнөөдө клу баатууд нэвтр хувии нилээд нилээн шижээ'.split(' '))
+const KNOWN_TYPO = new Set('монго жижи аши лоик болс оронг хиех мүн тизм дасин бариж орчон ангила думд ацил цахи мапай байгуула өзгөн хүчинг шинжлэ боломтой хүмүү хүртэ тамирчи болтон машсн шинэн зура үнэнг оролсон сэдэ нейт үнб абшиг номтын шинжэлгээ нунц бареа тависан боаж тоонын тэнцээний мүнь бүртэгдсэн яридаг зөвлөлгөө зөвлөлгөөн дэвсэрт хэрэгслэл тоглолтон тэргүүнэй сургуулии номон явдлы соронзын таниж дууриан үргэлжүүлэн үргэлжүүлж экспор чөлгөөний чөлгөөг тэдээс цугуулж тэлэ эрдэмтийн тэйдээ одвогийн хийнд тухн суугчын нуудыг шөвгөрө үлэй хойхно хуулии өргөжинө заса өнөөдө клу баатууд нэвтр хувии нилээд нилээн шижээ'.split(' '))
 const FREQ_W = +(process.env.FREQ_W ?? 0.15)
 
 // Бодит үгтэй давхцсан алдаа (хол→хоол, бух→бүх): вэб текстийн хөрш үгийн тоогоор шийднэ
@@ -470,8 +470,9 @@ function keyboardSwaps(w) {
 // (очизно, хуудууд, Маргаг) харуулахгүй: бодит текстэд гардаг үгийг л санал болгоно
 const CHEAP_MIN = +(process.env.CHEAP_MIN ?? 100)
 const NEAR = process.env.NEAR === '1'
+const E_TAIL = 0.3, E_VOL = 0.5, CP_SHOW = 0.5
 const poolCache = new Map() // үг → [[санал, оноо]]: хөрш үгээр дахин эрэмбэлэхэд
-const CP_MAX = 1, CP_L = 0.1, CP_F = 0.15, CP_V = 0.3, CP_D = 0.3, CP_G = 0.2
+const CP_MAX = 2, CP_L = 0.1, CP_F = 0.2, CP_V = 0.3, CP_D = 0.3, CP_G = 0.2
 function pickSuggestions(cands, lower) {
   const sorted = [...cands.entries()].sort((a, b) => a[1] - b[1])
   if (!sorted.length) return []
@@ -488,7 +489,7 @@ function pickSuggestions(cands, lower) {
   const top = pool[0]
   const topFreq = freqOf(top[0])
   if (poolCache.size > 20000) poolCache.clear()
-  poolCache.set(lower, pool.filter(([w, s]) => s <= top[1] + CP_MAX && freqOf(w) >= 20).slice(0, 25))
+  poolCache.set(lower, pool.filter(([w, s]) => s <= top[1] + CP_MAX && freqOf(w) >= 1).slice(0, 25))
   // эгшиг давхарлах мэт маш ойрын засвар нь түгээмэл үг бол (гэжэ → гэж, гэжээ) хоёуланг нь харуулна
   const cheap = (w) => freqOf(w) >= CHEAP_MIN && wdist(lower, w.toLowerCase()) <= 0.3
   return pool
@@ -593,7 +594,7 @@ function paradigmRepairs(lower) {
 }
 
 // Маш олон бичигддэг богино үгийн дутуу хэлбэр
-const TYPO_TOP = Object.assign(Object.create(null), { хоё: 'хоёр', мүн: 'мөн', думд: 'дунд', шинжэлгээ: 'шинжилгээ', тоонын: 'тооны', номтын: 'номын', үргэлжүүлэн: 'үргэлжлүүлэн', эрдэмтийн: 'эрдэмтдийн', суугчын: 'суугчдын', хойхно: 'хойно', клу: 'клуб', баатууд: 'баатрууд', нилээд: 'нэлээд', экспор: 'экспорт', цахи: 'цахим', болс: 'болсон', соронзын: 'соронзон', хүмүү: 'хүмүүс', байга: 'байгаа', байла: 'байлаа', шигэ: 'шигээ', байаа: 'байгаа', байса: 'байсан', аах: 'авах', ажи: 'ажил', чиь: 'чинь', уас: 'утас', маин: 'машин', өдө: 'өдөр', яъя: 'явъя', нада: 'надад', гада: 'гадаа', иэх: 'ирэх', хааа: 'хаана', тоуу: 'томуу', суж: 'сууж', суч: 'сурч' })
+const TYPO_TOP = Object.assign(Object.create(null), { хоё: 'хоёр', мэдэгүй: 'мэдэхгүй', чадагүй: 'чадахгүй', жижи: 'жижиг', аши: 'ашиг', мүн: 'мөн', думд: 'дунд', шинжэлгээ: 'шинжилгээ', тоонын: 'тооны', номтын: 'номын', үргэлжүүлэн: 'үргэлжлүүлэн', эрдэмтийн: 'эрдэмтдийн', суугчын: 'суугчдын', хойхно: 'хойно', клу: 'клуб', баатууд: 'баатрууд', нилээд: 'нэлээд', экспор: 'экспорт', цахи: 'цахим', болс: 'болсон', соронзын: 'соронзон', хүмүү: 'хүмүүс', байга: 'байгаа', байла: 'байлаа', шигэ: 'шигээ', байаа: 'байгаа', байса: 'байсан', аах: 'авах', ажи: 'ажил', чиь: 'чинь', уас: 'утас', маин: 'машин', өдө: 'өдөр', яъя: 'явъя', нада: 'надад', гада: 'гадаа', иэх: 'ирэх', хааа: 'хаана', тоуу: 'томуу', суж: 'сууж', суч: 'сурч' })
 function suggest(word, fast = false) {
   let r = suggestCache.get(word) ?? (fast ? suggestCache.get('fast:' + word) : undefined)
   if (r) return r
@@ -709,6 +710,11 @@ function suggest(word, fast = false) {
   // хиймэл үгс санал болгодог. Санал олдохгүй бол "Санал олдсонгүй" гэж харуулна.
   // Сүүлийн үсэг орхигдсон: явса → явсан, хурда → хурдан, гүйдэ → гүйдэг; мэдэгүй → мэдэхгүй
   if (/[^аэиоөуүыйь][аэоө]$/.test(lower)) for (const c of 'нгхрлт') { const v = lower + c, f = FREQ.get(v) ?? 0; if (f >= 100) add(v, -(/с[аэоө]$/.test(lower) && c === 'н' ? 0.6 : 0.4)) }
+  // Тийн ялгал, нөхцөлийн сүүлийн үсэг дутуу: хувий → хувийг/хувийн, зорилгы → зорилгыг, унши → уншиж
+  const tail = /ы$|ий$/.test(lower) ? 'гн' : /[^аэиоөуүыйь]и$/.test(lower) ? 'жхнлг' : ''
+  for (const c of tail) { const v = lower + c; if ((FREQ.get(v) ?? 0) >= 20) add(v, -E_TAIL) }
+  // явъ → явъя, өгь → өгье
+  if (/[ъь]$/.test(lower)) for (const c of 'яеё') { const v = lower + c; if ((FREQ.get(v) ?? 0) >= 20) add(v, -E_VOL) }
   if (/[^аэиоөуүыйь][аэоө]гүй$/.test(lower)) { const v = lower.replace(/гүй$/, 'хгүй'); if ((FREQ.get(v) ?? 0) >= 20) add(v, -0.4) }
   // хамийн → хамгийн, гуран → гурван: дундах гийгүүлэгч орхигдсон, одоогийн эхний саналаас арав дахин түгээмэл үг
   if (lower.length >= 4 && cands.size) {
@@ -1289,7 +1295,7 @@ export function check(text, ignore = [], opts = {}) {
     }
     const isCap = word[0] !== lower[0]
     // Википедиад олон гардаг үг: ойрын санал нь илүү түгээмэл биш бол зөв гэж үзнэ
-    const known = KNOWN_TYPO.has(lower) ? 0 : KNOWN.get(lower) ?? droppedVowelKnown(lower) ?? reflexKnown(lower) ?? chihKnown(lower)
+    const known = KNOWN_TYPO.has(lower) && (!isCap || atStart) ? 0 : KNOWN.get(lower) ?? droppedVowelKnown(lower) ?? reflexKnown(lower) ?? chihKnown(lower)
     if (known && ruMode && /[оу]/.test(lower)) { // монго→мөнгө: Википедиад байдаг ч орос гарын горимд
       const rv = [...ruVariants(lower, 300)].sort((a, b) => FREQ.get(b) - FREQ.get(a))[0]
       if (rv && FREQ.get(rv) > known * 4) {
@@ -1358,7 +1364,11 @@ export function check(text, ignore = [], opts = {}) {
     const both = CTX.has('U ' + i.suggestions[0].toLowerCase())
     const sc = pool.map(([w, s]) => [w, w.includes(' ') ? s : s - (both ? CP_L * ctxPmi(w.toLowerCase(), p, n) : 0) - (w.includes(' ') ? 0 : CP_V * verbCtx(w.toLowerCase(), p, n) + CP_G * gramScore(gp, w.toLowerCase(), gn)) - CP_F * Math.log10(1 + (FREQ.get(w.toLowerCase()) ?? 0))]).sort((a, b) => a[1] - b[1])
     const cur = sc.find(([w]) => w === i.suggestions[0])
-    if (!cur || cur === sc[0]) return
+    if (!cur) return
+    // Хөрш үгтэй сайн таардаг ч жагсаалтад багтаагүй үгийг нэмж харуулна
+    const more = sc.slice(0, 4).filter(([w, z]) => z - sc[0][1] <= CP_SHOW && !i.suggestions.includes(w) && (FREQ.get(w.toLowerCase()) ?? 0) >= 5).map(([w]) => w)
+    if (more.length) i.suggestions = [...i.suggestions.slice(0, 2), ...more, ...i.suggestions.slice(2)].slice(0, 5)
+    if (cur === sc[0]) return
     // Давхар эгшиг, ь дутуу, -ж/-ч (байгаг → байгааг, гарж → гарч) хамгийн түгээмэл алдаа: контекст илт давуу байж л өөрчилнө
     const bare = (x) => x.toLowerCase().replace(/(.)\1/g, '$1').replace(/ь/g, '').replace(/ч$/, 'ж')
     if (bare(cur[0]) === bare(i.word) && bare(sc[0][0]) !== bare(i.word) && cur[1] - sc[0][1] < CP_D) return
