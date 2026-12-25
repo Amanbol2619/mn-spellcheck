@@ -317,7 +317,7 @@ function renderBackdrop() {
 // мөр өөр газар тасарч, зураас буруу үг дээр гарна
 function syncWidth() {
   const sb = ta.offsetWidth - ta.clientWidth
-  backdrop.style.paddingRight = `${20 + sb}px`
+  backdrop.style.paddingRight = `${parseFloat(getComputedStyle(ta).paddingRight) + sb}px`
 }
 new ResizeObserver(() => { syncWidth(); backdrop.scrollTop = ta.scrollTop }).observe(ta)
 

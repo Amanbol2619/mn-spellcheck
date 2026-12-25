@@ -71,6 +71,9 @@
   ok('Жагсаалтаас засахад текст засагдана', /Өнөөдөр/.test(ta.value), ta.value)
   // 7. Байршил: хажуу тийш гүйхгүй, гар утсанд талбар текстээ дагаж өндөрсөнө
   ok('Хажуу тийш гүйдэггүй', document.documentElement.scrollWidth <= innerWidth + 1, document.documentElement.scrollWidth + ' > ' + innerWidth)
+  // Зураасны давхарга бичвэртэй яг ижил өргөнтэй байж байж мөр нэг газар хугарна
+  { const w = (el) => { const c = getComputedStyle(el); return el.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) }, bd = $('backdrop')
+    ok('Зураас үгтэйгээ давхцана', Math.abs(w(ta) - w(bd)) < 1, w(ta) + ' / ' + w(bd)) }
   if (innerWidth <= 860) {
     await reset(); await type('a\n'.repeat(30))
     ok('Урт текстэд талбар өндөрсөнө', ta.parentElement.offsetHeight >= ta.scrollHeight - 2, ta.parentElement.offsetHeight + ' < ' + ta.scrollHeight)

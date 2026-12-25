@@ -656,6 +656,50 @@ function paradigmRepairs(lower) {
 
 // Маш олон бичигддэг богино үгийн дутуу хэлбэр
 const TYPO_TOP = Object.assign(Object.create(null), { хоё: 'хоёр', мэдэгүй: 'мэдэхгүй', чадагүй: 'чадахгүй', жижи: 'жижиг', аши: 'ашиг', мүн: 'мөн', думд: 'дунд', шинжэлгээ: 'шинжилгээ', тоонын: 'тооны', номтын: 'номын', үргэлжүүлэн: 'үргэлжлүүлэн', эрдэмтийн: 'эрдэмтдийн', суугчын: 'суугчдын', хойхно: 'хойно', клу: 'клуб', баатууд: 'баатрууд', нилээд: 'нэлээд', экспор: 'экспорт', цахи: 'цахим', болс: 'болсон', соронзын: 'соронзон', хүмүү: 'хүмүүс', байга: 'байгаа', байла: 'байлаа', шигэ: 'шигээ', байаа: 'байгаа', байса: 'байсан', аах: 'авах', ажи: 'ажил', чиь: 'чинь', уас: 'утас', маин: 'машин', өдө: 'өдөр', яъя: 'явъя', нада: 'надад', гада: 'гадаа', иэх: 'ирэх', хааа: 'хаана', тоуу: 'томуу', суж: 'сууж', суч: 'сурч' })
+// Наалдуулж бичсэн сул үг: хотруу → хот руу, юубэ → юу вэ, байгаауу → байгаа юу, ээжнь → ээж нь, ямарч → ямар ч
+const GLUED_FIX = Object.assign(Object.create(null), { ямарч: 'ямар ч', одооч: 'одоо ч', хэзээч: 'хэзээ ч', юмаа: 'юм аа', юмдаа: 'юм даа', юмшүү: 'юм шүү', сайнбайнауу: 'сайн байна уу', сайнбайнаа: 'сайн байна аа', баярлалаашүү: 'баярлалаа шүү' })
+function gluedFix(w) {
+  if (GLUED_FIX[w]) return GLUED_FIX[w]
+  const m = w.match(/^(.{2,}?)(руу|рүү|луу|лүү|[вб]э|уу|үү|юу|юү|нь|шүү|даа|дээ|доо|дөө)$/)
+  if (!m || m[1].length < (m[2] === 'нь' ? 3 : 2)) return null
+  let [, st, t] = m
+  if (t === 'шүү' && (FREQ.get(st + 'ш') ?? 0) >= 200) { st += 'ш'; t = 'үү' } // бишүү → биш үү
+  // байнуу → байна уу, явнуу → явна уу
+  if (/^[уү]{2}$/.test(t) && /н$/.test(st)) for (const v of 'аэоө') if ((FREQ.get(st + v) ?? 0) >= Math.max(200, FREQ.get(st) ?? 0)) { st += v; break }
+  if (/^д/.test(t) && !/(н[аэоө]|^юм|^байх)$/.test(st)) return null // чанардаа: чанартаа
+  if (st.length < 3 && (FREQ.get(st) ?? 0) < 5000) return null
+  if (!spell(st) || (FREQ.get(st) ?? 0) < (/^[вб]э$|^[даэоө]{3}$/.test(t) ? 1000 : 200)) return null
+  const back = (harmony(st) ?? 'front') === 'back', long = /[аэиоөуүыяеё][аэиоөуүыйь]$/.test(st)
+  if (/^[рл]/.test(t)) return st + ' ' + (/р$/.test(st) ? 'л' : 'р') + (back ? 'уу' : 'үү')
+  if (/^[вб]э$/.test(t)) return st + (/[мнв]$/.test(st) ? ' бэ' : ' вэ')
+  if (/^[юуү]/.test(t)) return /х$|на$|нэ$|но$|нө$/.test(st) || long || /[мнйж]$/.test(st) ? st + ' ' + (long ? 'ю' + (back ? 'у' : 'ү') : back ? 'уу' : 'үү') : null
+  return st + ' ' + t
+}
+// Тусад нь бичсэн нөхцөл: агаар ын, хүн тэй, мэдэх гүй
+const LOOSE_SUF = new Set('ын ийн ы ий ны ний ыг ийг аас ээс оос өөс аар ээр оор тай тэй той төй гүй ууд үүд нууд нүүд уудын үүдийн'.split(' ')) // "өөр" нь бие даасан үг
+// Дангаараа зөв хэрэглэгддэг богино үг, үсгэн тэмдэглэгээ (10 м өндөр, байгаа ч, би л)
+const LOOSE_OK = new Set('ч л м н б в г д т р с а о ө э ү у е я ю ё и ж з к п ф х ц ш аа ээ оо өө нь ба ав'.split(' '))
+// Салгаж ч, нийлүүлж ч бичдэг
+const JOIN_BOTH = /^(хун|вэб|амин|эрх|газар|эко|видео|нийт|бэг)$/
+const JOIN_R = 500
+function joinFix(a, b, hyphen) {
+  const la = a.toLowerCase(), j = a + b, lj = la + b
+  if (LOOSE_SUF.has(b) && la.length >= 2) {
+    if (/^[А-ЯЁӨҮ]{2,}$/.test(a)) return a + '-' + b
+    if (!spell(a) && !KNOWN.has(la)) return spell(j) && FREQ.has(lj) ? j : null // нутг ийн → нутгийн
+    if (spell(j) || FREQ.has(lj)) return j
+    if (b === 'ийн') return null // "ийн": ингэж гэсэн үг байж болно (өөрчлөн ийн хэлэв)
+    const s = suggest(j)[0]
+    return s && s.length > a.length + 1 && !s.includes(' ') && wdist(lj, s.toLowerCase()) <= 1.3 && s.toLowerCase().startsWith(la.length > 4 ? la.slice(0, -1) : la) ? s : null
+  }
+  if (lj.length < 5 || !spell(j) || (!hyphen && JOIN_BOTH.test(la))) return null
+  const fj = FREQ.get(lj) ?? 0
+  const okA = spell(a) || KNOWN.has(la), okB = spell(b) || KNOWN.has(b)
+  if (hyphen) return okA && okB && !(fj * 1e6 / (((FREQ.get(la) ?? 0) + 1) * ((FREQ.get(b) ?? 0) + 1)) >= 20) ? null : j
+  if (LOOSE_OK.has(la) || (LOOSE_OK.has(b) && (okA || fj < 50))) return null
+  if (!okA || !okB) return fj || lj.length >= 9 ? j : null
+  return fj * 1e6 / (((FREQ.get(la) ?? 0) + 1) * ((FREQ.get(b) ?? 0) + 1)) >= JOIN_R ? j : null
+}
 function suggest(word, fast = false) {
   let r = suggestCache.get(word) ?? (fast ? suggestCache.get('fast:' + word) : undefined)
   if (r) return r
@@ -786,6 +830,17 @@ function suggest(word, fast = false) {
     }
     // үөртэй → өөртэй, үнгийг → өнгийг
     if (lower.includes('ү') && !top.includes(' ')) { const v = lower.replace('ү', 'ө'), f = FREQ.get(v) ?? 0; if (f >= 20 && (/^[^аэиоөуүыйь]*үө/.test(lower) || f >= tf * 10)) add(v, -1.2) }
+  }
+  // Өөр санал огт олдоогүй бол ховор үгтэй ч салгана: үржвэрбиш → үржвэр биш
+  if (!cands.size && lower.length >= 7) {
+    let top = null, bs = 0
+    for (let i = 3; i <= lower.length - 3; i++) {
+      const a = lower.slice(0, i), b = lower.slice(i)
+      if (SUFFIX_WORDS.has(b) || LOOSE_SUF.has(b) || !spell(a) || !spell(b)) continue
+      const sc = Math.log((FREQ.get(a) ?? 0) + 1.5) + Math.log((FREQ.get(b) ?? 0) + 1.5) + 0.3 * Math.min(a.length, b.length)
+      if (sc > bs) { bs = sc; top = a + ' ' + b }
+    }
+    if (top) add(top, -0.6)
   }
   r = pickSuggestions(cands, lower)
   const tt = TYPO_TOP[lower] && matchCase(word, TYPO_TOP[lower])
@@ -1081,6 +1136,28 @@ export function check(text, ignore = [], opts = {}) {
     prev = { lower, end }
 
     if (ignoreSet.has(lower)) continue
+    // Вэб, PDF-ээс хуулахад үгийн дунд үл үзэгдэх зураас ордог: ор\u00ADчим
+    if (CYRW.test(word) && toks[k + 1]) {
+      let q = k, full = word
+      while (toks[q + 1] && CYRW.test(toks[q + 1][0]) && /^[\u00AD\u200B-\u200D\uFEFF]+$/.test(text.slice(toks[q].index + toks[q][0].length, toks[q + 1].index))) full += toks[++q][0]
+      if (q > k) {
+        const e2 = toks[q].index + toks[q][0].length, ok = spell(full) || KNOWN.has(full.toLowerCase())
+        issues.push({ start, end: e2, word: text.slice(start, e2), type: 'spelling', message: 'Үгийн дунд үл үзэгдэх тэмдэгт орсон', suggestions: ok ? [full] : [...new Set([...suggest(full).slice(0, 3), full])] })
+        k = q; prev = { lower: full.toLowerCase(), end: e2 }
+        continue
+      }
+    }
+    // Үгийн дунд зай орсон: хугаца анд → хугацаанд, байх гүй → байхгүй, хуга-⏎цаанд (PDF-ээс хуулсан)
+    if (CYRW.test(word) && toks[k + 1] && !ruMode) {
+      const nx = toks[k + 1], g = text.slice(end, nx.index)
+      const j = /^[-\u2010\u2011\u00AD]?[ \t]*(?:\r?\n[ \t]*)?$/.test(g) && g && !/^[ \t]*\r?\n/.test(g) && nx[0] === nx[0].toLowerCase() && CYRW.test(nx[0]) && !ignoreSet.has(nx[0]) ? joinFix(word, nx[0], g.includes('\n')) : null
+      if (j) {
+        const e2 = nx.index + nx[0].length
+        issues.push({ start, end: e2, word: text.slice(start, e2), type: 'spelling', message: 'Үгийн дунд зай орсон', suggestions: [j] })
+        k++; prev = { lower: nx[0], end: e2 }
+        continue
+      }
+    }
     if (QPART.has(lower) && k > 0) {
       const p = toks[k - 1], pw = p[0].toLowerCase()
       const fix = /^[ \t]+$/.test(text.slice(p.index + p[0].length, start)) && CYRW.test(pw) && particleFix(pw, lower, text.slice(end))
@@ -1286,6 +1363,11 @@ export function check(text, ignore = [], opts = {}) {
       const hf = hyphenFix(word, parts)
       if (hf) { issues.push({ start, end, word, type: 'spelling', message: hf.message, suggestions: [hf.fix] }); continue }
     }
+    // ХХК-иин → ХХК-ийн: товчлолын нөхцөлд й-г и гэж бичсэн
+    if (parts.length === 2 && /^[А-ЯЁӨҮ]{2,}$/.test(parts[0]) && /ии/.test(parts[1]) && SUFFIX_WORDS.has(parts[1].replace('ии', 'ий'))) {
+      issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: [word.replace(/ии(?=[^и]*$)/, 'ий')] })
+      continue
+    }
     // Товчлол болон түүний дагавар: МУИС, ЕЗЗ-ийн, кг-н
     if (parts[0].length > 1 && parts[0].length <= 6 && parts[0] === parts[0].toUpperCase()) continue
     if (parts.length > 1 && parts[0].length <= 3) continue
@@ -1361,6 +1443,8 @@ export function check(text, ignore = [], opts = {}) {
         continue
       }
     }
+    const gf = parts.length === 1 && (word === lower || (atStart && !(/^.{1,3}[рл](?:уу|үү)$/.test(lower) && (FREQ.get(lower.slice(0, -3)) ?? 0) < 5000)) || (word.length >= 7 && spell(word.replace(/(?:[рл]уу|[рл]үү)$/, '')))) && !ruMode ? gluedFix(lower) : null
+    if (gf) { issues.push({ start, end, word, type: 'spelling', message: 'Хоёр үг наалдсан', suggestions: [matchCase(word, gf), ...suggest(word, Date.now() - t0 > BUDGET_MS).filter((x) => x.toLowerCase() !== gf && !x.includes(' '))].slice(0, 4) }); continue }
     let sugs = suggest(word, Date.now() - t0 > BUDGET_MS)
     if (ruMode && /[оу]/.test(lower)) { // орос гарын горимд о→ө, у→ү хувилбарыг түрүүлж: осолт→өсөлт
       const rv = new Set([...ruVariants(lower), ...keyboardSwaps(lower)])
