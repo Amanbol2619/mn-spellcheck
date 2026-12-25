@@ -81,12 +81,12 @@ async function api(req, res, url) {
 
   const p = url.pathname
   if (req.method === 'POST' && (p === '/api/check' || p === '/api/v1/check')) {
-    const { text, ignore, latin } = await readJson(req)
+    const { text, ignore, latin, style } = await readJson(req)
     if (typeof text !== 'string') return send(res, 400, { error: 'text шаардлагатай' }, h)
     if (text.length > 50000) return send(res, 413, { error: 'Текст хэт урт (50,000 тэмдэгтээс ихгүй)' }, h)
     const t = Date.now()
     // latin: 'auto' (анхдагч), 'force' (латинаар бичсэнийг заавал кирилл болгох санал), 'off'
-    const issues = check(text, cleanIgnore(ignore), { latin: ['force', 'off'].includes(latin) ? latin : 'auto' })
+    const issues = check(text, cleanIgnore(ignore), { latin: ['force', 'off'].includes(latin) ? latin : 'auto', style: style === true })
     // Манай вэб хуудаснаас уу, гаднаас API-аар уу
     const ref = req.headers.referer ?? ''
     const src = req.headers['x-client'] === 'zuv-bichig-ext' ? 'ext' : ref && new URL(ref, 'http://x').host === req.headers.host ? 'web' : 'api'

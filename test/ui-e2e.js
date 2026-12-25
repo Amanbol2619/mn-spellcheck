@@ -39,7 +39,7 @@
   await reset(); await type('sn'); await convert(); await type(' bnu'); await convert()
   ok('sn → сайн, дараа нь bnu', ta.value === 'сайн байна уу', ta.value)
   // 3. Богино/тусгай бичвэр
-  for (const [i, e] of [['bi', 'би'], ['zaa', 'за'], ['hool hiih u', 'хоол хийх үү'], ['www.ikon.mn deer bga', 'www.ikon.mn дээр байгаа'], ['kkk za', 'kkk за'], ['D.Batbold irlee', 'Д.Батболд ирлээ'], ['UIH-iin gishuun', 'УИХ-ийн гишүүн'], ['2020-nii', '2020-ний']]) {
+  for (const [i, e] of [['bi', 'би'], ['zaa', 'за'], ['hool hiih u', 'хоол хийх үү'], ['www.ikon.mn deer bga', 'www.ikon.mn дээр байгаа'], ['kkk za', 'kkk за'], ['D.Batbold irlee', 'Д.Батболд ирлээ'], ['UIH-iin gishuun', 'УИХ-ийн гишүүн'], ['2020-nii', '2020-ны']]) {
     await reset(); await type(i); await convert()
     ok(`${i} → ${e}`, ta.value === e, ta.value)
   }
@@ -69,6 +69,17 @@
   ok('Алдаа олдсон', !!firstSug, issuesEl.textContent.slice(0, 60))
   firstSug?.click(); await settle()
   ok('Жагсаалтаас засахад текст засагдана', /Өнөөдөр/.test(ta.value), ta.value)
+  // 6а. Зай, цэг таслал: хажуугийн үгстэйгээ харагдана, нэг товчоор бүгд засагдана
+  await reset(); await type('Тэр ирсэн.Би явлаа.')
+  { const c = issuesEl.querySelector('.issue.style')
+    ok('Зайны алдаа үгтэйгээ харагдана', /ирсэн\.Би/.test(c?.textContent ?? '') && /ирсэн\. Би/.test(c?.querySelector('.sugs button')?.textContent ?? ''), c?.textContent)
+    c?.querySelector('.sugs button')?.click(); await settle()
+    ok('Зай нэмэгдэнэ', ta.value === 'Тэр ирсэн. Би явлаа.', ta.value) }
+  await reset(); await type('Тэр ирсэн.Би алим ,лийр авав. Бид хятадад очсон.')
+  { const b = issuesEl.querySelector('[data-sty]')
+    ok('Гурваас дээш бол нэг товч', !!b, issuesEl.textContent.slice(0, 80))
+    b?.click(); await settle()
+    ok('Бүгдийг засах', ta.value === 'Тэр ирсэн. Би алим, лийр авав. Бид Хятадад очсон.', ta.value) }
   // 7. Байршил: хажуу тийш гүйхгүй, гар утсанд талбар текстээ дагаж өндөрсөнө
   ok('Хажуу тийш гүйдэггүй', document.documentElement.scrollWidth <= innerWidth + 1, document.documentElement.scrollWidth + ' > ' + innerWidth)
   // Зураасны давхарга бичвэртэй яг ижил өргөнтэй байж байж мөр нэг газар хугарна
