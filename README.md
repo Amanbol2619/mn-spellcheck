@@ -125,7 +125,7 @@ node test/style.mjs                        # зай, цэг таслал, том
 
 - Толь: [dictionary-mn](https://www.npmjs.com/package/dictionary-mn) / [zuv.bichig.dev](https://zuv.bichig.dev) (Hunspell mn_MN, LPPL-1.3c), [hunspell-asm](https://www.npmjs.com/package/hunspell-asm)-ийн WASM build (MIT, `vendor/` дотор хуулсан; Hunspell нь MPL-1.1/GPL-2.0/LGPL-2.1)
 - Монгол бичгийн толь: [mongolian-datasets](https://github.com/suragch/mongolian-datasets) (Greg Eck, Mazaalai; CC0 1.0), Wiktionary-ийн монгол үгс [kaikki.org](https://kaikki.org/dictionary/Mongolian/)-оор (CC BY-SA 4.0). `data/mongol-lexicon.js` файл CC BY-SA 4.0, бусад код MIT.
-- Хөрш үгийн холбоос (`data/gram.tsv`), `test/wiki-sentences.txt`: [Монгол Википедиа](https://mn.wikipedia.org)-гаас (CC BY-SA 4.0)
+- Хөрш үгийн холбоос (`data/gram.tsv`, `data/pairs.bin.br`), `test/wiki-sentences.txt`: [Монгол Википедиа](https://mn.wikipedia.org)-гаас (CC BY-SA 4.0)
 - Үгийн давтамж: Монгол Википедиа, Leipzig Corpora (mon_news_2020), CC-100 вэб текст
 
 ## Холбоо барих

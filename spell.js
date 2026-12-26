@@ -110,7 +110,52 @@ function gramScore(p, x, n) {
 const GRAM_OWN = 1.5
 const GRAM_T = { v: 3.5, ь: 1.8, ж: 0.7, ө: 1.5, д: 5, г: 4.2, т: 6, н: 6, э: 4 }
 // Өөрөө түгээмэл хэрэглэгддэг, хөршөөр нь ялгахад найдваргүй үгс
-const GRAM_SKIP = new Set('урдын дээвэр бус зурах хэрэх цэгийн төөрөх гоолоо дүүгийн эдгээрийн багтааж хучин барийн хувин эцэх нум хирээр ханыг торд сөөг бөөмт анг татмын ирэг зөргийг хамаарсан сурд хэмт армын багаа уухай тов алиныг онуудыг зурам чам үүр сураас усаар ордод нээгдсэн тарга эгэн богийн хуудсан олоход ноход тэргүүнээ үйлийг ур нэгэн эгэл дог дэрээ өвдөг ганддаг тис эдний арын эргийн чана уйг түүнийх гоол гоолын гоолоор ханы хан ханд хааны зуны боол боолын харь завь хун хуны торийн тор онго зуун уг чин ач ачийн инж тууль хөвч аж бай болон зааг урж барьсан зав тал тооны уул ор орд хуур бус нуур эс цоор шав бурхад өрөө дур зан тул эр даль сум хон бах дэд га угийн үнсэн үнс эхийг овор үлдэх заах нугас ажаа эх эд ур урд бараг барааг тарж тулалдан тээн хол цоог гүйцээд амаар үгээс барьжээ төрж барж оноо зуу багтаах үүсэн'.split(' '))
+const GRAM_SKIP = new Set('зов ууж дэрээ алан ахин учир орой бөмбөгөр ван шарз сорил хөөргөгч буруулсан хаанаа торийн булгийн хаанд иргэн эргэн багийн зорчиж зорчсон ногоо гараагүй хураа ир өгөөч зун онцлох давуу угаан чинь хав шаар алба ханасан ажилт богд урдын дээвэр бус зурах хэрэх цэгийн төөрөх гоолоо дүүгийн эдгээрийн багтааж хучин барийн хувин эцэх нум хирээр ханыг торд сөөг бөөмт анг татмын ирэг зөргийг хамаарсан сурд хэмт армын багаа уухай тов алиныг онуудыг зурам чам үүр сураас усаар ордод нээгдсэн тарга эгэн богийн хуудсан олоход ноход тэргүүнээ үйлийг ур нэгэн эгэл дог дэрээ өвдөг ганддаг тис эдний арын эргийн чана уйг түүнийх гоол гоолын гоолоор ханы хан ханд хааны зуны боол боолын харь завь хун хуны торийн тор онго зуун уг чин ач ачийн инж тууль хөвч аж бай болон зааг урж барьсан зав тал тооны уул ор орд хуур бус нуур эс цоор шав бурхад өрөө дур зан тул эр даль сум хон бах дэд га угийн үнсэн үнс эхийг овор үлдэх заах нугас ажаа эх эд ур урд бараг барааг тарж тулалдан тээн хол цоог гүйцээд амаар үгээс барьжээ төрж барж оноо зуу багтаах үүсэн'.split(' '))
+// data/pairs.bin.br (scripts/build-pairs.mjs): хоёр үг яг дараалж хэдэн удаа гарсан. Эрэмбэлсэн hash + тооны зэрэглэл
+let PAIR_H = null, PAIR_N = null
+export function pairHash(s) {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
+  h = Math.imul(h ^ (h >>> 15), 2246822507)
+  return (h ^ (h >>> 13)) >>> 0
+}
+function loadPairs() {
+  PAIR_H = new Uint32Array(0)
+  const f = new URL('./data/pairs.bin.br', import.meta.url)
+  if (!fs.existsSync(f)) return
+  const b = zlib.brotliDecompressSync(fs.readFileSync(f)), n = b.readUInt32LE(0)
+  const hs = new Uint32Array(n)
+  let i = 4, h = 0
+  for (let k = 0; k < n; k++) {
+    let x = 0, m = 1
+    while (b[i] > 127) { x += (b[i++] & 127) * m; m *= 128 }
+    h += x + b[i++] * m
+    hs[k] = h
+  }
+  PAIR_N = Uint8Array.from(b.subarray(i, i + n))
+  PAIR_H = hs
+}
+function pairCount(key) {
+  const h = pairHash(key)
+  let lo = 0, hi = PAIR_H.length - 1
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1, v = PAIR_H[m]
+    if (v === h) return 2 ** (PAIR_N[m] / 2)
+    if (v < h) lo = m + 1; else hi = m - 1
+  }
+  return 0
+}
+const PAIR_K = 0.5, PAIR_CAP = 8, PAIR_W = 0.7, PAIR_NEW = 1, PAIR_OLD = 0.5, PAIR_T = 1, PAIR_TOTAL = 8e6
+function pairScore(x, p, n) {
+  if (!PAIR_H) loadPairs()
+  const u = pairCount(x)
+  const one = (a, b, o) => {
+    const c = o === '?' ? 0 : pairCount(o)
+    return c ? Math.log((pairCount(a + ' ' + b) + PAIR_K) / ((u * c) / PAIR_TOTAL + PAIR_K)) : 0
+  }
+  return one(p, x, p) + one(x, n, n)
+}
+export const confusable = (w) => [...gramAlts(w).keys()]
 const VSWAP = { э: 'и', и: 'э', у: 'о', о: 'у', ү: 'ө', ө: 'ү' } // эрсэн → ирсэн, унд → онд, түр → төр
 const gramAltCache = new Map()
 function gramAlts(w) {
@@ -142,13 +187,15 @@ function gramAlts(w) {
 }
 function gramAlt(w, p, n) {
   if (GRAM_SKIP.has(w) || LOAN.has(w) || (p[0] === '<' && (n[0] === '<' || n === '?'))) return null
-  const own = gramScore(p, w, n), fw = Math.log((FREQ.get(w) ?? 0) + 1)
+  const own = gramScore(p, w, n), pown = pairScore(w, p, n), fw = Math.log((FREQ.get(w) ?? 0) + 1)
   let best = null, bs = 0
   const common = (FREQ.get(w) ?? 0) >= 500 ? GRAM_OWN : 0
+  const seen = (x) => (p !== '?' && pairCount(p + ' ' + x) ? 1 : 0) + (n !== '?' && pairCount(x + ' ' + n) ? 1 : 0)
+  const ws = seen(w)
   for (const [x, k] of gramAlts(w)) {
-    const g = gramScore(p, x, n) - own
+    const g = gramScore(p, x, n) - own + PAIR_W * Math.max(-PAIR_CAP, Math.min(PAIR_CAP, pairScore(x, p, n) - pown))
     if (g <= 0) continue
-    const z = g + 0.8 * (Math.log(FREQ.get(x) + 1) - fw) - GRAM_T[k] - (k === 'ж' ? 0 : common)
+    const z = g + 0.8 * (Math.log(FREQ.get(x) + 1) - fw) - GRAM_T[k] - PAIR_T + (ws ? -PAIR_OLD * ws : PAIR_NEW * seen(x)) - (k === 'ж' ? 0 : common)
     if (z > bs) { bs = z; best = x }
   }
   return best
@@ -707,6 +754,12 @@ const NEXT_FIX = [[/^хэр$/, /^бүл/, () => 'гэр'], [/^эх$/, /^зүй(�
   [/[аэоөуүи]г$/, /^(хэрэгтэй|хэрэггүй|ёстой|ёсгүй|боломжтой|боломжгүй|гэж|дуртай|дургүй|тусам|үед|шаардлагатай|талаар)$/, (w) => w.slice(0, -1) + 'х', (w, n) => n !== 'гэж' && n !== 'үед' && n !== 'талаар'],
   [/^байхаа$/, /^(юу|уу|юм|ч|бол|хүн|хүмүүс|хүний|газар|байх|шүү|даа|тул|учраас|гэж|гэсэн)$/, () => 'байгаа']]
 const SPLIT_FIX = Object.assign(Object.create(null), { тиймээ: 'тийм ээ', юмаа: 'юм аа', одооч: 'одоо ч', чил: 'чи л' })
+// зүг үү явсан → зүг рүү, хот уу явсан → хот руу: хөдөлгөөний үйл үгийн өмнө асуух сул үг ордоггүй (сүү уу-: уух)
+function dirFix(w, p, n) {
+  if (!/^[уү]{2}$/.test(w) || !/^(яв|оч|ор[жсон]|ир[жсэ]|харь?[жсав]|харив|нүү|нис|гүй|буц|илгээ|яваг?уул|давш|чигл|дайр|хөдөл|зугт|алх|шилж|татагд|хандс|утасд|залг|зүтг|тэмүүл)/.test(n)) return null
+  if (p.length < 3 || /(на|нэ|но|нө|[сх][аэоө]н|х|[дг][аэоө]г|[гл][аэоө]{2}|т[аэо]й|гүй)$/.test(p) || /^(сүү|цай|кофе|архи|шөл|пиво|айраг|шүүс|дарс)$/.test(p)) return null
+  return (p.endsWith('р') ? 'л' : 'р') + (harmony(p) === 'back' ? 'уу' : 'үү')
+}
 function nextFix(w, p, n) {
   for (const [a, b, f, ok] of NEXT_FIX) if (a.test(w) && b.test(n) && (!ok || ok(w, n))) {
     const x = f(w)
@@ -1381,6 +1434,21 @@ const LANDS = 'монгол|орос|хятад|солонгос|япон|аме
 const LAND_CASE = new RegExp('^(' + LANDS + ')(д|т|ад|эд|оос|аас|ээс|өөс|иас|руу|рүү|луу|лүү)$'), LAND = new RegExp('^(' + LANDS + ')(ын|ийн|ы)?$')
 const REGIONS = new Set('архангай баянхонгор булган говьсүмбэр дорноговь дорнод дундговь завхан орхон өвөрхангай өмнөговь сүхбаатар сэлэнгэ төв увс ховд хөвсгөл хэнтий'.split(' '))
 const CITIES = new Set('дархан эрдэнэт чойбалсан мөрөн'.split(' '))
+// Энгийн үгтэй давхацдаг нэр: зөвхөн «болд ах», «сараа эгч», «дорж гэдэг хүн», «нэрийг нь туяа гэдэг» үед
+const NAME_WORD = new Set('болд бат сараа туяа дорж баяр баяраа болор болороо болормаа гэрэл гэрэлээ оюун оюунаа оюука цэцэг цэцгээ чимэг чимгээ сүх сүхээ төмөр төмөрөө эрдэнэ очир пүрэв пүрвээ даваа лхагва баасан бямба ням мягмар дулам дулмаа долгор норов намжил сүрэн цэрэн цэрмаа жаргал зориг золоо ганаа ганбаа батаа баатар тулга ууганаа отгон отгоо одон одноо мөнхөө энхээ энхээ номин саруул хулан уянга солонго нараа нарангэрэл тунгаа түвшин түвшээ эрхэс билгүүн тэмүүлэн анужин мишээл марал маралаа ариунаа алтаа алимаа нямаа нямка дэлгэр хишгээ хишиг буян буянаа чулуун чука сэргэлэн амар амараа тэгшээ бадам бадмаа ханд дэжид хорлоо содном самбуу жамъян ванчиг гомбо лувсан данзан цогт цогоо энэрэл мичид янжмаа хонгор хонгороо'.split(' '))
+// Энгийн үг болдоггүй нэр: дангаараа ч, нөхцөлтэй ч том үсгээр
+const NAME_ONLY = /^(анужин|тэмүүлэн|билгүүн|болормаа|дулмаа|бадмаа|цэрмаа|золзаяа|номин|оюунаа|ариунаа|сүхээ|пүрвээ|батаа|ганбаа|энхээ|мөнхөө|отгоо|алимаа|янжмаа|дэжид|жамъян|ванчиг|ундармаа|сувдаа|наранцацрал)(?:г?(?:ий|ы)н|г?ий?г|ыг|д|т|тай|тэй|той|төй|г?(?:аас|ээс|оос|өөс)|г?(?:аар|ээр|оор|өөр))?$/
+const NAME_TITLE = /^(ах|эгч|гуай|багш|дарга|захирал|эмч|авга|нагац)(ы?н|ийн|ын|д|нд|т|ад|ид|тай|тэй|той|аас|ээс|аар|ээр|ыг|ийг|руу|рүү|аа|ээ|даа|тайгаа|тэйгээ|нар|маань|минь|чинь)?$/
+function lowerName(w, p, n, n2) {
+  if (NAME_ONLY.test(w)) return w === 'номин' && /^(хөх|ногоон|цэнхэр|шогшир|чулуу|өнгө)/.test(n) ? null : up1(w)
+  const h = /^([а-яөүё]+)-([а-яөүё]+?)(?:тай|тэй|той|төй|ийн|ын|ийг|ыг|д|т|аас|ээс|оос|өөс|аар|ээр|оор|өөр|гийн|гийг)?$/.exec(w)
+  if (h && compoundName(h[1] + h[2]) && !HYPH.has(w)) return up1(h[1]) + '-' + up1(w.slice(h[1].length + 1))
+  if (!NAME_WORD.has(w)) return null
+  if (NAME_TITLE.test(n) && !/(ын|ийн|ий|ы)$/.test(p)) return up1(w)
+  if (/^(гэдэг|гэгч)$/.test(n) && (/^(хүн|найз|залуу|эмэгтэй|эрэгтэй|охин|хүү|багш|эмч|ах|эгч|оюутан|сурагч|нэртэй)/.test(n2) || p === 'намайг')) return up1(w)
+  if (n === 'нэртэй' && /^(хүн|найз|залуу|эмэгтэй|эрэгтэй|охин|хүү|багш|эмч|ах|эгч|оюутан|сурагч|хүүхэд)/.test(n2)) return up1(w)
+  return null
+}
 function styleIssues(text, toks, inUrl) {
   const out = []
   const put = (start, end, sug, message) => { if (!inUrl(start)) out.push({ start, end, word: text.slice(start, end), type: 'style', message, suggestions: [sug] }) }
@@ -1426,9 +1494,12 @@ function styleIssues(text, toks, inUrl) {
   for (const t of low) put(t.index, t.index + t[0].length, up(t[0]), 'Өгүүлбэрийг том үсгээр эхэлнэ')
   for (let k = 0; k < toks.length; k++) {
     const t = toks[k], w = t[0]
-    if (!cyr(t) || w !== w.toLowerCase()) continue
+    if (!CYRW.test(w.replace(/-/, '')) || w !== w.toLowerCase()) continue
     const b = toks[k + 1], n = b && /^ +$/.test(text.slice(t.index + w.length, b.index)) ? b[0].toLowerCase() : ''
-    if (LAND_CASE.test(w) && !LAND.test(n)) put(t.index, t.index + w.length, up(w), 'Улсын нэрийг том үсгээр эхэлж бичнэ')
+    const c = toks[k + 2], a = toks[k - 1]
+    const nm = lowerName(w, a ? a[0].toLowerCase() : '', n, n && c && /^ +$/.test(text.slice(b.index + b[0].length, c.index)) ? c[0].toLowerCase() : '')
+    if (nm) { if (!low.includes(t)) put(t.index, t.index + w.length, nm, 'Хүний нэрийг том үсгээр эхэлж бичнэ') }
+    else if (LAND_CASE.test(w) && !LAND.test(n)) put(t.index, t.index + w.length, up(w), 'Улсын нэрийг том үсгээр эхэлж бичнэ')
     else if ((LAND.test(w) && /^(улс|улсын|улсад|улсаас|улстай)$/.test(n) && !/^\s*төр/.test(text.slice(b.index + b[0].length))) || (REGIONS.has(w) && /^(аймаг|аймгийн|аймагт|аймгаас|аймгийг)$/.test(n)) || (CITIES.has(w) && /^(хот|хотын|хотод|хотоос)$/.test(n))) put(t.index, t.index + w.length, up(w), 'Газар нутгийн нэрийг том үсгээр эхэлж бичнэ')
   }
   return out
@@ -1538,6 +1609,10 @@ export function check(text, ignore = [], opts = {}) {
       const p = toks[k - 1], pw = p[0].toLowerCase()
       const fix = /^[ \t]+$/.test(text.slice(p.index + p[0].length, start)) && CYRW.test(pw) && particleFix(pw, lower, text.slice(end))
       if (fix) issues.push({ start, end, word, type: 'spelling', message: 'Асуух сул үг', suggestions: [matchCase(word, fix)] })
+      else if (toks[k + 1] && /^[ \t]+$/.test(text.slice(p.index + p[0].length, start)) && /^[ \t]+$/.test(text.slice(end, toks[k + 1].index))) {
+        const d = dirFix(lower, pw, toks[k + 1][0].toLowerCase())
+        if (d) issues.push({ start, end, word, type: 'suspect', message: `Энд “${d}” гэх үү?`, suggestions: [d] })
+      }
       continue
     }
     // 2020-nii, 5-n, 2-dah → 2020-ний, 5-н, 2-дахь: тооны латин нөхцлийг кирилл болгоод эгшиг зохицоог засна
@@ -1724,7 +1799,7 @@ export function check(text, ignore = [], opts = {}) {
     // Дараагийн үгээр нь илт алдаа: зуун талд → зүүн талд, дуу охин → дүү охин, бий муу → бие муу
     const nw = toks[k + 1] && /^[ \t]+$/.test(text.slice(end, toks[k + 1].index)) ? toks[k + 1][0].toLowerCase() : ''
     const last = !nw && !/^[-‑\p{L}]/u.test(text.slice(end)) // өгүүлбэрийн төгсгөл
-    const nf = lower === 'од' && k > 0 && /^(?:1\d|20)\d\d$/.test(toks[k - 1][0]) && text.slice(toks[k - 1].index + 4, start) === ' ' ? 'онд' : last && lower === 'шүүдээ' ? 'шүү дээ' : last && lower === 'байн' && k > 0 && toks[k - 1][0].toLowerCase() !== 'байн' && /^ +$/.test(text.slice(toks[k - 1].index + toks[k - 1][0].length, start)) && !/^\s*,/.test(text.slice(end)) ? 'байна' : lower === 'хувиар' && /^(хичээлийн|цагийн|ажлын|шалгалтын|долоо хоногийн|хоногийн|эргүүлийн|тоглолтын)$/.test(k > 0 ? toks[k - 1][0].toLowerCase() : '') ? 'хуваарь' : /с(аа|ээ|оо|өө)н$/.test(lower) && (FREQ.get(lower) ?? 0) < 5 && (FREQ.get(lower.slice(0, -2) + 'н') ?? 0) >= 1000 ? lower.slice(0, -2) + 'н' : lower === 'гараж' && /^(ир|яв[аж]|амар|ирс|чад)/.test(nw) ? 'гарч' : lower === 'зуун' && /^(тал|талд|талаас|талын|тийш|тийшээ|аймаг|аймгийн)$/.test(nw) ? 'зүүн' : lower === 'дуу' && /^(охин|хүү|эрэгтэй|эмэгтэй)$/.test(nw) ? 'дүү' : lower === 'бий' && /^муу/.test(nw) ? 'бие' : word[0] === lower[0] || k === 0 ? nextFix(lower, k > 0 ? toks[k - 1][0].toLowerCase() : '', nw) : null
+    const nf = /^(од|унд|өнд)$/.test(lower) && k > 0 && /^(?:1\d|20)\d\d$/.test(toks[k - 1][0]) && text.slice(toks[k - 1].index + 4, start) === ' ' ? 'онд' : last && lower === 'шүүдээ' ? 'шүү дээ' : last && lower === 'байн' && k > 0 && toks[k - 1][0].toLowerCase() !== 'байн' && /^ +$/.test(text.slice(toks[k - 1].index + toks[k - 1][0].length, start)) && !/^\s*,/.test(text.slice(end)) ? 'байна' : lower === 'хувиар' && /^(хичээлийн|цагийн|ажлын|шалгалтын|долоо хоногийн|хоногийн|эргүүлийн|тоглолтын)$/.test(k > 0 ? toks[k - 1][0].toLowerCase() : '') ? 'хуваарь' : /с(аа|ээ|оо|өө)н$/.test(lower) && (FREQ.get(lower) ?? 0) < 5 && (FREQ.get(lower.slice(0, -2) + 'н') ?? 0) >= 1000 ? lower.slice(0, -2) + 'н' : lower === 'гараж' && /^(ир|яв[аж]|амар|ирс|чад)/.test(nw) ? 'гарч' : lower === 'зуун' && /^(тал|талд|талаас|талын|тийш|тийшээ|аймаг|аймгийн)$/.test(nw) ? 'зүүн' : lower === 'дуу' && /^(охин|хүү|эрэгтэй|эмэгтэй)$/.test(nw) ? 'дүү' : lower === 'бий' && /^муу/.test(nw) ? 'бие' : word[0] === lower[0] || k === 0 ? nextFix(lower, k > 0 ? toks[k - 1][0].toLowerCase() : '', nw) : null
     if (nf) { issues.push({ start, end, word, type: 'suspect', message: `Энд “${matchCase(word, nf)}” байх уу?`, suggestions: [matchCase(word, nf)] }); continue }
     // Чатын товчлол: бн→байна, бгаа→байгаа
     const ab = CHAT_ABBR[lower]
