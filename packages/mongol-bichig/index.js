@@ -332,13 +332,23 @@ const trainPairs = () => {
   }
   return out
 }
-let SIM = null
-function buildSimilar() {
+let SIM = null, simJob = null
+// Индексийг хэсэг хэсгээр бүтээнэ: сервер ажиллаж эхлээд завсраараа warmUp(1)-ийг дуудна, эс бөгөөс анхны хэрэгцээнд бүгдийг
+function warmUp(steps = 1) {
+  while (!SIM && steps-- > 0) {
+    const x = (simJob ??= buildSimilar()).next()
+    if (x.done) { SIM = x.value; simJob = null }
+  }
+  return SIM
+}
+function* buildSimilar() {
   const T = {}
   for (const l of ALIGN.split('\n')) { const [k, p] = l.split(' '); (T[k[0]] ??= []).push([k.slice(1), -p / 10]) }
   const W = [], KEY = [], KID = new Map(), KEYS = [], IX = new Map()
   const add = (k, v) => { const a = IX.get(k); a ? a.push(v) : IX.set(k, [v]) }
+  let done = 0
   for (const [c, x] of trainPairs()) {
+    if (++done % 200 === 0) yield
     let D = new Map([[0, [0, null]]])
     for (const ch of c) {
       const E = new Map()
@@ -373,7 +383,7 @@ function buildSimilar() {
 const EXP = Array.from({ length: 7 }, (_, l) => Array.from({ length: 7 }, (_, r) => Math.exp(2.5 * l + 3 * r)))
 const EXP1 = [1, Math.E, Math.exp(2), Math.exp(3)]
 function similar(word) {
-  const { W, KEY, KEYS, IX, SUM } = SIM ??= buildSimilar()
+  const { W, KEY, KEYS, IX, SUM } = warmUp(Infinity)
   const c = '^' + units(word) + '$'
   let beam = [['', 0]]
   for (let i = 1; i < c.length - 1; i++) {
@@ -606,10 +616,10 @@ let REV = null
 const revBucket = new Map()
 function revWords(k) {
   if (!REV) {
-    // «|»-ын өмнөх нь араг яс нь бичлэгтэйгээ зөрдөг үгс (ирснээс … ᠠᠴᠠ): эхлээд хөрвүүлж, бичлэгээр нь бүлэглэнэ
+    // «|»-ын өмнөх нь араг яс нь бичлэгтэйгээ зөрдөг үгс (ирснээс … ᠠᠴᠠ): үг=араг яс
     REV = new Map()
     const [odd, rest = ''] = REV_WORDS.split('|')
-    for (const w of odd.split(' ')) if (w) { const x = mkey(convertWord(w, null).to), s = skel(x), a = REV.get(s); a ? a.push(w) : REV.set(s, [w]) }
+    for (const l of odd.split(' ')) if (l) { const [w, s] = l.split('='), a = REV.get(s); a ? a.push(w) : REV.set(s, [w]) }
     for (const w of rest.split(' ')) { const s = skel(w), a = REV.get(s); a ? a.push(w) : REV.set(s, [w]) }
   }
   const s = skel(k)
@@ -1177,4 +1187,4 @@ const defaultFreq = () => DF ??= ((m) => (w) => m.get(w) ?? 0)(new Map(FREQ_TXT.
 export default { toMongolScript, fromMongolScript }
 // Тест/хэмжилтэд зориулсан дотоод хэсэг
 export const _hyphNames = (s) => s.replace(HYPH_NAME, (x) => x.split(' ').map((w) => w[0].toUpperCase() + w.slice(1)).join('-'))
-export const _internal = { skel, reset: () => { SIM = null },  trainPairs, C2M, FQ, analyze, harmonize: (m) => harmonize(m), mkey, bare }
+export const _internal = { skel, warmUp, reset: () => { SIM = simJob = null },  trainPairs, C2M, FQ, analyze, harmonize: (m) => harmonize(m), mkey, bare }

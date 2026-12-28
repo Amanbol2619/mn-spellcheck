@@ -22,5 +22,5 @@ for (const [w, f] of FQ) {
 }
 // Гийгүүлэгчийн араг яс нь зөрдөг үгсийг тусад нь эхэнд тавина (mongol-bichig.js revWords)
 const odd = list.filter((w) => skel(w) !== skel(mkey(toMongolScript(w))))
-fs.writeFileSync(out, '// Дүрмээр буцаахад алдагддаг үгс (scripts/build-mongol-rev.mjs), CC BY-SA 4.0\nexport default ' + JSON.stringify(odd.join(' ') + '|' + list.filter((w) => !odd.includes(w)).join(' ')) + '\n')
+fs.writeFileSync(out, '// Дүрмээр буцаахад алдагддаг үгс (scripts/build-mongol-rev.mjs), CC BY-SA 4.0\nexport default ' + JSON.stringify(odd.map((w) => w + '=' + skel(mkey(toMongolScript(w)))).join(' ') + '|' + list.filter((w) => !odd.includes(w)).join(' ')) + '\n')
 console.log('words', list.length, 'odd', odd.length)
