@@ -418,7 +418,7 @@ function adjacent(a, b) {
 }
 
 // Толинд дутуу байгаа, зөв бичигддэг үгс (ихэнх нь шинэ харь үг)
-const EXTRA = new Set(['онынх', 'хайрханы', 'сүм', 'бадаг', 'нэрээ', 'урдын', 'үсгэн', 'хийнээс', 'эрдэг', 'өрөх', 'инагш', 'өнгийн', 'үзгээр', 'баянбүрд', 'монголор', 'тн', 'бурханы', 'стилийг', 'стилийн', 'стилээр', 'стильтэй', 'ванна', 'гуаглах', 'гуаглав', 'гуаглаж', 'гуаглана', 'мот', 'лээ', 'үүдээсээ', 'үүдийнхээ', 'луусын', 'туулаас', 'байхав', 'корона', 'сүмо', 'гр', 'хүүхэддээ', 'тэрэн', 'руу', 'рүү', 'интернэт', 'вэбсайт', 'имэйл', 'фэйсбүүк', 'ютуб',
+const EXTRA = new Set(['өрөнд', 'мордоно', 'ойрод', 'ноогдох', 'расист', 'тактикч', 'онынх', 'хайрханы', 'сүм', 'бадаг', 'нэрээ', 'урдын', 'үсгэн', 'хийнээс', 'эрдэг', 'өрөх', 'инагш', 'өнгийн', 'үзгээр', 'баянбүрд', 'монголор', 'тн', 'бурханы', 'стилийг', 'стилийн', 'стилээр', 'стильтэй', 'ванна', 'гуаглах', 'гуаглав', 'гуаглаж', 'гуаглана', 'мот', 'лээ', 'үүдээсээ', 'үүдийнхээ', 'луусын', 'туулаас', 'байхав', 'корона', 'сүмо', 'гр', 'хүүхэддээ', 'тэрэн', 'руу', 'рүү', 'интернэт', 'вэбсайт', 'имэйл', 'фэйсбүүк', 'ютуб',
   'апп', 'чат', 'лайк', 'коммент', 'стори', 'тикток', 'ноутбук', 'блютүүт', 'селфи', 'стрийм', 'блогер',
   'инфлюэнсер', 'купон', 'пост', 'онлайн', 'офлайн', 'линк', 'контент', 'стартап', 'подкаст', 'аккаунт',
   'хэштэг', 'мэйл', 'гаджет', 'фолловер', 'вайбер', 'мессенжер', 'вэбинар', 'ковид', 'шэйр', 'скрин',
@@ -1266,7 +1266,7 @@ function latLiteral(word) {
   while (i < lw.length) {
     const [l, c] = LIT.find(([l]) => lw.startsWith(l, i))
     // zvgeer, togsbilgvvniig: эгшиггүй хоёр гийгүүлэгчийн дунд/төгсгөлд v нь ү
-    const vowelV = c === 'в' && !V.test(out) && out && (!/^[aeiouöüy]/.test(lw.slice(i + 1)) || (/г$/.test(out) && /^i+(g|n|d|t)?$/.test(lw.slice(i + 1)))) // sanaagvig → санаагүйг
+    const vowelV = c === 'в' && !V.test(out) && out && (!/^[aeiouöüy]/.test(lw.slice(i + 1)) || (/г$/.test(out) && /^i+(g|n|d|t|tei|teigee|geer|gees)?$/.test(lw.slice(i + 1)))) // sanaagvig → санаагүйг
     // Avvakum → Аввакум; Dybovskii → Дыбовский: гийгүүлэгчийн дунд y нь ы
     if (l === 'vv' && V.test(out) && /^[aeiouöü]/.test(lw.slice(i + 2))) { out += 'вв'; i += 2; continue }
     if (l === 'y' && out && !V.test(out) && /^[^aeiouöüy']/.test(lw.slice(i + 1))) { out += 'ы'; i += 1; continue }
@@ -1300,7 +1300,7 @@ const CYR2LAT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo'
 const LAT_ABBR_N = new Map(Object.entries(LAT_ABBR).map(([k, v]) => [k.toUpperCase().replace(/KH/g, 'H'), v]))
 // Википедиад түгээмэл монгол товчлол: латин бичлэгийг (OHU, OKhU, BNMAU, DEMB, TUUG/TOUG) үсгээр нь гаргана
 for (const a of ('ЗХУ ОХУ БНМАУ БНХАУ БНСУ БНАСАУ БНАГУ БНАЛАУ БНЭУ ӨАБНУ ХБНГУ ЗСБНХУ ЗСБНХОУ ХБНСЮУ МАХН ШУА ДНХ РНХ ДНБ АИХ МУГЖ СУИС ИТХ НИТХ ОУОХ ОУВС ӨМӨЗО ШУӨЗО ГХЯ ГЯЯ НАХЯ БХЯ ХЗДХЯ БСШУЯ ' +
-  'АШТ ДАШТ ЕАШТ УАШТ МОНЦАМЭ УГЗ МУУГЗ УБДС УДЭТ ДБЭТ ДЭМБ ШХАБ МҮЭ МҮАН ХДХВ ТӨҮГ ТӨХХК ТЭЗҮ МҮОНРТ ХААИС МҮХАҮТ МХАҮТ МҮБХ ББСБ МСҮТ ҮАБЗ ЗГХЭГ ТҮЦ ОБЕГ БГД БЗД СХД СБД ТЕГ ТТГ ЗДТГ ХАБЭА ЖДҮ МИАТ ЕБС ТӨХ ЦСКА ХК ЗГ АН ХХЗХ МУ ОУИМ ТӨК ТӨБЗГ УДШ ШШГЕГ ТУҮАБ ХЗДХ ГССҮТ АУДЭС ГУББГ МСНЭ СЕХ АТГ ХЭҮК УЕПГ НХГ ЭХЭМҮТ ХӨСҮТ').split(' ')) {
+  'АШТ ДАШТ ЕАШТ УАШТ МОНЦАМЭ УГЗ МУУГЗ УБДС УДЭТ ДБЭТ ДЭМБ ШХАБ МҮЭ МҮАН ХДХВ ТӨҮГ ТӨХХК ТЭЗҮ МҮОНРТ ХААИС МҮХАҮТ МХАҮТ МҮБХ ББСБ МСҮТ ҮАБЗ ЗГХЭГ ТҮЦ ОБЕГ БГД БЗД СХД СБД ТЕГ ТТГ ЗДТГ ХАБЭА ЖДҮ МИАТ ЕБС ТӨХ ЦСКА ХК ЗГ АН ХХЗХ МУ ОУИМ ТӨК ТӨБЗГ УДШ ШШГЕГ ТУҮАБ НАТО УЕФА ФИФА ЮНЕСКО ЮНИСЕФ МНТ ЖАЙКА МҮОХ ХААН ГБХНХ ХЗДХ ГССҮТ АУДЭС ГУББГ МСНЭ СЕХ АТГ ХЭҮК УЕПГ НХГ ЭХЭМҮТ ХӨСҮТ').split(' ')) {
   let ks = ['']
   for (const c of a.toLowerCase()) ks = ks.flatMap((k) => (c === 'ө' ? ['o', 'u', 'ö'] : c === 'ү' ? ['u', 'v', 'ü'] : c === 'в' ? ['v', 'w'] : c === 'е' ? ['e', 'ye'] : [CYR2LAT[c]]).map((x) => k + x))
   for (const k of ks) if (!LAT_ABBR_N.has(k.toUpperCase())) LAT_ABBR_N.set(k.toUpperCase(), a)
@@ -2379,6 +2379,7 @@ export function check(text, ignore = [], opts = {}) {
 // opts.auto: true бол текстийн ихэнх нь латин монгол биш үед (англи текст) хөндөхгүй.
 // opts.details: true бол { text, words: [{ start, end, word, to, alternatives }] } буцаана
 export function toCyrillic(text, opts = {}) {
+  text = String(text).replace(/\u00AD/g, '')
   const conv = check(text, [], { latin: opts.auto ? 'auto' : 'force' })
     .filter((i) => i.type === 'latin' && i.message.startsWith('Латинаар') && i.suggestions[0])
   let out = text
@@ -2391,7 +2392,8 @@ export { suggest, spell, wdist }
 
 // Монгол бичиг ↔ кирилл. Буцаах чиглэлд үгийн давтамжаар зөв хэлбэрийг сонгоно (газрын/газарын)
 import { toMongolScript as _toMS, fromMongolScript as _fromMS, _hyphNames, _internal as _ms } from './mongol-bichig.js'
-export function toMongolScript(text, opts = {}) { return _toMS(text, opts) }
+// Өгүүлбэрийн эхэнд ч нэрийг (Дональд, Мадуро) нэрээр нь буулгана
+export function toMongolScript(text, opts = {}) { return _toMS(text, { isName: (w) => loadCaps().has(w) && !spell(w), ...opts }) }
 // Хүн, газрын нэрийг толь (Hunspell) дээр том үсгээр байвал том үсгээр бичнэ: улаанбаатар → Улаанбаатар
 const CASE_END = /^(.{4,}?)(ын|ийн|ы|ий|ыг|ийг|т|д|ад|эд|од|өд|аас|ээс|оос|өөс|аар|ээр|оор|өөр|тай|тэй|той)$/
 const capName = (w) => {
@@ -2433,10 +2435,13 @@ const MS_H = { х: 'h', ᠬ: 'h', г: 'g', ᠭ: 'g', н: 'n', ᠨ: 'n', к: 'k',
 const msHead = (c) => MS_H[c] ?? (/[аэиоөуүеёюяйыᠠ-ᠧᠶ]/.test(c) ? 'V' : '')
 let MS_IDX = null, msJob = null
 const msSpelled = new Map()
+const loadCaps = () => CAPS ??= new Set(readData('./data/caps.tsv').split(/\r?\n/).filter(Boolean))
 function* msIndex() {
   const ix = new Map()
   let n = 0
-  for (const w of FREQ.keys()) {
+  loadCaps()
+  // Толинд байхгүй ч хэвлэлд түгээмэл нэрийг (Дональд, Сантос) хамруулна
+  for (const w of [...FREQ.keys(), ...[...CAPS].filter((x) => /^[а-яөүё]{3,}$/.test(x) && !FREQ.has(x))]) {
     if (++n % 4000 === 0) yield
     if (w.length < 3) continue
     const k = msHead(w[0]) + msSkel(w), v = ix.get(k)
@@ -2458,9 +2463,9 @@ function msLookup(piece) {
   if (!m) {
     if (msSpelled.size > 3000) msSpelled.clear()
     msSpelled.set(sk, m = new Map())
-    for (const w of MS_IDX.get(sk)?.split(' ') ?? []) { const x = _ms.mkey(_toMS(w)); m.set(x, [...(m.get(x) ?? []), w]) }
+    for (const w of MS_IDX.get(sk)?.split(' ') ?? []) for (const x of new Set([_toMS(w), ...(CAPS.has(w) ? [_toMS('а ' + w[0].toUpperCase() + w.slice(1)).split(' ')[1] ?? ''] : [])].map(_ms.mkey))) m.set(x, [...(m.get(x) ?? []), w])
   }
-  return (m.get(k) ?? []).filter(okWord).sort((a, b) => FREQ.get(b) - FREQ.get(a))
+  return (m.get(k) ?? []).filter((w) => okWord(w) || CAPS.has(w)).sort((a, b) => okWord(b) - okWord(a) || (FREQ.get(b) ?? 0) - (FREQ.get(a) ?? 0))
 }
 function msRepair(piece, to, rule) {
   const key = piece + '|' + to
@@ -2493,7 +2498,7 @@ function msRepair(piece, to, rule) {
 }
 // Монгол бичгээр яг ижил бичигддэг үгсийг (ᠣᠳᠣ: од/одоо) хөрш үгсээр нь сонгоно
 const PG_S = 1, PG_SX = 2
-const MS_FIXED = new Set('руу рүү луу лүү уу үү юу юү вэ бэ буй бий даа дээ доо дөө шүү ч дараа дарга өөрийгөө'.split(' '))
+const MS_FIXED = new Set('руу рүү луу лүү уу үү юу юү вэ бэ буй бий даа дээ доо дөө шүү ч дараа дарга өөрийгөө сарын'.split(' '))
 function msContext(r) {
   const low = r.words.map((w) => w.to.toLowerCase()), pos = []
   let at = 0
@@ -2520,7 +2525,7 @@ function msContext(r) {
 let MS_HYPH = null
 const msHyph = () => MS_HYPH ??= new Map([...new Set(HYPH.values())]
   .filter((n) => !n.toLowerCase().split('-').every((x) => (FREQ.get(x) ?? 0) >= 30 && spell(x)))
-  .map((n) => [n.split('-').map((x) => _ms.mkey(_toMS(x))).join(' '), n.split('-')]))
+  .flatMap((n) => [_toMS, toMongolScript].map((f) => [n.split('-').map((x) => _ms.mkey(f(x))).join(' '), n.split('-')])))
 function msHyphens(r) {
   const H = msHyph(), W = r.words
   let at = 0
@@ -2539,8 +2544,10 @@ function msHyphens(r) {
   }
 }
 let CAPS = null // data/caps.tsv (scripts/build-caps.py): том үсгээр бичдэг нэр
+// Хэвлэлд хэрэглэгддэг ч толинд байхгүй хэлбэр (түвшин) толийн ховор хэлбэрээс (төвшин) түрүүлнэ
+const MS_KNOWN = 0.1
 export function fromMongolScript(text, opts = {}) {
-  const r = _fromMS(text, { freq: (w) => (LOAN_ADDED.has(w) ? undefined : FREQ.get(w)) ?? (KNOWN.has(w) ? 1 : /гүй$/.test(w) && spell(w) ? 0.5 : 0), ...opts, details: true })
+  const r = _fromMS(text, { freq: (w) => (LOAN_ADDED.has(w) ? undefined : FREQ.get(w)) ?? (KNOWN.has(w) ? loadCaps().has(w) ? 1 : Math.max(1, KNOWN.get(w) * MS_KNOWN) : /гүй$/.test(w) && spell(w) ? 0.5 : 0), ...opts, details: true })
   if (opts.freq === undefined) {
     let at = 0, txt = ''
     r.words = r.words.map((w) => {
@@ -2560,7 +2567,7 @@ export function fromMongolScript(text, opts = {}) {
     msContext(r)
     msHyphens(r)
   }
-  CAPS ??= new Set(readData('./data/caps.tsv').split(/\r?\n/).filter(Boolean))
+  loadCaps()
   r.text = _hyphNames(r.text.replace(/[А-ЯЁӨҮа-яёөү]+/g, capName)) // зай → зураас: үсгийн байрлал хэвээр
   r.words = r.words.map((w) => ({ ...w, to: capName(w.to) }))
   _ms.capResult(r, CAPS)
