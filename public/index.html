@@ -183,6 +183,20 @@
   .ext .badge .ic { width: 20px; height: 20px; }
   .ext b { font-size: 13.5px; display: block; }
   .ext span { font-size: 12px; color: var(--muted); }
+  .app { max-width: 1180px; width: 100%; margin: 0 auto; padding: 14px 20px 34px; }
+  .app-head { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 16px; }
+  .app h2 { margin: 0; font-size: clamp(19px, 2.4vw, 24px); letter-spacing: -.01em; }
+  .app-head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  .app-get { display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 11px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; }
+  :root[data-theme="dark"] .app-get { color: #0f1420; }
+  .app-get:hover { filter: brightness(1.06); text-decoration: none; }
+  .shots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .shots img { display: block; width: 100%; height: auto; border-radius: 18px; border: 1px solid var(--line); box-shadow: var(--shadow); }
+  .shots p { margin: 9px 4px 0; font-size: 13px; line-height: 1.4; color: var(--muted); text-align: center; }
+  @media (max-width: 860px) {
+    .shots { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 20px; margin: 0 -20px; padding: 0 20px 10px; }
+    .shots li { flex: 0 0 min(62%, 240px); scroll-snap-align: start; }
+  }
   .links { display: grid; gap: 2px; padding: 6px; }
   .links a { display: flex; align-items: center; gap: 9px; padding: 8px 9px; border-radius: 9px; font-size: 13px; color: var(--ink); }
   .links a:hover { background: var(--soft); text-decoration: none; }
@@ -277,6 +291,22 @@
     <div class="info"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Таны текст хадгалагдахгүй. Засвар сонгох, алгасах, толинд нэмэх үед зөвхөн тухайн <b>үг</b> нэргүйгээр илгээгдэж шалгагчийг сайжруулахад ашиглагдана. <span class="status" id="timing"></span></div>
   </aside>
 </main>
+<section class="app" id="app" aria-labelledby="appTitle">
+  <div class="app-head">
+    <div>
+      <h2 id="appTitle">Утсан дээр ийм харагдана</h2>
+      <p>Зөв бичиг Android апп. Үнэгүй, бүртгэлгүй.</p>
+    </div>
+    <a class="app-get" href="/zuv-bichig.apk" download="zuv-bichig.apk"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Апп татах</a>
+  </div>
+  <ul class="shots">
+    <li><img src="/app/check.png" width="480" height="984" loading="lazy" alt="Алдаа шалгах дэлгэц: буруу үг бүрийн хажууд зөв хувилбар"><p>Алдааг олж, зөвийг нь санал болгоно</p></li>
+    <li><img src="/app/fixed.png" width="480" height="984" loading="lazy" alt="Бүх алдааг зассаны дараах дэлгэц, буцаах товчтой"><p>Нэг дарж бүгдийг засна, буцааж болно</p></li>
+    <li><img src="/app/latin.png" width="480" height="984" loading="lazy" alt="Латинаар бичсэн 13 үгийг кирилл болгох дэлгэц"><p>Латинаар бичсэнийг кирилл болгоно</p></li>
+    <li><img src="/app/mongol.png" width="480" height="984" loading="lazy" alt="Кирилл текстийг босоо монгол бичгээр харуулсан дэлгэц"><p>Кириллийг босоо монгол бичиг рүү</p></li>
+    <li><img src="/app/dark.png" width="480" height="984" loading="lazy" alt="Бараан загвартай латин хөрвүүлэгчийн дэлгэц"><p>Нүдэнд зөөлөн бараан загвар</p></li>
+  </ul>
+</section>
 <button type="button" class="issue-jump" id="issueJump"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg><span></span></button>
 <footer>Зөв бичиг · монгол хэлний нээлттэй алдаа шалгагч, хөрвүүлэгч</footer>
 <script>
