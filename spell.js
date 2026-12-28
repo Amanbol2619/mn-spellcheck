@@ -419,7 +419,7 @@ const LOAN_RARE = (NATIVE + ' лиганд цитрат бриз токен ' +
   'франчайзинг фрапп фрейм фреск фунгицид функц фургон футзал фьорд фьючерс фэн хаос херцог хирург хлор холдинг холестерин хор хост хром цемент цензур ' +
   'цилиндр цирк цитозол цитокин черкес шариат шасси шланг шогун шприц штанг штепсель штраф штурман эвенк эволюц эволюци экипаж экран экскаватор экспедиц ' +
   'экспедици экспрессионизм электрод электрокардиограмм элит эмбарго эмпиризм эпистемологи эскиз эссэ эстафет этимологи этнологи эхографи эшелон юпитер ' +
-  'ютубер диакон кювет ооцит киназ ванадат салон ваниль нуклеофил компресс вакф'
+  'ютубер диакон кювет ооцит киназ ванадат салон ваниль нуклеофил компресс вакф бартер'
 ).split(' ')
 const LOAN_ADDED = new Set() // давтамжийн жагсаалтад байгаагүй: монгол бичгээс хөрвүүлэхэд түгээмэл үгээс түрүүлэхгүй
 for (const w of LOAN) if (w.length >= 5 && !FREQ.has(w)) { FREQ.set(w, 20); LOAN_ADDED.add(w) }
@@ -1252,8 +1252,86 @@ function translit(word) {
   trCache.set(lw, res)
   return res
 }
+// Латин үгийн бичгийн алдаа: margaasj → маргааш, tolgpi → толгой. Кирилл үгийг латин дуудлагын мөр болгоод (ө=q, ү=w)
+// бичсэнтэй нь жигнэсэн зайгаар харьцуулна: o/u нь ө/ү байж болох тул үнэгүй
+const LT_MIN = 10, LT_COST = 1.02, LT_F = 0.17
+const LT_CYR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'io', ж: 'j', з: 'z', и: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', ө: 'q', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ү: 'w', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'ii', ь: '', э: 'e', ю: 'iu', я: 'ia' }
+const LT_SUB = { oq: 0, uq: 0, uw: 0, vw: 0, ow: 0.2, ou: 0.3, uo: 0.3, eq: 0.3, kh: 0.2, vb: 0.5, bv: 0.5, dt: 0.5, td: 0.5, gh: 0.5, hg: 0.5, zj: 0.6, jz: 0.6 }
+const LT_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'], LT_POS = {}
+LT_ROWS.forEach((row, y) => [...row].forEach((c, x) => { LT_POS[c] = [x + y * 0.4, y] }))
+const ltNear = (a, b) => { const p = LT_POS[a], q = LT_POS[b]; return p && q && Math.abs(p[1] - q[1]) <= 1 && Math.abs(p[0] - q[0]) <= 1.01 }
+const ltSub = (a, b) => { // a: бичсэн үсэг, b: зөв үгийн үсэг (q=ө, w=ү)
+  if (a === b) return 0
+  const c = LT_SUB[a + b]
+  if (c !== undefined) return c
+  const alts = b === 'q' ? 'ou' : b === 'w' ? 'uv' : b
+  return [...alts].some((x) => ltNear(a, x)) ? 0.7 : /[aeiou]/.test(a) && /[aeiouqw]/.test(b) ? 0.7 : 1
+}
+const ltFold = (c) => (/[ouqwv]/.test(c) ? 'o' : c)
+const ltIns = (s, i) => (ltFold(s[i]) === ltFold(s[i - 1] ?? '') || ltFold(s[i]) === ltFold(s[i + 1] ?? '') ? 0.35 : s[i] === 'i' ? 0.4 : /[aeouqw]/.test(s[i]) ? 0.55 : 0.85)
+const ltMask = (s) => { let m = 0; for (const c of s) m |= 1 << (ltFold(c).charCodeAt(0) - 97); return m }
+let LT = null
+const ltKey = (w) => [...w].map((c) => LT_CYR[c] ?? '').join('')
+function ltDist(a, b, max) {
+  const n = a.length, m = b.length, D = [new Float32Array(m + 1)]
+  for (let j = 1; j <= m; j++) D[0][j] = D[0][j - 1] + ltIns(b, j - 1)
+  for (let i = 1; i <= n; i++) {
+    const c = new Float32Array(m + 1), p = D[i - 1], da = ltIns(a, i - 1)
+    let low = (c[0] = p[0] + da)
+    for (let j = 1; j <= m; j++) {
+      let v = Math.min(p[j] + da, c[j - 1] + ltIns(b, j - 1), p[j - 1] + ltSub(a[i - 1], b[j - 1]))
+      if (i > 1 && j > 1 && a[i - 1] !== a[i - 2] && ltSub(a[i - 1], b[j - 2]) <= 0.2 && ltSub(a[i - 2], b[j - 1]) <= 0.2) v = Math.min(v, D[i - 2][j - 2] + 0.6)
+      c[j] = v
+      if (v < low) low = v
+    }
+    if (low > max) return 9
+    D.push(c)
+  }
+  return D[n][m]
+}
+const ltCache = new Map()
+const LT_G = 0.1, LT_P = 0.05
+const LT_LEN = 4, LT_RARE = 60, LT_NEW = 20, LT_RATIO = 200, LT_NEAR = 0.6, LT_R2 = 30
+// → [[кирилл үг, зай, оноо]…] хамгийн сайн нь эхэнд
+function latTypo(word, rare) {
+  const lw = word.toLowerCase()
+  let o = ltCache.get(lw)
+  if (o) return o
+  if (!LT) {
+    LT = new Map()
+    for (const [w, f] of FREQ) {
+      if (f < LT_MIN || w.length < 3 || !/^[а-яөүё]+$/.test(w)) continue
+      const k = ltKey(w)
+      let g = LT.get(k.length)
+      if (!g) LT.set(k.length, g = { w: [], k: [], m: [] })
+      g.w.push(w); g.k.push(k); g.m.push(ltMask(k))
+    }
+  }
+  const a = lw.replace(/ö/g, 'q').replace(/ü/g, 'w').replace(/w(?![q])/g, (c, i) => (lw[i] === 'ü' ? 'w' : 'v')).replace(/kh|x/g, 'h').replace(/hc/g, 'ch').replace(/zh/g, 'j').replace(/ye/g, 'e').replace(/y/g, 'i').replace(/c(?!h)/g, 'ts').replace(/[^a-z]/g, '')
+  const m = ltMask(a)
+  o = []
+  for (let n = a.length - 2; n <= a.length + 2; n++) {
+    const g = LT.get(n)
+    if (g) for (let i = 0; i < g.w.length; i++) {
+      if (bits(g.m[i] ^ m) > 2) continue
+      const d = ltDist(a, g.k[i], LT_COST)
+      if (d <= LT_COST) { const f = FREQ.get(g.w[i]); o.push([g.w[i], d + (a[0] === g.k[i][0] || ltSub(a[0], g.k[i][0]) === 0 ? 0 : 0.2), 0, f]) }
+    }
+  }
+  // soisn → сойсон: үсэг үсгээр буулгасны ойролцоох ховор үгс
+  const lit = !rare && latLiteral(word)?.toLowerCase()
+  if (lit) for (const w of suggest(lit, true)) if (/^[а-яөүё]{3,}$/.test(w) && !o.some((x) => x[0] === w)) {
+    const d = ltDist(a, ltKey(w), LT_COST)
+    if (d <= LT_COST) o.push([w, d, 0, Math.max(3, FREQ.get(w) ?? 0)])
+  }
+  for (const x of o) x[2] = x[1] - LT_F * Math.log10(x[3])
+  o = o.sort((x, y) => x[2] - y[2]).filter(([w]) => spell(w)).slice(0, 6)
+  if (ltCache.size > 20000) ltCache.clear()
+  ltCache.set(lw, o)
+  return o
+}
 // Object.create(null): 'constructor' зэрэг англи үг прототипийн шинжтэй давхцахгүй
-const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', uyd: 'үед', uyed: 'үед', bvl: 'бол', bval: 'бол', bwl: 'бол', anglihel: 'англи хэл', oroshel: 'орос хэл', mongolhel: 'монгол хэл', hyatadhel: 'хятад хэл', yaponhel: 'япон хэл', solongoshel: 'солонгос хэл', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд',
+const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', uyd: 'үед', uyed: 'үед', uulzii: 'уулзъя', unthaa: 'унтаж', aval: 'авал', moter: 'мотор', moteer: 'мотор', bvl: 'бол', bval: 'бол', bwl: 'бол', anglihel: 'англи хэл', oroshel: 'орос хэл', mongolhel: 'монгол хэл', hyatadhel: 'хятад хэл', yaponhel: 'япон хэл', solongoshel: 'солонгос хэл', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд',
   sh: 'шүү', shd: 'шүү дээ', shde: 'шүү дээ', shdee: 'шүү дээ', shvvde: 'шүү дээ', shvvdee: 'шүү дээ', bnshd: 'байна шүү дээ', bnshde: 'байна шүү дээ', bnashd: 'байна шүү дээ', bnashde: 'байна шүү дээ', bnashdee: 'байна шүү дээ',
   bizde: 'биз дээ', bizdee: 'биз дээ', bnda: 'байна даа', bndaa: 'байна даа', bnle: 'байна лээ', bnlee: 'байна лээ', ymda: 'юм даа', yumda: 'юм даа', ymaa: 'юм аа', ymbn: 'юм байна', ymbna: 'юм байна', yumbna: 'юм байна',
   gsn: 'гэсэн', surguuli: 'сургууль', surguulid: 'сургуульд', bai: 'бай', uruu: 'өрөө', iish: 'ийш', aih: 'айх', nai: 'най', hoi: 'хой', shii: 'ший', teg: 'тэг', zav: 'зав', tavin: 'тавин', obyekt: 'объект', hariyaalal: 'харьяалал', uglunii: 'өглөөний', olonteigoo: 'олонтойгоо', olontoigoo: 'олонтойгоо', tureeslene: 'түрээслэнэ', tureesleh: 'түрээслэх', tureeslej: 'түрээслэж', huvaari: 'хуваарь', edgereerei: 'эдгээрэй', unguiin: 'өнгийн', ungiin: 'өнгийн', utasdahaar: 'утасдахаар', avya: 'авъя', avyaa: 'авъя', mori: 'морь', bdg: 'байдаг', erul: 'эрүүл', hulslene: 'хөлслөнө', hulsluh: 'хөлслөх', hulslesen: 'хөлсөлсөн', ogooroi: 'өгөөрэй', hiiy: 'хийе', hiiye: 'хийе', untraastai: 'унтраастай', bolhoor: 'болохоор', bolhoos: 'болохоос', gsen: 'гэсэн', gj: 'гэж', gd: 'гээд', maani: 'маань', bsn: 'байсан', bsan: 'байсан', bj: 'байж', bgad: 'байгаад', bgaad: 'байгаад', bdag: 'байдаг', bh: 'байх', yahve: 'яах вэ', medku: 'мэдэхгүй', medkue: 'мэдэхгүй ээ', chdku: 'чадахгүй', uguye: 'өгье', uguyu: 'өгье', ogyo: 'өгье', bku: 'байхгүй', bhku: 'байхгүй', bhgu: 'байхгүй', bhgui: 'байхгүй', tgd: 'тэгээд', tgeed: 'тэгээд', nz: 'найз', koffe: 'кофе' })
@@ -1539,6 +1617,7 @@ export function check(text, ignore = [], opts = {}) {
   }
   // Орос гараар бичсэн текст: ө/ү огт байхгүй, мөн у/о-г ү/ө болговол л зөв болох үг олон байна
   // Латинаар бичсэн монгол текст: латин үгсийн ихэнх нь түгээмэл монгол үг болж хөрвөх ёстой (англи текстийг хөндөхгүй)
+  const latTy = new Map() // алдаатай латин үг → хувилбарууд
   let latMode = false, latPrev = null
   // Холбоос, имэйл, домэйн (www.ikon.mn, a@gmail.com): латинаас хөрвүүлэхгүй, хэл тодорхойлоход тооцохгүй
   const urlR = []
@@ -1772,6 +1851,11 @@ export function check(text, ignore = [], opts = {}) {
           r = { words: [st + ' ' + pt], freq: rs.freq }
         }
       }
+      // Бичгийн алдаатай латин үг: толинд огт таарахгүй, эсвэл маш ховор үгтэй л таарсан
+      if (word.length >= LT_LEN && (!r || r.freq < LT_RARE) && opts.latin === 'force' && !EN_WORDS.has(word.toLowerCase()) && (word === word.toLowerCase() || AFTER_SENT_END.test(text.slice(Math.max(0, start - 4), start)))) {
+        const c = latTypo(word, !!r), t = c[0]
+        if (t && (r || t[1] <= 0.36 || !spell(latLiteral(word)?.toLowerCase() ?? '-')) && (!r ? t[3] >= LT_NEW || t[1] <= 0.6 : t[1] <= 0.36 ? t[3] >= LT_R2 * Math.max(r.freq, 1) : r.freq < 5 && t[1] <= LT_NEAR && t[3] >= LT_RATIO * Math.max(r.freq, 1))) r = { words: c.filter((x) => x[2] <= t[2] + 0.5).slice(0, 3).map((x) => x[0]), freq: t[3], typo: c }
+      }
       // force горимд ч англи үгийг (hello, the) хөндөхгүй
       if (r && !(EN_WORDS.has(word.toLowerCase()) && r.freq < (opts.latin === 'force' ? 1000 : 3000))) {
         let ws = r.words
@@ -1788,6 +1872,7 @@ export function check(text, ignore = [], opts = {}) {
           if (FREQ.has(fx)) ws = [fx, ...ws.filter((x) => x !== fx)]
         }
         latPrev = ws[0].toLowerCase()
+        if (r.typo) latTy.set(start, r.typo)
         const cap = (w) => (word.length > 1 && word === word.toUpperCase() ? w.toUpperCase() : word[0] !== word[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w)
         issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: ws.map(cap) })
       } else if (!r && opts.latin === 'force' && word.length >= 2 && !EN_WORDS.has(word.toLowerCase()) &&
@@ -2029,7 +2114,16 @@ export function check(text, ignore = [], opts = {}) {
     }
     toks.forEach((t, k) => {
       const li = latAt.get(t.index)
-      if (!li || li.suggestions.length < 2 || li.suggestions[0].includes(' ')) return
+      if (!li || (li.suggestions.length < 2 && !latTy.has(t.index)) || li.suggestions[0].includes(' ')) return
+      const ty = latTy.get(t.index)
+      if (ty) {
+        const a = toks[k - 1], b = toks[k + 1]
+        const p = a ? gapMark(text.slice(a.index + a[0].length, t.index), '<s>', form(a)) : '<s>'
+        const n = b ? gapMark(text.slice(t.index + t[0].length, b.index), '</s>', form(b)) : /^\s*[.!?\n]/.test(text.slice(t.index + t[0].length)) ? '</s>' : '?'
+        const sc = ty.map(([w, , s]) => [w, s - LT_G * gramScore(p, w, n) - LT_P * Math.max(-CP_C, Math.min(CP_C, pairScore(w, p, n)))]).sort((x, y) => x[1] - y[1]).slice(0, 3).map(([w]) => (li.word[0] !== li.word[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w))
+        li.suggestions = sc
+        return
+      }
       const low = translit(t[0])?.low, cands = li.suggestions.slice(0, 3).filter((c, j) => !j || !low?.has(c.toLowerCase()))
       if (cands.length < 2) return
       const gap0 = (a, b) => /[.,;!?\n]/.test(text.slice(a.index + a[0].length, b.index))
