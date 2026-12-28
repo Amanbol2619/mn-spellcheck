@@ -4,8 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import crypto from 'node:crypto'
-import { check, toCyrillic, toMongolScript, fromMongolScript } from './spell.js'
-import { _internal as mongol } from './mongol-bichig.js'
+import { check, toCyrillic, toMongolScript, fromMongolScript, warmMongol } from './spell.js'
 
 const PUBLIC = fileURLToPath(new URL('./public', import.meta.url))
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -189,5 +188,5 @@ const port = process.env.PORT || process.argv[2] || 3000
 check('Монгол Улсын ерөгхийлгч хэлжээ. Тэр маш яглатай байна.')
 toCyrillic('sain baina uu, minii egch margaasj irne')
 // Монгол бичгийн индексийг ажиллаж эхэлснийхээ дараа жижиг хэсгээр бэлдэнэ: хүсэлтүүд хооронд нь үйлчлүүлнэ
-const warm = () => mongol.warmUp(1) ? fromMongolScript('ᠬᠣᠲᠠ') : setTimeout(warm, 5)
+const warm = () => warmMongol() ? fromMongolScript('ᠴᠣᠴᠢᠷᠳᠠᠭᠤᠯᠠᠨ ᠬᠣᠲᠠ') : setTimeout(warm, 5)
 server.listen(port, () => { console.log(`http://localhost:${port}`); setTimeout(warm, 200) })
