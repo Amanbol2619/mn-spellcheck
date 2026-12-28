@@ -592,7 +592,20 @@ function fixAll(which) {
   }
   ta.value = text; issues = []; render(); runCheck()
 }
-$('latBtn').onclick = () => fixAll(isTranslit)
+// Бүтэн латин бичвэр: толинд байхгүй нэр (Minamata, Hohchuu) ч латинаараа үлдэхгүй, дарахад бүгдийг хөрвүүлнэ
+$('latBtn').onclick = async () => {
+  const text = ta.value
+  if (!latinMode && visibleIssues().filter(isTranslit).length >= 3) {
+    $('latBtn').disabled = true
+    try {
+      const r = await fetch('/api/v1/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ignore: userDict, latin: 'force', style: true }) })
+      const d = await r.json()
+      if (r.ok && text === ta.value) { reqId++; issues = d.issues }
+    } catch {}
+    $('latBtn').disabled = false
+  }
+  fixAll(isTranslit)
+}
 $('mbTool').onclick = () => { if (ta.value.trim()) sessionStorage.setItem('mb-text', ta.value) }
 $('toolCheck').onclick = (e) => { e.preventDefault(); if (latinMode) { setLatinMode(false); runCheck() } ta.focus() }
 $('latChip').onclick = (e) => {

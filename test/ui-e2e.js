@@ -39,7 +39,7 @@
   await reset(); await type('sn'); await convert(); await type(' bnu'); await convert()
   ok('sn → сайн, дараа нь bnu', ta.value === 'сайн байна уу', ta.value)
   // 3. Богино/тусгай бичвэр
-  for (const [i, e] of [['bi', 'би'], ['zaa', 'за'], ['hool hiih u', 'хоол хийх үү'], ['www.ikon.mn deer bga', 'www.ikon.mn дээр байгаа'], ['kkk za', 'kkk за'], ['D.Batbold irlee', 'Д.Батболд ирлээ'], ['UIH-iin gishuun', 'УИХ-ийн гишүүн'], ['2020-nii', '2020-ны']]) {
+  for (const [i, e] of [['bi', 'би'], ['zaa', 'за'], ['hool hiih u', 'хоол хийх үү'], ['www.ikon.mn deer bga', 'www.ikon.mn дээр байгаа'], ['kkk za', 'kkk за'], ['D.Batbold irlee', 'Д.Батболд ирлээ'], ['UIH-iin gishuun', 'УИХ-ын гишүүн'], ['2020-nii', '2020-ны']]) {
     await reset(); await type(i); await convert()
     ok(`${i} → ${e}`, ta.value === e, ta.value)
   }
@@ -65,6 +65,10 @@
   // 6. Алдаа шалгах горим руу буцах
   $('toolCheck').click(); await reset(); await type('Өнөдөр би сургуль руу явлаа.')
   ok('Шалгах горим идэвхтэй', $('toolCheck').classList.contains('on') && $('latBtn').hidden)
+  // Шалгах горимд ч латин бичвэрийн танихгүй нэр кирилл болно, брэнд хэвээр
+  await reset(); await type('ene uvchniig Minamata uvchin gej nerleh bolson yum'); await convert()
+  ok('Танихгүй нэр ч кирилл болно', ta.value === 'энэ өвчнийг Минамата өвчин гэж нэрлэх болсон юм', ta.value)
+  await reset(); await type('Өнөдөр би сургуль руу явлаа.')
   const firstSug = issuesEl.querySelector('.issue .sugs button')
   ok('Алдаа олдсон', !!firstSug, issuesEl.textContent.slice(0, 60))
   firstSug?.click(); await settle()

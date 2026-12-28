@@ -9,6 +9,22 @@ const cases = [
   ['сайн u', 'сайн уу'], ['sain u', 'сайн уу'], ['hun u', 'хүн үү'], ['margaash ireh u', 'маргааш ирэх үү'], ['tsai uu', 'цай юу'], ['сайн уу u', 'сайн уу u'], ['sain bainuu', 'сайн байна уу'],
   ['bair turees', 'байр түрээс'], ['kino filmiig uzsen', 'кино фильмийг үзсэн'], ['programmuudiin', 'программуудын'], ['paypaliig', 'paypal-ийг'],
   ['bi chamaig hvleej baina', 'би чамайг хүлээж байна'], ['Сайн уу, bi irlee', 'Сайн уу, би ирлээ'],
+  ['OHU-iin yeronhiilogch BNHAU-d ailchlav', 'ОХУ-ын ерөнхийлөгч БНХАУ-д айлчлав'],
+  ['ANUiin elchin said', 'АНУ-ын элчин сайд'],
+  ['DNH-iin garaltai', 'ДНХ-ийн гаралтай'],
+  ['USB-g avsan', 'USB-г авсан'],
+  ['Bluetooth-iig asaa', 'Bluetooth-ийг асаа'],
+  ['Wi-Fi holbogdohgui bna', 'Wi-Fi холбогдохгүй байна'],
+  ['undur had tsohiotoi gazar', 'өндөр хад цохиотой газар'],
+  ['mongoliin ih or suusan haan', 'монголын их ор суусан хаан'],
+  ['unetei baina but goy', 'үнэтэй байна but гоё'],
+  ['Bold and Saraa hoyor irsen', 'Болд and Сараа хоёр ирсэн'],
+  ['Ain-Jaludiin tulaldaan', 'Айн-Жалудын тулалдаан'],
+  ['ene ni Tigranii armi bsan', 'энэ нь Тиграны арми байсан'],
+  ['Batchuluunii Anhbat ni irsen', 'Батчулууны Анхбат нь ирсэн'],
+  ['margaash Ulaanbaatraas garna', 'маргааш Улаанбаатараас гарна'],
+  ['tuunii ner Avvakum baisan', 'түүний нэр Аввакум байсан'],
+  ['Spotify Paypal Netflix ashigladag', 'Spotify Paypal Netflix ашигладаг'],
 ]
 let ok = 0
 for (const [i, e] of cases) { const o = toCyrillic(i); if (o === e) ok++; else console.log(`  ${i} → ${o} (${e})`) }
