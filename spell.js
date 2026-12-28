@@ -1092,6 +1092,8 @@ function suggest(word, fast = false) {
     const key = matchCase(word, c)
     if (!cands.has(key) || cands.get(key) > s) cands.set(key, s)
   }
+  // й-г и-гээр бичсэн: баи → бай, хии → хий
+  if (/[аэоөуүи]и(?![а-яөү]{3})/.test(lower)) { const v = lower.replace(/([аэоөуүи])и/g, '$1й'); if (v !== lower && (FREQ.get(v) ?? 0) >= 50) add(v, -1) }
   const lf = loanFix(lower)
   if (lf) add(lf, -1)
   for (const v of confusionVariants(lower)) if (spell(v)) add(v)
@@ -1358,7 +1360,7 @@ function translit(word) {
     const form = (w) => (CHAT_ABBR[w] ? CHAT_ABBR[w] : spell(w) || KNOWN.has(w) ? w : spell(w[0].toUpperCase() + w.slice(1)) ? w[0].toUpperCase() + w.slice(1) : null)
     // зөвхөн нэр болж таарвал (Сөүл) энгийн үгнээс (сүүл) доор эрэмбэлнэ
     // танилцуулья, обьект: сүлжээнд түгээмэл боловч буруу хэлбэрийг зөвөөр нь
-    const fixW = (w) => { const h = w.replace(/^төвшин/, 'түвшин').replace(/^(о|су)б(ь)?ект/, '$1бъект'); if (h !== w) return h; const y = w.replace(/ь(?=[яё]$)/, 'ъ'); const st = w.slice(0, -2), q = (x) => FREQ.get(st + x) ?? 0; return y !== w && /[ауоя]/.test(st) && (FREQ.has(y) || KNOWN.has(y)) && Math.max(q('ах'), q('ох')) > q('их') ? y : w } // ярих → ярья зөв
+    const fixW = (w) => { const h = w.replace(/^төвш/, 'түвш').replace(/^тавибал$/, 'тавьбал').replace(/^(о|су)б(ь)?ект/, '$1бъект'); if (h !== w) return h; const y = w.replace(/ь(?=[яё]$)/, 'ъ'); const st = w.slice(0, -2), q = (x) => FREQ.get(st + x) ?? 0; return y !== w && /[ауоя]/.test(st) && (FREQ.has(y) || KNOWN.has(y)) && Math.max(q('ах'), q('ох')) > q('их') ? y : w } // ярих → ярья зөв
     const c = [...translitCands(lw)].map(([w, f]) => [fixW(w), f]).map(([w, f]) => { const x = _ms.NAME_WORD.test(w) && !spell(w) ? up1(w) : form(w); return [x, x && x !== w && !CHAT_ABBR[w] ? f * 0.2 : f] }).filter(([w]) => w).sort((a, b) => b[1] - a[1])
     const words = [...new Set(c.map(([w]) => w))]
     // low: үсэгтэйгээ муу таарах уншилт (egch → өгч), хөрш үгээр сонгоход оруулахгүй
@@ -2209,7 +2211,7 @@ export function check(text, ignore = [], opts = {}) {
     }
     const isCap = word[0] !== lower[0]
     // Википедиад олон гардаг үг: ойрын санал нь илүү түгээмэл биш бол зөв гэж үзнэ
-    const known = (KNOWN_TYPO.has(lower) || LT_N.test(lower)) && (!isCap || atStart) ? 0 : ruleKnown(lower) ?? KNOWN.get(lower) ?? droppedVowelKnown(lower) ?? reflexKnown(lower) ?? chihKnown(lower) ?? stemKnown(lower)
+    const known = (KNOWN_TYPO.has(lower) || LT_N.test(lower) || (/[аэоөуүи]и$/.test(lower) && (FREQ.get(lower.slice(0, -1) + 'й') ?? 0) >= 50)) && (!isCap || atStart) ? 0 : ruleKnown(lower) ?? KNOWN.get(lower) ?? droppedVowelKnown(lower) ?? reflexKnown(lower) ?? chihKnown(lower) ?? stemKnown(lower)
     if (known && ruMode && /[оу]/.test(lower)) { // монго→мөнгө: Википедиад байдаг ч орос гарын горимд
       const rv = [...ruVariants(lower, 300)].sort((a, b) => FREQ.get(b) - FREQ.get(a))[0]
       if (rv && FREQ.get(rv) > known * 4) {
@@ -2509,15 +2511,44 @@ function msRepair(piece, to, rule) {
 // Монгол бичгээр яг ижил бичигддэг үгсийг (ᠣᠳᠣ: од/одоо) хөрш үгсээр нь сонгоно
 const PG_S = 1, PG_SX = 2
 const MS_FIXED = new Set('амыг ярианд тарианд шуудайны шороонд руу рүү луу лүү уу үү юу юү вэ бэ буй бий даа дээ доо дөө шүү ч дараа дарга өөрийгөө сарын'.split(' '))
+// ᠤᠷᠤᠯᠳᠤᠬᠤ (уралдах), ᠣᠷᠤᠯᠳᠤᠬᠤ (оролдох): адил дүрстэй ч код нь ялгаатай бол яг таарах үгийг авна
+const msExCache = new Map()
+function msExactWord(to, piece, alts) {
+  const key = to + ' ' + piece
+  let x = msExCache.get(key)
+  if (x !== undefined) return x
+  const same = (w) => _toMS(w) === piece
+  x = null
+  if (!same(to)) {
+    const c = [...new Set([...alts, ...msLookup(piece)])].filter((w) => w !== to && /^[а-яөү]{3,}$/.test(w) && ((FREQ.get(w) ?? 0) >= 2 || /гүй$/.test(w)) && spell(w) && !/^(гариг|төвш)/.test(w) && same(w))
+    x = c.sort((a, b) => (FREQ.get(b) ?? 0) - (FREQ.get(a) ?? 0))[0] ?? null
+  }
+  if (msExCache.size > 50000) msExCache.clear()
+  msExCache.set(key, x)
+  return x
+}
+function msExact(r) {
+  let at = 0, txt = ''
+  r.words = r.words.map((w) => {
+    const i = r.text.indexOf(w.to, at)
+    if (i < 0) return w
+    const low = w.to.toLowerCase(), x = /^[а-яөү]{3,}$/.test(low) && !MS_FIXED.has(low) ? msExactWord(low, w.word, (w.alternatives ?? []).map((a) => a.toLowerCase())) : null
+    const to = x ? (w.to[0] !== low[0] ? up1(x) : x) : w.to
+    txt += r.text.slice(at, i) + to
+    at = i + w.to.length
+    return x ? { ...w, to, source: 'rule', exact: true, alternatives: [w.to, ...(w.alternatives ?? []).filter((a) => a.toLowerCase() !== x)] } : w
+  })
+  r.text = txt + r.text.slice(at)
+}
 function msContext(r) {
   const low = r.words.map((w) => w.to.toLowerCase()), pos = []
   let at = 0
   for (const w of r.words) { const i = r.text.indexOf(w.to, at); if (i < 0) return; pos.push(i); at = i + w.to.length }
   const end = (k) => pos[k] + low[k].length, sw = []
   r.words.forEach((w, k) => {
-    if (!w.alternatives?.length || MS_FIXED.has(low[k]) || !/^[а-яөүё]+$/i.test(w.to)) return
+    if (!w.alternatives?.length || w.exact || MS_FIXED.has(low[k]) || !/^[а-яөүё]+$/i.test(w.to)) return
     const key = _ms.mkey(w.word)
-    const c = [low[k], ...new Set(w.alternatives.map((x) => x.toLowerCase()).filter((x) => x !== low[k] && /^[а-яөүё]+$/.test(x) && !/^(гариг|төвшин)/.test(x) && (FREQ.get(x) ?? 0) >= 20 && spell(x) && _ms.mkey(_toMS(x)) === key))].slice(0, 5)
+    const c = [low[k], ...new Set(w.alternatives.map((x) => x.toLowerCase()).filter((x) => x !== low[k] && /^[а-яөүё]+$/.test(x) && !/^(гариг|төвш)/.test(x) && (FREQ.get(x) ?? 0) >= 20 && spell(x) && _ms.mkey(_toMS(x)) === key))].slice(0, 5)
     if (c.length < 2) return
     const p = k ? gapMark(r.text.slice(end(k - 1), pos[k]), '<s>', low[k - 1]) : '<s>'
     const n = k + 1 < low.length ? gapMark(r.text.slice(end(k), pos[k + 1]), '</s>', low[k + 1]) : /^\s*[.!?\n]/.test(r.text.slice(end(k))) ? '</s>' : '?'
@@ -2574,6 +2605,7 @@ export function fromMongolScript(text, opts = {}) {
       return res
     })
     r.text = txt + r.text.slice(at)
+    msExact(r)
     msContext(r)
     msHyphens(r)
   }
