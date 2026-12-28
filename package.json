@@ -28,6 +28,7 @@
     "mongol-bichig.js",
     "data/mongol-lexicon.js",
     "data/mongol-rev.js",
+    "data/mongol-align.js",
     "README.md",
     "LICENSE"
   ],
@@ -35,7 +36,7 @@
     "start": "node server.js",
     "test": "node test/bench.mjs",
     "pack-data": "node scripts/pack-data.mjs && node scripts/build-mongol-pkg.mjs",
-    "prepublishOnly": "npm run pack-data && npm test && node test/mongol-bichig.mjs && node test/latin-short.mjs && node test/latin-typing.mjs"
+    "prepublishOnly": "npm run pack-data && npm test && node test/mongol-bichig.mjs && node test/mongol-spelling.mjs && node test/latin-short.mjs && node test/latin-typing.mjs"
   },
   "keywords": [
     "mongolian",

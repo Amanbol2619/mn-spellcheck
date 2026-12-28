@@ -10,6 +10,8 @@ const add = (name, c, m) => {
   if (!CY.test(c) || !MS.test(m)) return
   // Нэг үгийн нөхцөлийг Unicode-ийн дагуу U+202F (нарийн зай)-аар залгана (Wiktionary энгийн зай хэрэглэдэг)
   if (!c.includes(' ')) m = m.replace(/ /g, '\u202F')
+  // Нөхцлийн өмнө MVS (U+180E) биш нарийн зай байх ёстой: ᠡᠭᠦᠨ + ᠢ. MVS зөвхөн төгсгөлийн салангид ᠠ/ᠡ-гийн өмнө
+  m = m.replace(/\u180E{2,}/g, '\u180E').replace(/\u180A/g, '').replace(/[\u180E\u180C](?=[ᠤᠦ]$)|\u180E(?![ᠠᠡ](?![\u1820-\u18AF]))/g, '\u202F').replace(/[\u202F\u180E]*\u202F[\u202F\u180E]*/g, '\u202F')
   const s = src[name]
   if (!s.has(c)) s.set(c, [])
   if (!s.get(c).includes(m)) s.get(c).push(m)
