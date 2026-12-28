@@ -237,6 +237,60 @@ function gramPick(cands, p, n, min, minX = PG_X) {
   const own = (c) => { const w = c.toLowerCase(); return gramClass(w) === w }
   return b && sc[b] - sc[0] >= (own(cands[0]) && own(cands[b]) ? min : minX) ? b : 0
 }
+// data/topic.tsv (scripts/build-topic.mjs): латинаар ижил бичигдэх үг өгүүлбэрийн ямар үгстэй хамт гардаг вэ (сүм: хийд, шашин; сум: аймаг)
+let TOPIC = null
+const TOPIC_STOP = new Set('байна байсан байдаг байв юм нь энэ тэр ба болон бол бөгөөд гэж гэсэн гэх мөн онд оны дээр нэг хоёр ч түүний их болно болсон'.split(' '))
+export const topicStem = (w) => (w.length < 3 || TOPIC_STOP.has(w) ? '' : w.length <= 4 ? w : w.slice(0, w.length >= 8 ? 6 : 5).replace(/[аэоөиу]$/, ''))
+function topicScore(x, stems) {
+  if (!TOPIC) {
+    TOPIC = new Map()
+    for (const l of readData('./data/topic.tsv').split('\n')) { const [w, v] = l.split('\t'); if (v) TOPIC.set(w, v) }
+  }
+  let m = TOPIC.get(x)
+  if (!m) return 0
+  if (typeof m === 'string') { const f = m.split(' '); m = new Map(); for (let i = 0; i < f.length; i += 2) m.set(f[i], f[i + 1] / 10); TOPIC.set(x, m) }
+  let t = 0
+  for (const q of stems) t += m.get(q) ?? 0
+  return t
+}
+// Латин хоёрдмол үгийн хувилбарын оноо. Жинг латин болгосон өгүүлбэр дээр тааруулсан.
+// Дараалал: 2, 3, 4+ дэх хувилбар; ангийн холбоос 2; хос үг 2; давтамж; хос үзэгдсэн эсэх 5; CTX; зөрсөн уншлага; ховор; түгээмэл; хос эерэг биш 2; сэдэв 2; CTX ба LATCTX-ийн эхнийхээс зөрүү 4
+const LP_M = 0.5, LP_T = 1, LP_N = 3 // одоогийн сонголтоос хэдий хэр давуу байж солих: сэдэв нь дэмжсэн, дэмжээгүй
+const LP_W = [-0.873, -1.534, -1.807, 0.461, 0.306, 0.387, 0.046, 0.279, 1.153, 1.856, -0.001, -0.342, -0.131, 0.652, -4.986, -0.144, 0.788, -0.815, -0.306, 0.646, 0.153, -0.32, -0.053, 0.321, 0.274]
+// cands: одоогийн сонголт эхэнд; base: хөрш үг харахаас өмнөх дараалал
+function latPick(cands, base, low, p, n, stems) {
+  if (!PAIR_H) loadPairs()
+  if (!GRAM) loadGram()
+  const cp = p === '?' ? 0 : pairCount(p), cn = n === '?' ? 0 : pairCount(n)
+  const ws = cands.map((c) => c.toLowerCase()), side = (x, end) => (x === ',' || x === '?' ? end : x)
+  const o = Math.max(0, ws.indexOf(base[0])), P = side(p, '<s>'), N = side(n, '</s>')
+  // [зөрүү, хангалттай нотолгоотой бол зөрүү]; аль нэг хувилбар нь статистикгүй бол 0
+  const rel = (sc, min) => sc.map((x) => { const d = sc.every(Boolean) ? Math.max(-5, Math.min(5, x.s - sc[o].s)) : 0; return [d, x?.e >= min ? d : 0] })
+  const c1 = rel(ws.map((w) => CTX.has('U ' + w) && ctxScore(w, P, N)), 3), c2 = rel(ws.map((w) => latCtxScore(w, P, N)), 2)
+  let b = 0, bs = -Infinity, t0 = 0
+  ws.forEach((w, j) => {
+    const z = gaFeats(w, p, n, cp, cn), t = topicScore(w, stems)
+    const q = base.indexOf(w), f = [q === 1, q === 2, q > 2, z[0], z[1], z[2], z[3], z[4], z[5] > 0, z[6] > 0, z[5] > 4, z[6] > 4, z[5] > 0 && z[6] > 0, ctxPmi(w, p, n),
+      low?.has(w) ?? false, z[4] < 5, Math.max(0, z[4] - 9), Math.min(z[2], 0), Math.min(z[3], 0), Math.min(8, t), Math.min(3, t), ...c1[j], ...c2[j]]
+    if (!j) t0 = t
+    const s = f.reduce((a, v, i) => a + v * LP_W[i], j ? (t - t0 >= LP_T ? -LP_M : -LP_N) : 0)
+    if (s > bs) { bs = s; b = j }
+  })
+  return b
+}
+// Ярианы хэллэгийг Википедиагийн статистик мэддэггүй: үг → (өмнөх, дараах, дараагийнх нь) үгээр шийдэх дүрэм
+const LAT_SAY = {
+  дүү: (p, n) => /^(миний|манай|чиний|танай|эрэгтэй|эмэгтэй|бага|отгон)$/.test(p) && !/^(дуул|сонс|тоглуул|зохио|хит|клип|бичл|оруул|гар|хөгж)/.test(n),
+  үс: (p, n) => /^(засуул|зас|тайр|буд|самна|самн|хусуул|хусах|гоёлт|хатаагч)/.test(n),
+  суу: (p, n) => /^(энд|тэнд|наана|хажууд|доошоо|ойрхон)$/.test(p) && !n,
+  зүү: (p, n) => /^(утас|утсаар|сүвлэ|сүвэгч)/.test(n),
+  уур: (p, n, q) => /^(хүр|уцаар)/.test(n) || (/^(битгий|нь|минь|чинь)$/.test(n) && /^хүр/.test(q)),
+  түр: (p, n) => /^(хүлээ|болзо|зогс|азна|амс?хий|хойшл|хаагд|гараад|гарлаа)/.test(n),
+  үүлтэй: (p, n) => /^(өдөр|тэнгэр|бороо|салхи|байна|хүйтэн|дулаан)/.test(n),
+  өв: (p, n) => /^(залгамж|уламжл|соёл|хөрөнгө)/.test(n),
+  өвс: (p, n) => /^(тэгш|ногоо|ургам|ургас|хадла|хадаж|тэжээл|бэлт)/.test(n),
+  нуур: (p, n, q) => /^л[уү][уү]$/.test(n) && /^(яв|оч|зугаал|аял)/.test(q),
+}
 // Эгшиг зохицлоор шийдэгддэг сул үг, хөршөөр ялгагддаггүй үг
 const LAT_FIXED = new Set('руу рүү луу лүү лээ лэе шүү даа дээ доо дөө оноо юу уу үү вэ бэ'.split(' '))
 const PG_X = 2
@@ -812,7 +866,7 @@ const suspectCache = new Map()
 function suspicious(lower) {
   if (lower.length === 3 && !EXTRA.has(lower) && (FREQ.get(lower) ?? KNOWN.get(lower) ?? 0) <= 3) for (const v of consonantSwaps(lower)) if ((FREQ.get(v) ?? 0) >= CS_SHORT) return v // хэж → гэж
   if (lower.length < 4 || EXTRA.has(lower) || loanWord(lower)) return null
-  if (/^(үүд(ээс|ий|нээс)|луус(ын|т|ыг|аар)|туул(аас|д|ын|ыг)|наад(ад|аас|ах)|хааргүй|хаараа?$|уусан(д|ы)|хийс(нэ|эх|эж|дэг)$)/.test(lower)) return null // үүд, луус, Туул, наад, хийсэх (салхинд): ховор ч зөв үг
+  if (/^(балаа|үүд(ээс|ий|нээс)|луус(ын|т|ыг|аар)|туул(аас|д|ын|ыг)|наад(ад|аас|ах)|хааргүй|хаараа?$|уусан(д|ы)|хийс(нэ|эх|эж|дэг)$)/.test(lower)) return null // үүд, луус, Туул, наад, хийсэх (салхинд): ховор ч зөв үг
   const own = FREQ.get(lower) ?? KNOWN.get(lower) ?? 0
   // дагаварын дүрэм нь хүчтэй нотолгоо тул бага харьцаа хангалттай (малийн→малын)
   if (own * SUFFIX_RATIO >= SUSPECT_MIN * 100) return null // хангалттай түгээмэл үг
@@ -1356,7 +1410,7 @@ function latTypo(word, rare) {
   return o
 }
 // Object.create(null): 'constructor' зэрэг англи үг прототипийн шинжтэй давхцахгүй
-const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', uyd: 'үед', uyed: 'үед', uulzii: 'уулзъя', unthaa: 'унтаж', aval: 'авал', moter: 'мотор', moteer: 'мотор', bvl: 'бол', bval: 'бол', bwl: 'бол', anglihel: 'англи хэл', oroshel: 'орос хэл', mongolhel: 'монгол хэл', hyatadhel: 'хятад хэл', yaponhel: 'япон хэл', solongoshel: 'солонгос хэл', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд',
+const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', uyd: 'үед', uyed: 'үед', uulzii: 'уулзъя', uultai: 'үүлтэй', unthaa: 'унтаж', aval: 'авал', moter: 'мотор', moteer: 'мотор', bvl: 'бол', bval: 'бол', bwl: 'бол', anglihel: 'англи хэл', oroshel: 'орос хэл', mongolhel: 'монгол хэл', hyatadhel: 'хятад хэл', yaponhel: 'япон хэл', solongoshel: 'солонгос хэл', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд',
   sh: 'шүү', shd: 'шүү дээ', shde: 'шүү дээ', shdee: 'шүү дээ', shvvde: 'шүү дээ', shvvdee: 'шүү дээ', bnshd: 'байна шүү дээ', bnshde: 'байна шүү дээ', bnashd: 'байна шүү дээ', bnashde: 'байна шүү дээ', bnashdee: 'байна шүү дээ',
   bizde: 'биз дээ', bizdee: 'биз дээ', bnda: 'байна даа', bndaa: 'байна даа', bnle: 'байна лээ', bnlee: 'байна лээ', ymda: 'юм даа', yumda: 'юм даа', ymaa: 'юм аа', ymbn: 'юм байна', ymbna: 'юм байна', yumbna: 'юм байна',
   gsn: 'гэсэн', surguuli: 'сургууль', surguulid: 'сургуульд', bai: 'бай', uruu: 'өрөө', iish: 'ийш', aih: 'айх', nai: 'най', hoi: 'хой', shii: 'ший', teg: 'тэг', zav: 'зав', tavin: 'тавин', obyekt: 'объект', hariyaalal: 'харьяалал', uglunii: 'өглөөний', olonteigoo: 'олонтойгоо', olontoigoo: 'олонтойгоо', tureeslene: 'түрээслэнэ', tureesleh: 'түрээслэх', tureeslej: 'түрээслэж', huvaari: 'хуваарь', edgereerei: 'эдгээрэй', unguiin: 'өнгийн', ungiin: 'өнгийн', utasdahaar: 'утасдахаар', avya: 'авъя', avyaa: 'авъя', mori: 'морь', bdg: 'байдаг', erul: 'эрүүл', hulslene: 'хөлслөнө', hulsluh: 'хөлслөх', hulslesen: 'хөлсөлсөн', ogooroi: 'өгөөрэй', hiiy: 'хийе', hiiye: 'хийе', untraastai: 'унтраастай', bolhoor: 'болохоор', bolhoos: 'болохоос', gsen: 'гэсэн', gj: 'гэж', gd: 'гээд', maani: 'маань', bsn: 'байсан', bsan: 'байсан', bj: 'байж', bgad: 'байгаад', bgaad: 'байгаад', bdag: 'байдаг', bh: 'байх', yahve: 'яах вэ', medku: 'мэдэхгүй', medkue: 'мэдэхгүй ээ', chdku: 'чадахгүй', uguye: 'өгье', uguyu: 'өгье', ogyo: 'өгье', bku: 'байхгүй', bhku: 'байхгүй', bhgu: 'байхгүй', bhgui: 'байхгүй', tgd: 'тэгээд', tgeed: 'тэгээд', nz: 'найз', koffe: 'кофе' })
@@ -2137,18 +2191,8 @@ export function check(text, ignore = [], opts = {}) {
       const n = b ? gapMark(text.slice(t.index + t[0].length, b.index), '</s>', form(b)) : /^\s*[.!?\n]/.test(text.slice(t.index + t[0].length)) ? '</s>' : '?'
       return /^(<s>|,)$/.test(p) && /^(<\/s>|,|\?)$/.test(n) ? 0 : gramPick(cands, p, n, PG_L)
     }
-    toks.forEach((t, k) => {
-      const li = latAt.get(t.index)
-      if (!li || (li.suggestions.length < 2 && !latTy.has(t.index)) || li.suggestions[0].includes(' ')) return
-      const ty = latTy.get(t.index)
-      if (ty) {
-        const a = toks[k - 1], b = toks[k + 1]
-        const p = a ? gapMark(text.slice(a.index + a[0].length, t.index), '<s>', form(a)) : '<s>'
-        const n = b ? gapMark(text.slice(t.index + t[0].length, b.index), '</s>', form(b)) : /^\s*[.!?\n]/.test(text.slice(t.index + t[0].length)) ? '</s>' : '?'
-        const sc = ty.map(([w, , s]) => [w, s - LT_G * gramScore(p, w, n) - LT_P * Math.max(-CP_C, Math.min(CP_C, pairScore(w, p, n)))]).sort((x, y) => x[1] - y[1]).slice(0, 3).map(([w]) => (li.word[0] !== li.word[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w))
-        li.suggestions = sc
-        return
-      }
+    // Эхний сонголт: CTX, латин хоёрдмол үгийн статистик, ангийн загвар
+    const firstPick = (li, t, k) => {
       const low = translit(t[0])?.low, cands = li.suggestions.slice(0, 3).filter((c, j) => !j || !low?.has(c.toLowerCase()))
       if (cands.length < 2) return
       const gap0 = (a, b) => /[.,;!?\n]/.test(text.slice(a.index + a[0].length, b.index))
@@ -2173,6 +2217,32 @@ export function check(text, ignore = [], opts = {}) {
       for (let j = 1; j < sc.length; j++) if (sc[j].e >= 3 && sc[j].s >= sc[0].s + Math.log(3) && sc[j].s > sc[b].s) b = j
       b ||= latGram(k, t, cands)
       if (b) li.suggestions = [cands[b], ...li.suggestions.filter((x) => x !== cands[b])]
+    }
+    toks.forEach((t, k) => {
+      const li = latAt.get(t.index)
+      if (!li || (li.suggestions.length < 2 && !latTy.has(t.index)) || li.suggestions[0].includes(' ')) return
+      const ty = latTy.get(t.index)
+      if (ty) {
+        const a = toks[k - 1], b = toks[k + 1]
+        const p = a ? gapMark(text.slice(a.index + a[0].length, t.index), '<s>', form(a)) : '<s>'
+        const n = b ? gapMark(text.slice(t.index + t[0].length, b.index), '</s>', form(b)) : /^\s*[.!?\n]/.test(text.slice(t.index + t[0].length)) ? '</s>' : '?'
+        const sc = ty.map(([w, , s]) => [w, s - LT_G * gramScore(p, w, n) - LT_P * Math.max(-CP_C, Math.min(CP_C, pairScore(w, p, n)))]).sort((x, y) => x[1] - y[1]).slice(0, 3).map(([w]) => (li.word[0] !== li.word[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w))
+        li.suggestions = sc
+        return
+      }
+      const near = (d) => { const x = toks[k + d]; return x && !/[.,;!?\n]/.test(d < 0 ? text.slice(x.index + x[0].length, t.index) : text.slice(t.index + t[0].length, x.index)) ? form(x) : '' }
+      const say = li.suggestions.find((x) => LAT_SAY[x.toLowerCase()]?.(near(-1), near(1), near(2)))
+      if (say) { li.suggestions = [say, ...li.suggestions.filter((x) => x !== say)]; return }
+      const base = li.suggestions.slice(0, 5).map((x) => x.toLowerCase())
+      firstPick(li, t, k)
+      const sug = li.suggestions.slice(0, 5), c0 = sug[0].toLowerCase()
+      if (LAT_FIXED.has(c0) || QPART.has(c0)) return // эгшиг зохицлоор аль хэдийн сонгосон
+      const a = toks[k - 1], b = toks[k + 1]
+      const p = a ? gapMark(text.slice(a.index + a[0].length, t.index), '<s>', form(a)) : '<s>'
+      const n = b ? gapMark(text.slice(t.index + t[0].length, b.index), '</s>', form(b)) : /^\s*[.!?\n]/.test(text.slice(t.index + t[0].length)) ? '</s>' : '?'
+      const stems = new Set(toks.slice(Math.max(0, k - 7), k + 8).filter((x) => x !== t).map((x) => topicStem(form(x))))
+      const i = latPick(sug, base, translit(t[0])?.low, p, n, stems)
+      if (i) li.suggestions = [sug[i], ...li.suggestions.filter((x) => x !== sug[i])]
     })
   }
   // Нэг текстэд хэд хэдэн удаа ижил бичигдсэн нэр (Уайтхид, Жуффре/Жуффрегийн/Жуффретэй) санаатай бичлэг тул тэмдэглэхгүй
