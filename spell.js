@@ -2520,7 +2520,7 @@ function msExactWord(to, piece, alts) {
   const same = (w) => _toMS(w) === piece
   x = null
   if (!same(to)) {
-    const c = [...new Set([...alts, ...msLookup(piece)])].filter((w) => w !== to && /^[а-яөү]{3,}$/.test(w) && ((FREQ.get(w) ?? 0) >= 2 || /гүй$/.test(w)) && spell(w) && !/^(гариг|төвш)/.test(w) && same(w))
+    const c = [...new Set([...alts, ...msLookup(piece)])].filter((w) => w !== to && /^[а-яөү]{3,}$/.test(w) && ((FREQ.get(w) ?? 0) >= Math.max(2, (FREQ.get(to) ?? 0) * 0.02) || /гүй$/.test(w)) && spell(w) && !/^(гариг|төвш)/.test(w) && same(w))
     x = c.sort((a, b) => (FREQ.get(b) ?? 0) - (FREQ.get(a) ?? 0))[0] ?? null
   }
   if (msExCache.size > 50000) msExCache.clear()
@@ -2549,6 +2549,7 @@ function msContext(r) {
     if (!w.alternatives?.length || w.exact || MS_FIXED.has(low[k]) || !/^[а-яөүё]+$/i.test(w.to)) return
     const key = _ms.mkey(w.word)
     const c = [low[k], ...new Set(w.alternatives.map((x) => x.toLowerCase()).filter((x) => x !== low[k] && /^[а-яөүё]+$/.test(x) && !/^(гариг|төвш)/.test(x) && (FREQ.get(x) ?? 0) >= 20 && spell(x) && _ms.mkey(_toMS(x)) === key))].slice(0, 5)
+    if (_toMS(low[k]) === w.word) for (let i = c.length - 1; i > 0; i--) if (_toMS(c[i]) !== w.word) c.splice(i, 1) // яг таарсан үгийг кодоор зөрөх үгээр солихгүй
     if (c.length < 2) return
     const p = k ? gapMark(r.text.slice(end(k - 1), pos[k]), '<s>', low[k - 1]) : '<s>'
     const n = k + 1 < low.length ? gapMark(r.text.slice(end(k), pos[k + 1]), '</s>', low[k + 1]) : /^\s*[.!?\n]/.test(r.text.slice(end(k))) ? '</s>' : '?'
