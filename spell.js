@@ -203,9 +203,9 @@ function gramAlt(w, p, n) {
 // Хоёр үгийн хоорондох тэмдэгтээс хөршийн ангийг гаргана: тоо, таслал, өгүүлбэрийн зааг
 const gapMark = (g, side, w) => (/\d/.test(g) ? '0' : g.includes(',') ? ',' : /[;:()"«»“”.!?\n]/.test(g) ? side : w)
 // Хөрвүүлэлтийн хоёрдмол үг (narii n → нарийн/нарын, ᠬᠤᠮᠤᠨ): эхнийхээс хөрш үгтэйгээ илт дээр таарах хувилбарын дугаар
-const PG_A = 0.7
+const PG_A = 1.2, PG_P = 0.9, PG_C = 6
 function gramPick(cands, p, n, min, minX = PG_X) {
-  const sc = cands.map((c) => { const w = c.toLowerCase(); return gramScore(p, w, n) + PG_A * Math.log((FREQ.get(w) ?? 0) + 1) })
+  const sc = cands.map((c) => { const w = c.toLowerCase(); return gramScore(p, w, n) + PG_P * Math.max(-PG_C, Math.min(PG_C, pairScore(w, p, n))) + PG_A * Math.log((FREQ.get(w) ?? 0) + 1) })
   let b = 0
   for (let j = 1; j < sc.length; j++) if (sc[j] > sc[b]) b = j
   // загварт өөрийн ангитай биш (зөвхөн төгсгөлөөр нь мэддэг) үгэнд илүү итгэлтэй байх шаардлагатай: байр түрээс (төрөөс биш)
@@ -787,7 +787,7 @@ const suspectCache = new Map()
 function suspicious(lower) {
   if (lower.length === 3 && !EXTRA.has(lower) && (FREQ.get(lower) ?? KNOWN.get(lower) ?? 0) <= 3) for (const v of consonantSwaps(lower)) if ((FREQ.get(v) ?? 0) >= CS_SHORT) return v // хэж → гэж
   if (lower.length < 4 || EXTRA.has(lower) || loanWord(lower)) return null
-  if (/^(үүд(ээс|ий|нээс)|луус(ын|т|ыг|аар)|туул(аас|д|ын|ыг)|наад(ад|аас|ах)|хааргүй|хаараа?$|уусан(д|ы))/.test(lower)) return null // үүд, луус, Туул, наад: ховор ч зөв үг
+  if (/^(үүд(ээс|ий|нээс)|луус(ын|т|ыг|аар)|туул(аас|д|ын|ыг)|наад(ад|аас|ах)|хааргүй|хаараа?$|уусан(д|ы)|хийс(нэ|эх|эж|дэг)$)/.test(lower)) return null // үүд, луус, Туул, наад, хийсэх (салхинд): ховор ч зөв үг
   const own = FREQ.get(lower) ?? KNOWN.get(lower) ?? 0
   // дагаварын дүрэм нь хүчтэй нотолгоо тул бага харьцаа хангалттай (малийн→малын)
   if (own * SUFFIX_RATIO >= SUSPECT_MIN * 100) return null // хангалттай түгээмэл үг
@@ -1162,7 +1162,7 @@ const CYR = /[А-Яа-яЁёӨөҮү]/
 const TR_RULES = [
   ['shch', ['щ']], ['kh', ['х']], ['ch', ['ч']], ['sh', ['ш']], ['ts', ['ц']], ['zh', ['ж']], ['tz', ['ц']],
   ['eyee', [['ье', 0.8], ['ъе', 0.5], ['еэ', 0.3]]], ['ayaa', [['ъя', 0.8], ['ья', 0.5], ['аяа', 0.8]]], ['yaa', ['яа', ['ъя', 0.8], ['ья', 0.4]]], ['oyoo', [['ъё', 0.8], ['оёо', 0.8]]],
-  ['ya', ['я', 'яа', ['ъя', 0.9], ['иа', 0.3]]], ['yu', ['ю', 'юу', ['ү', 0.3]]], ['yo', ['ё', ['ъё', 0.9]]], ['ye', ['е', 'ыэ']], ['ia', ['я', 'иа']], ['iu', ['ю', 'иу']], ['io', ['ё']],
+  ['ya', ['я', 'яа', ['ъя', 0.9], ['иа', 0.3]]], ['yu', ['ю', 'юу', ['ү', 0.1]]], ['yo', ['ё', ['ъё', 0.9]]], ['ye', ['е', 'ыэ']], ['ia', ['я', 'иа']], ['iu', ['ю', 'иу']], ['io', ['ё']],
   ['ey', ['эй', ['эе', 0.5]]], ['oy', ['ой', ['оё', 0.5]]], ['ai', ['ай', ['аи', 0.4]]], ['ei', ['эй', ['эи', 0.4]]], ['oi', ['ой', 'өй']], ['ui', ['уй', 'үй', ['үи', 0.4]]], ['ii', ['ий', 'ы', 'ии', ['ъя', 0.4], ['ье', 0.4], ['ья', 0.4], ['эе', 0.4], ['ъё', 0.3]]], ['iyo', [['ъё', 0.6], ['ьё', 0.6]]], ['iya', [['ъя', 0.6], ['ья', 0.6]]], ['iye', [['ье', 0.6], ['ъе', 0.5]]], ['ie', [['ье', 0.5], ['эе', 0.5], ['ие', 0.5]]], ['yi', ['ый', 'ий']],
   ['a', ['а']], ['b', ['б']], ['v', ['в', ['ү', 0.5]]], ['w', ['в', ['ү', 0.5]]], ['g', ['г']], ['d', ['д']], ['e', ['э', 'е', ['ө', 0.3]]], ['z', ['з']], ['j', ['ж']],
   ['i', ['и', 'ы', 'й', ['ь', 0.9]]], ['y', ['й', 'ы', ['ү', 0.3], ['у', 0.2], ['я', 0.5]]], ['k', ['к', ['х', 0.5]]], ['l', ['л']], ['m', ['м']], ['n', ['н']], ['o', ['о', 'ө']],
@@ -1226,7 +1226,7 @@ function translitCands(lw) {
     for (const [lat, cyrs] of TR_RULES) {
       if (!lw.startsWith(lat, i)) continue
       // эгшгийн ард и биш й (аих биш айх)
-      for (const c of cyrs) { const [ch, w] = Array.isArray(c) ? c : [c, 1]; rec(i + lat.length, acc + ch, wt * w * (ch === 'и' && /[аэоөуүи]$/.test(acc) ? 0.4 : 1)) }
+      for (const c of cyrs) { const [ch, w] = Array.isArray(c) ? c : [c, 1]; rec(i + lat.length, acc + ch, wt * w * (ch === 'и' && /[аэоөуүи]$/.test(acc) ? 0.4 : lat === 'e' && ch === 'ө' && !acc.includes('ө') ? 0.05 : 1)) }
     }
   }
   rec(0, '', 1)
@@ -1245,14 +1245,15 @@ function translit(word) {
     const fixW = (w) => { const h = w.replace(/^(о|су)б(ь)?ект/, '$1бъект'); if (h !== w) return h; const y = w.replace(/ь(?=[яё]$)/, 'ъ'); const st = w.slice(0, -2), q = (x) => FREQ.get(st + x) ?? 0; return y !== w && /[ауоя]/.test(st) && (FREQ.has(y) || KNOWN.has(y)) && Math.max(q('ах'), q('ох')) > q('их') ? y : w } // ярих → ярья зөв
     const c = [...translitCands(lw)].map(([w, f]) => [fixW(w), f]).map(([w, f]) => { const x = form(w); return [x, x && x !== w && !CHAT_ABBR[w] ? f * 0.2 : f] }).filter(([w]) => w).sort((a, b) => b[1] - a[1])
     const words = [...new Set(c.map(([w]) => w))]
-    if (c.length) res = { words: words.slice(0, 3), freq: c[0][1] }
+    // low: үсэгтэйгээ муу таарах уншилт (egch → өгч), хөрш үгээр сонгоход оруулахгүй
+    if (c.length) res = { words: words.slice(0, 3), freq: c[0][1], low: new Set(c.filter(([w, f]) => f < 0.05 * (FREQ.get(w) ?? 0)).map(([w]) => w)) }
   }
   if (trCache.size > 50000) trCache.clear()
   trCache.set(lw, res)
   return res
 }
 // Object.create(null): 'constructor' зэрэг англи үг прототипийн шинжтэй давхцахгүй
-const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', bvl: 'бол', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд',
+const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', uyd: 'үед', uyed: 'үед', bvl: 'бол', bval: 'бол', bwl: 'бол', anglihel: 'англи хэл', oroshel: 'орос хэл', mongolhel: 'монгол хэл', hyatadhel: 'хятад хэл', yaponhel: 'япон хэл', solongoshel: 'солонгос хэл', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд',
   sh: 'шүү', shd: 'шүү дээ', shde: 'шүү дээ', shdee: 'шүү дээ', shvvde: 'шүү дээ', shvvdee: 'шүү дээ', bnshd: 'байна шүү дээ', bnshde: 'байна шүү дээ', bnashd: 'байна шүү дээ', bnashde: 'байна шүү дээ', bnashdee: 'байна шүү дээ',
   bizde: 'биз дээ', bizdee: 'биз дээ', bnda: 'байна даа', bndaa: 'байна даа', bnle: 'байна лээ', bnlee: 'байна лээ', ymda: 'юм даа', yumda: 'юм даа', ymaa: 'юм аа', ymbn: 'юм байна', ymbna: 'юм байна', yumbna: 'юм байна',
   gsn: 'гэсэн', surguuli: 'сургууль', surguulid: 'сургуульд', bai: 'бай', uruu: 'өрөө', iish: 'ийш', aih: 'айх', nai: 'най', hoi: 'хой', shii: 'ший', teg: 'тэг', zav: 'зав', tavin: 'тавин', obyekt: 'объект', hariyaalal: 'харьяалал', uglunii: 'өглөөний', olonteigoo: 'олонтойгоо', olontoigoo: 'олонтойгоо', tureeslene: 'түрээслэнэ', tureesleh: 'түрээслэх', tureeslej: 'түрээслэж', huvaari: 'хуваарь', edgereerei: 'эдгээрэй', unguiin: 'өнгийн', ungiin: 'өнгийн', utasdahaar: 'утасдахаар', avya: 'авъя', avyaa: 'авъя', mori: 'морь', bdg: 'байдаг', erul: 'эрүүл', hulslene: 'хөлслөнө', hulsluh: 'хөлслөх', hulslesen: 'хөлсөлсөн', ogooroi: 'өгөөрэй', hiiy: 'хийе', hiiye: 'хийе', untraastai: 'унтраастай', bolhoor: 'болохоор', bolhoos: 'болохоос', gsen: 'гэсэн', gj: 'гэж', gd: 'гээд', maani: 'маань', bsn: 'байсан', bsan: 'байсан', bj: 'байж', bgad: 'байгаад', bgaad: 'байгаад', bdag: 'байдаг', bh: 'байх', yahve: 'яах вэ', medku: 'мэдэхгүй', medkue: 'мэдэхгүй ээ', chdku: 'чадахгүй', uguye: 'өгье', uguyu: 'өгье', ogyo: 'өгье', bku: 'байхгүй', bhku: 'байхгүй', bhgu: 'байхгүй', bhgui: 'байхгүй', tgd: 'тэгээд', tgeed: 'тэгээд', nz: 'найз', koffe: 'кофе' })
@@ -1553,7 +1554,7 @@ export function check(text, ignore = [], opts = {}) {
       if (EN_WORDS.has(w.toLowerCase())) enAll++
       // force горимд: товчлол (bn, bvl), ховор ч бодит үг, наалдсан сул үг (hiihu) бүгд монгол гэдгийн нотолгоо
       const lw = w.toLowerCase(), gm = !r && lw.match(/^([a-zöü]{3,}?)(uu|u|üü|ü)$/)
-      if (LAT_PART[lw] || (r && r.freq >= 20) || (gm && (translit(gm[1])?.freq ?? 0) >= 100)) hitF++
+      if (LAT_PART[lw] || (r && r.freq >= (w.length >= 5 ? 5 : 20)) || (gm && (translit(gm[1])?.freq ?? 0) >= 100)) hitF++
       if (EN_WORDS.has(w.toLowerCase()) && !(r && r.freq >= 3000)) { en++; continue } // on → он, am → ам
       if (r && r.freq >= 100) hit++
     }
@@ -1752,6 +1753,11 @@ export function check(text, ignore = [], opts = {}) {
       if (!r && word.length >= 6) for (let j = 2; j < word.length - 2; j++) {
         if (!/[aeiouöü]/i.test(word[j]) || /[aeiouyöü]/i.test(word[j - 1] + word[j + 1])) continue
         const t = translit(word.slice(0, j) + word.slice(j + 1))
+        if (t && t.freq >= 200 && (!r || t.freq > r.freq)) r = t
+      }
+      // huumuus → хүмүүс: илүү давхарласан эгшиг
+      if (!r && word.length >= 5) for (const d of word.matchAll(/([aeouöü])\1/gi)) {
+        const t = translit(word.slice(0, d.index) + word.slice(d.index + 1))
         if (t && t.freq >= 200 && (!r || t.freq > r.freq)) r = t
       }
       const gm = !r && word.match(/^([A-Za-zÖöÜü]{3,}?)(uu|u|üü|ü)$/)
@@ -2024,7 +2030,8 @@ export function check(text, ignore = [], opts = {}) {
     toks.forEach((t, k) => {
       const li = latAt.get(t.index)
       if (!li || li.suggestions.length < 2 || li.suggestions[0].includes(' ')) return
-      const cands = li.suggestions.slice(0, 3)
+      const low = translit(t[0])?.low, cands = li.suggestions.slice(0, 3).filter((c, j) => !j || !low?.has(c.toLowerCase()))
+      if (cands.length < 2) return
       const gap0 = (a, b) => /[.,;!?\n]/.test(text.slice(a.index + a[0].length, b.index))
       if (!cands.every((c) => CTX.has('U ' + c.toLowerCase()))) {
         // CTX-д байхгүй бол латин хоёрдмол үгийн статистикаар (дуу сонсож / дүү минь)

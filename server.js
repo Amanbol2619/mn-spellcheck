@@ -184,4 +184,7 @@ const server = http.createServer(async (req, res) => {
 })
 
 const port = process.env.PORT || process.argv[2] || 3000
+// Эхний хэрэглэгч удаан, хялбаршуулсан хариу авахгүйн тулд тооллын жагсаалт, хайлтыг урьдчилан ачаална
+check('Монгол Улсын ерөгхийлгч хэлжээ. Тэр маш яглатай байна.')
+toCyrillic('sain baina uu, minii egch irsen')
 server.listen(port, () => console.log(`http://localhost:${port}`))
