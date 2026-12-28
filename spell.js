@@ -105,12 +105,9 @@ function gramScore(p, x, n) {
   const end = n === '?' ? GRAM_OPEN : 1
   return (GRAM.b.get(gramClass(p) + '\t' + c) ?? 0) + end * (GRAM.b.get(c + '\t' + (n === '?' ? '</s>' : gramClass(n))) ?? 0)
 }
-// Зөв үг ч өгүүлбэртээ таарахгүй бол (ирч байна → орч байсан, хүүн амь → хүн амь) ердийн алдааны хувилбараас сонгоно.
-// Төрөл бүрд босго өөр: давхар эгшиг, ь, -ж/-ч, о/ө у/ү, дутуу гийгүүлэгч
-const GRAM_OWN = 1.5
-const GRAM_T = { v: 3.5, ь: 1.8, ж: 0.7, ө: 1.5, д: 5, г: 4.2, т: 6, н: 6, э: 4 }
+// Зөв үг ч өгүүлбэртээ таарахгүй бол (ирч байна → орч байсан, хүүн амь → хүн амь) ердийн алдааны хувилбараас сонгоно
 // Өөрөө түгээмэл хэрэглэгддэг, хөршөөр нь ялгахад найдваргүй үгс
-const GRAM_SKIP = new Set('зов ууж дэрээ алан ахин учир орой бөмбөгөр ван шарз сорил хөөргөгч буруулсан хаанаа торийн булгийн хаанд иргэн эргэн багийн зорчиж зорчсон ногоо гараагүй хураа ир өгөөч зун онцлох давуу угаан чинь хав шаар алба ханасан ажилт богд урдын дээвэр бус зурах хэрэх цэгийн төөрөх гоолоо дүүгийн эдгээрийн багтааж хучин барийн хувин эцэх нум хирээр ханыг торд сөөг бөөмт анг татмын ирэг зөргийг хамаарсан сурд хэмт армын багаа уухай тов алиныг онуудыг зурам чам үүр сураас усаар ордод нээгдсэн тарга эгэн богийн хуудсан олоход ноход тэргүүнээ үйлийг ур нэгэн эгэл дог дэрээ өвдөг ганддаг тис эдний арын эргийн чана уйг түүнийх гоол гоолын гоолоор ханы хан ханд хааны зуны боол боолын харь завь хун хуны торийн тор онго зуун уг чин ач ачийн инж тууль хөвч аж бай болон зааг урж барьсан зав тал тооны уул ор орд хуур бус нуур эс цоор шав бурхад өрөө дур зан тул эр даль сум хон бах дэд га угийн үнсэн үнс эхийг овор үлдэх заах нугас ажаа эх эд ур урд бараг барааг тарж тулалдан тээн хол цоог гүйцээд амаар үгээс барьжээ төрж барж оноо зуу багтаах үүсэн'.split(' '))
+const GRAM_SKIP = new Set('харилаа зов ууж дэрээ алан ахин учир орой бөмбөгөр ван шарз сорил хөөргөгч буруулсан хаанаа торийн булгийн хаанд иргэн эргэн багийн зорчиж зорчсон ногоо гараагүй хураа ир өгөөч зун онцлох давуу угаан чинь хав шаар алба ханасан ажилт богд урдын дээвэр бус зурах хэрэх цэгийн төөрөх гоолоо дүүгийн эдгээрийн багтааж хучин барийн хувин эцэх нум хирээр ханыг торд сөөг бөөмт анг татмын ирэг зөргийг хамаарсан сурд хэмт армын багаа уухай тов алиныг онуудыг зурам чам үүр сураас усаар ордод нээгдсэн тарга эгэн богийн хуудсан олоход ноход тэргүүнээ үйлийг ур нэгэн эгэл дог дэрээ өвдөг ганддаг тис эдний арын эргийн чана уйг түүнийх гоол гоолын гоолоор ханы хан ханд хааны зуны боол боолын харь завь хун хуны торийн тор онго зуун уг чин ач ачийн инж тууль хөвч аж бай болон зааг урж барьсан зав тал тооны уул ор орд хуур бус нуур эс цоор шав бурхад өрөө дур зан тул эр даль сум хон бах дэд га угийн үнсэн үнс эхийг овор үлдэх заах нугас ажаа эх эд ур урд бараг барааг тарж тулалдан тээн хол цоог гүйцээд амаар үгээс барьжээ төрж барж оноо зуу багтаах үүсэн'.split(' '))
 // data/pairs.bin.br (scripts/build-pairs.mjs): хоёр үг яг дараалж хэдэн удаа гарсан. Эрэмбэлсэн hash + тооны зэрэглэл
 let PAIR_H = null, PAIR_N = null
 export function pairHash(s) {
@@ -145,7 +142,7 @@ function pairCount(key) {
   }
   return 0
 }
-const PAIR_K = 0.5, PAIR_CAP = 8, PAIR_W = 0.7, PAIR_NEW = 1, PAIR_OLD = 0.5, PAIR_T = 1, PAIR_TOTAL = 8e6
+const PAIR_K = 0.5, PAIR_TOTAL = 8e6
 function pairScore(x, p, n) {
   if (!PAIR_H) loadPairs()
   const u = pairCount(x)
@@ -165,8 +162,7 @@ function gramAlts(w) {
   const add = (x, k) => { if (x !== w && !o.has(x) && (FREQ.get(x) ?? 0) >= 20 && spell(x)) o.set(x, k) }
   for (let i = 1; i < w.length; i++) {
     if ('аэоөуү'.includes(w[i])) {
-      if (w[i + 1] === w[i]) i + 2 < w.length && add( // төгсгөлийн -аа/-оо нь өөрт хамаатах зөв хэлбэр (бодлогоо)
-        w.slice(0, i) + w.slice(i + 1), 'v')
+      if (w[i + 1] === w[i]) add(w.slice(0, i) + w.slice(i + 1), i + 2 < w.length ? 'v' : 'V') // V: төгсгөлийн -аа/-оо нь өөрт хамаатах зөв хэлбэр (бодлогоо)
       else if (w[i - 1] !== w[i]) add(w.slice(0, i) + w[i] + w.slice(i), 'v')
     }
     if (w[i] === 'ь') add(w.slice(0, i) + w.slice(i + 1), 'ь')
@@ -178,25 +174,54 @@ function gramAlts(w) {
   if (w.length >= 3) for (let i = 0; i < w.length; i++) if (VSWAP[w[i]] && w[i + 1] !== w[i] && w[i - 1] !== w[i]) for (const c of VSWAP[w[i]]) add(w.slice(0, i) + c + w.slice(i + 1), 'э')
   if (w.length >= 2) for (let i = 0; i <= w.length; i++) for (const c of 'бвгджзлмнрстхцчшй') {
     const x = w.slice(0, i) + c + w.slice(i)
-    if (c === 'с' && /[^с]с[аэоө]н$/.test(x) && /[аэоө]н$/.test(w)) continue // аван, байгуулагдан: зөв нөхцөл
-    add(x, i && w.length > 2 ? 'д' : 'н') // ас → нас, од → онд
+    add(x, c === 'с' && /[^с]с[аэоө]н$/.test(x) && /[аэоө]н$/.test(w) ? 'с' : i && w.length > 2 ? 'д' : 'н') // ас → нас, од → онд; с: аван, байгуулагдан зөв нөхцөл
+  }
+  if (w.length >= 3) {
+    for (let i = 1; i <= w.length; i++) for (const c of 'аэиоөуүый') if (c !== w[i] && c !== w[i - 1]) add(w.slice(0, i) + c + w.slice(i), i === w.length ? 'ы' : 'и') // байн → байна, оны → он; үнийг → үүнийг
+    if (/[ыи]й?[гн]$/.test(w)) add(w.slice(0, -1) + (w.endsWith('г') ? 'н' : 'г'), 'й') // аймгийг ↔ аймгийн
+    for (let i = 0; i < w.length; i++) if (w[i] === 'с' || w[i] === 'ш') add(w.slice(0, i) + (w[i] === 'с' ? 'ш' : 'с') + w.slice(i + 1), 'ш')
   }
   if (gramAltCache.size > 20000) gramAltCache.clear()
   gramAltCache.set(w, o)
   return o
 }
+// Жинг зөв ба санаатай алдаатай болгосон өгүүлбэр дээр логистик регрессээр тааруулсан (зөв үгийг 60 дахин хүндээр тооцсон).
+// GA_K: алдааны төрөл, GA_POS: дутуу үсгийн байр (F төгсгөл, f эхлэл, P төгсгөлийн өмнө, M дунд)
+const GA_W = [0.37, 0.74, 0.353, 0.146, 0.701, -0.176, 0.904, 1.366, -0.645, -1.32, -0.028, 0.6, -0.495, -0.741, 0.505, -0.387, 0.242, 0.334, 0.161, 0.162]
+const GA_K = { v: -0.07, ь: -0.38, ж: -0.17, ө: 0.72, д: -0.43, г: -0.17, т: -1.36, э: 0.0, н: -0.12, V: -0.04, с: -0.72, ы: -0.63, и: -0.45, й: -0.89, ш: -1.48 }
+const GA_POS = { F: 0.38, f: -5.49, P: 0.19, M: 0.35 }
+const GA_B = -3.2 - 0.6
+// Хүмүүсийн их гаргадаг алдаанд илүү итгэнэ; аймгийг/аймгийн, бодлого/бодлогоо, аван/авсан хоёулаа зөв нөхцөл тул болгоомжтой
+const GA_X = 1.8
+const GA_ADD = { ь: GA_X, ж: GA_X, ө: GA_X, v: GA_X / 2, й: -0.7, V: -0.7, с: -0.7 }
+function gaFeats(x, p, n, cp, cn) {
+  const u = pairCount(x), a = cp ? pairCount(p + ' ' + x) : 0, b = cn ? pairCount(x + ' ' + n) : 0
+  const c = gramClass(x), clip = (v, m) => Math.max(-m, Math.min(m, v))
+  const gr = n === '?' ? GRAM_OPEN * (GRAM.b.get(c + '\t</s>') ?? 0) : GRAM.b.get(c + '\t' + gramClass(n)) ?? 0
+  return [clip(GRAM.b.get(gramClass(p) + '\t' + c) ?? 0, 4), clip(gr, 4),
+    cp ? clip(Math.log((a + PAIR_K) / ((u * cp) / PAIR_TOTAL + PAIR_K)), 6) : 0, cn ? clip(Math.log((b + PAIR_K) / ((u * cn) / PAIR_TOTAL + PAIR_K)), 6) : 0,
+    Math.log((FREQ.get(x) ?? 0) + 1), a, b]
+}
 function gramAlt(w, p, n) {
   if (GRAM_SKIP.has(w) || LOAN.has(w) || (p[0] === '<' && (n[0] === '<' || n === '?'))) return null
-  const own = gramScore(p, w, n), pown = pairScore(w, p, n), fw = Math.log((FREQ.get(w) ?? 0) + 1)
+  const alts = gramAlts(w)
+  if (!alts.size) return null
+  if (!PAIR_H) loadPairs()
+  if (!GRAM) loadGram()
+  const cp = p === '?' ? 0 : pairCount(p), cn = n === '?' ? 0 : pairCount(n), o = gaFeats(w, p, n, cp, cn), W = GA_W
+  const own = GA_B + W[5] * o[4] + W[8] * (o[5] > 0) + W[9] * (o[6] > 0) + W[12] * (o[5] > 3) + W[13] * (o[6] > 3) + W[15] * (o[5] > 0 && o[6] > 0) +
+    W[16] * (w.length <= 3) + W[17] * (w.length >= 7) + W[18] * Math.min(o[2], 0) + W[19] * Math.min(o[3], 0)
   let best = null, bs = 0
-  const common = (FREQ.get(w) ?? 0) >= 500 ? GRAM_OWN : 0
-  const seen = (x) => (p !== '?' && pairCount(p + ' ' + x) ? 1 : 0) + (n !== '?' && pairCount(x + ' ' + n) ? 1 : 0)
-  const ws = seen(w)
-  for (const [x, k] of gramAlts(w)) {
-    const g = gramScore(p, x, n) - own + PAIR_W * Math.max(-PAIR_CAP, Math.min(PAIR_CAP, pairScore(x, p, n) - pown))
-    if (g <= 0) continue
-    const z = g + 0.8 * (Math.log(FREQ.get(x) + 1) - fw) - GRAM_T[k] - PAIR_T + (ws ? -PAIR_OLD * ws : PAIR_NEW * seen(x)) - (k === 'ж' ? 0 : common)
-    if (z > bs) { bs = z; best = x }
+  for (const [x, k] of alts) {
+    const z = gaFeats(x, p, n, cp, cn)
+    let s = own + GA_K[k] + (GA_ADD[k] ?? 0) + W[4] * (z[4] - o[4]) + W[6] * (z[5] > 0) + W[7] * (z[6] > 0) + W[10] * (z[5] > 8) + W[11] * (z[6] > 8) + W[14] * (z[5] > 0 && z[6] > 0)
+    for (let i = 0; i < 4; i++) s += W[i] * (z[i] - o[i])
+    if (k === 'д' || k === 'н') {
+      let i = 0
+      while (i < w.length && w[i] === x[i]) i++
+      s += GA_POS[i === w.length ? 'F' : i === 0 ? 'f' : i >= w.length - 2 ? 'P' : 'M']
+    }
+    if (s > bs) { bs = s; best = x }
   }
   return best
 }
