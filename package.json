@@ -24,6 +24,8 @@
     "data/latctx.tsv.br",
     "data/topic.tsv.br",
     "data/gram.tsv.br",
+    "data/caps.tsv.br",
+    "data/english.tsv.br",
     "data/pairs.bin.br",
     "mongol-bichig.js",
     "data/mongol-lexicon.js",

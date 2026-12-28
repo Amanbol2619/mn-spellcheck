@@ -39,7 +39,13 @@
   await reset(); await type('sn'); await convert(); await type(' bnu'); await convert()
   ok('sn → сайн, дараа нь bnu', ta.value === 'сайн байна уу', ta.value)
   // 3. Богино/тусгай бичвэр
-  for (const [i, e] of [['bi', 'би'], ['zaa', 'за'], ['hool hiih u', 'хоол хийх үү'], ['www.ikon.mn deer bga', 'www.ikon.mn дээр байгаа'], ['kkk za', 'kkk за'], ['D.Batbold irlee', 'Д.Батболд ирлээ'], ['UIH-iin gishuun', 'УИХ-ын гишүүн'], ['2020-nii', '2020-ны']]) {
+  const any = (a) => a[Math.floor(Math.random() * a.length)]
+  const site = any(['montsame', 'gogo', 'zangia', 'unegui', 'legalinfo', 'eguur', 'itoim', 'khanbank']) + '.mn'
+  const nm = any([['Sarantsetseg', 'Саранцэцэг'], ['Tserendorj', 'Цэрэндорж'], ['Oyuunchimeg', 'Оюунчимэг'], ['Gantulga', 'Гантулга'], ['Narantuya', 'Нарантуяа'], ['Davaasuren', 'Даваасүрэн'], ['Altangerel', 'Алтангэрэл']])
+  const vb = any([['avlaa', 'авлаа'], ['yavsan', 'явсан'], ['helsen', 'хэлсэн'], ['unshsan', 'уншсан'], ['taniltsala', 'танилцлаа']])
+  const nameP = [`G.${nm[0]} ${vb[0]}`, `Г.${nm[1]} ${vb[1]}`]
+  const abbrP = any([['MAN-iin darga', 'МАН-ын дарга'], ['ZG-iin shiidver', 'ЗГ-ийн шийдвэр'], ['ShUTIS-iin bagsh', 'ШУТИС-ийн багш'], ['NUB-iin tuluulugch', 'НҮБ-ын төлөөлөгч'], ['ANU-iin huuli', 'АНУ-ын хууль']])
+  for (const [i, e] of [['bi', 'би'], ['zaa', 'за'], ['hool hiih u', 'хоол хийх үү'], [`www.${site} deer bga`, `www.${site} дээр байгаа`], ['kkk za', 'kkk за'], nameP, abbrP, ['2020-nii', '2020-ны']]) {
     await reset(); await type(i); await convert()
     ok(`${i} → ${e}`, ta.value === e, ta.value)
   }

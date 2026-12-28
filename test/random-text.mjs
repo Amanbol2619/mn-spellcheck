@@ -66,5 +66,38 @@ for (const [name, conv, min] of [['Латин → кирилл, үг', (s) => to
   report('   эхний гурвын дотор', three, n, 92, [])
   report('   алдааг олж харсан', n - silent, n, 98, [])
 }
+{
+  // Монгол латин өгүүлбэрт хольж бичсэн англи үг (meeting, wallet) утгагүй кирилл болохгүй
+  const EN = fs.readFileSync(new URL('../data/english.tsv', import.meta.url), 'utf8').split(/\r?\n/).filter((w) => w.length >= 4)
+  const bad = []
+  let n = 0, ok = 0
+  for (const s of lines) {
+    const x = latin(s).split(' '), e = pick(EN)
+    if (x.length < 4 || x.some((w) => w.toLowerCase() === e)) continue
+    x.splice(1 + Math.floor(rnd() * (x.length - 2)), 0, e)
+    const o = toCyrillic(x.join(' ')).split(' ')
+    n++
+    // Тогтсон зээлсэн үг (manager → менежер) толинд байх кирилл болно
+    const at = o.findIndex((w, i) => x[i] === e)
+    o[at] === e || spell(o[at] ?? '') ? ok++ : bad.push(`${e} → ${o[at]}`)
+  }
+  report('Хольж бичсэн англи үг хэвээр', ok, n, 98, bad)
+}
+{
+  // Монгол бичигт том үсэг байхгүй: буцаахад нэрийн том үсэг сэргэх ёстой
+  let n = 0, ok = 0, low = 0, up = 0
+  const bad = []
+  for (const s of lines) {
+    const x = s.match(CYR), y = fromMongolScript(toMongolScript(s)).match(CYR) ?? []
+    if (x.length !== y.length) continue
+    x.forEach((w, i) => {
+      if (!i || w.length < 2 || w.toLowerCase() !== y[i].toLowerCase()) return
+      const u = y[i][0] !== y[i][0].toLowerCase()
+      if (w[0] !== w[0].toLowerCase()) { n++; u ? ok++ : bad.push(w) } else { low++; if (u) up++ }
+    })
+  }
+  report('Монгол бичгээс буцаахад нэр том үсгээр', ok, n, 65, bad)
+  report('   энгийн үг жижгээрээ', low - up, low, 98.5, [])
+}
 console.log(`${lines.length} санамсаргүй өгүүлбэр, ${all.size} өөр үг, SEED=${seed0}`)
 process.exit(fails ? 1 : 0)

@@ -23,6 +23,10 @@ const cases = [
   ['ene ni Tigranii armi bsan', 'энэ нь Тиграны арми байсан'],
   ['Batchuluunii Anhbat ni irsen', 'Батчулууны Анхбат нь ирсэн'],
   ['margaash Ulaanbaatraas garna', 'маргааш Улаанбаатараас гарна'],
+  ['margaash meetingd orno', 'маргааш meeting-д орно'], ['managereesee asuuya', 'менежерээсээ асууя'], ['bonusiin talaar yarisan', 'бонусын талаар ярьсан'],
+  ['free wifi bga uu', 'free wifi байгаа юу'], ['chi yag cute yum aa', 'чи яг cute юм аа'], ['hair chini haana bna', 'хайр чинь хаана байна'], ['bi sad bna', 'би сад байна'],
+  ['Sarantsetseg tsol avlaa', 'Саранцэцэг цол авлаа'], ['12dugaar sariin ehend', '12 дугаар сарын эхэнд'], ['DTsS-3 dogoldloo', 'ДЦС-3 доголдлоо'], ['AN-iin zasgiin gazar', 'АН-ын засгийн газар'],
+  ['odor bvr hvn vg helne, ve shat', 'өдөр бүр хүн үг хэлнэ, үе шат'], ['ter Yawuutiin nutag ruu yawsan', 'тэр Явуутын нутаг руу явсан'], ['managertai uulzsan', 'менежертэй уулзсан'], ['taxigaar irsen', 'таксигаар ирсэн'],
   ['tuunii ner Avvakum baisan', 'түүний нэр Аввакум байсан'],
   ['Spotify Paypal Netflix ashigladag', 'Spotify Paypal Netflix ашигладаг'],
 ]

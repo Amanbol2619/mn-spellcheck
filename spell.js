@@ -1157,6 +1157,7 @@ function suggest(word, fast = false) {
     let bestSplit = null, bestF = 0
     for (let i = 2; i <= lower.length - 2; i++) {
       const a = lower.slice(0, i), b = lower.slice(i)
+      if (/^(гийн|гийг)/.test(b) || (/^х(аа|ээ|оо|өө)$/.test(b) && /[ыи]й?н$/.test(a))) continue // хичээлийнхаа → "хичээлийн хаа" биш
       if (SUFFIX_WORDS.has(b) || (b.length < 3 && b !== "нь" && b !== "ба")) continue // "татвар ийн", "эхлэв эл" биш
       if (a.length === 2 && (FREQ.get(a) ?? 0) < 3000) continue // хагаргадаг → "ха гаргадаг" биш
       let f = Math.min(FREQ.get(a) ?? 0, FREQ.get(b) ?? 0)
@@ -1265,7 +1266,7 @@ function latLiteral(word) {
   while (i < lw.length) {
     const [l, c] = LIT.find(([l]) => lw.startsWith(l, i))
     // zvgeer, togsbilgvvniig: эгшиггүй хоёр гийгүүлэгчийн дунд/төгсгөлд v нь ү
-    const vowelV = c === 'в' && !V.test(out) && out && !/^[aeiouöüy]/.test(lw.slice(i + 1))
+    const vowelV = c === 'в' && !V.test(out) && out && (!/^[aeiouöüy]/.test(lw.slice(i + 1)) || (/г$/.test(out) && /^i+(g|n|d|t)?$/.test(lw.slice(i + 1)))) // sanaagvig → санаагүйг
     // Avvakum → Аввакум; Dybovskii → Дыбовский: гийгүүлэгчийн дунд y нь ы
     if (l === 'vv' && V.test(out) && /^[aeiouöü]/.test(lw.slice(i + 2))) { out += 'вв'; i += 2; continue }
     if (l === 'y' && out && !V.test(out) && /^[^aeiouöüy']/.test(lw.slice(i + 1))) { out += 'ы'; i += 1; continue }
@@ -1281,7 +1282,10 @@ const bone = (w) => w.toLowerCase().replace(/[аэиоөуүыйьъяеёю]/g,
 const LAT_TERM = /^(?!.*(?:[cqwx](?!h)|th|ph|ck|tion))[a-zöü]{4,}(?:uud|uudad|chid|gui|iin|iig|iyn|iyg|iinhan|aas|oos|aar|oor|eer|ees|tai|tei|toi|taa|tee|aa)(?:iin|iig|aa|tai|aas|aar|iinhaa|haa|aaraa)?$/i
 // Монгол хүн монголоор бичсэн байж болох латин үг: гадаад үсэг, нийлбэргүй, эсвэл монгол нөхцөлтэй, е-г ye гэж бичсэн (Pyersid), Bathaalga
 const latPlain = (word) => {
-  const w = word.toLowerCase().replace(/kh|ch|sh|ts|zh/g, 'X').replace(/^bath(?=a)/, 'batX')
+  const lw = word.toLowerCase()
+  // в-г w-гээр бичдэг: harwaldan, Yawuutiin (монгол төгсгөлтэй бол; Windows, browser хэвээр)
+  if (lw.includes('w') && !/wh|ww|w[rs]|[oe]w(?![aeiouy])/.test(lw) && !EN_WORDS.has(lw) && !TECH_WORDS.has(lw) && LAT_FORM.test(lw)) return latPlain(word.replace(/w/g, 'v').replace(/W/g, 'V'))
+  const w = lw.replace(/kh|ch|sh|ts|zh/g, 'X').replace(/^bath(?=a)/, 'batX')
   return /^[A-ZÖÜ]?[a-zöü']+$/.test(word) && /[aeiouöüy]/i.test(word) && !/[^aeiouöüyv']{4}/.test(w) && (!/[cfpqwx]|th|ph/.test(w) || LAT_TERM.test(word) || (!/[cqwx]|th|ph|ck/.test(w) && /[bdfglmnprstz]ye[a-zöü]/.test(w)))
 }
 // Түгээмэл монгол товчлол латинаар (UIH → УИХ). Зөвхөн том үсгээр бичсэнийг; англи товчлолтой давхцахгүйг сонгосон
@@ -1296,14 +1300,14 @@ const CYR2LAT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo'
 const LAT_ABBR_N = new Map(Object.entries(LAT_ABBR).map(([k, v]) => [k.toUpperCase().replace(/KH/g, 'H'), v]))
 // Википедиад түгээмэл монгол товчлол: латин бичлэгийг (OHU, OKhU, BNMAU, DEMB, TUUG/TOUG) үсгээр нь гаргана
 for (const a of ('ЗХУ ОХУ БНМАУ БНХАУ БНСУ БНАСАУ БНАГУ БНАЛАУ БНЭУ ӨАБНУ ХБНГУ ЗСБНХУ ЗСБНХОУ ХБНСЮУ МАХН ШУА ДНХ РНХ ДНБ АИХ МУГЖ СУИС ИТХ НИТХ ОУОХ ОУВС ӨМӨЗО ШУӨЗО ГХЯ ГЯЯ НАХЯ БХЯ ХЗДХЯ БСШУЯ ' +
-  'АШТ ДАШТ ЕАШТ УАШТ МОНЦАМЭ УГЗ МУУГЗ УБДС УДЭТ ДБЭТ ДЭМБ ШХАБ МҮЭ МҮАН ХДХВ ТӨҮГ ТӨХХК ТЭЗҮ МҮОНРТ ХААИС МҮХАҮТ МХАҮТ МҮБХ ББСБ МСҮТ ҮАБЗ ЗГХЭГ ТҮЦ ОБЕГ БГД БЗД СХД СБД ТЕГ ТТГ ЗДТГ ХАБЭА ЖДҮ МИАТ ЕБС ТӨХ ЦСКА').split(' ')) {
+  'АШТ ДАШТ ЕАШТ УАШТ МОНЦАМЭ УГЗ МУУГЗ УБДС УДЭТ ДБЭТ ДЭМБ ШХАБ МҮЭ МҮАН ХДХВ ТӨҮГ ТӨХХК ТЭЗҮ МҮОНРТ ХААИС МҮХАҮТ МХАҮТ МҮБХ ББСБ МСҮТ ҮАБЗ ЗГХЭГ ТҮЦ ОБЕГ БГД БЗД СХД СБД ТЕГ ТТГ ЗДТГ ХАБЭА ЖДҮ МИАТ ЕБС ТӨХ ЦСКА ХК ЗГ АН ХХЗХ МУ ОУИМ ТӨК ТӨБЗГ УДШ ШШГЕГ ТУҮАБ ХЗДХ ГССҮТ АУДЭС ГУББГ МСНЭ СЕХ АТГ ХЭҮК УЕПГ НХГ ЭХЭМҮТ ХӨСҮТ').split(' ')) {
   let ks = ['']
   for (const c of a.toLowerCase()) ks = ks.flatMap((k) => (c === 'ө' ? ['o', 'u', 'ö'] : c === 'ү' ? ['u', 'v', 'ü'] : c === 'в' ? ['v', 'w'] : c === 'е' ? ['e', 'ye'] : [CYR2LAT[c]]).map((x) => k + x))
   for (const k of ks) if (!LAT_ABBR_N.has(k.toUpperCase())) LAT_ABBR_N.set(k.toUpperCase(), a)
 }
 const latAbbr = (w) => (/^[A-ZÖÜ][A-Za-zÖÜ]*[A-ZÖÜ][A-Za-zÖÜ]*$/.test(w) && w.length <= 9 ? LAT_ABBR_N.get(w.toUpperCase().replace(/KH/g, 'H')) ?? null : null)
 // ANU-iin → АНУ-ын, UIH-iig → УИХ-ыг: а, о, у-гаар төгссөн товчлол эр үгийн нөхцөлтэй
-const abbrSuf = (ab, sf) => (/[АОУ]$|^(УИХ|НҮБ)$/.test(ab) ? { ийн: 'ын', ийг: 'ыг', ээс: 'аас', ээр: 'аар', тэй: 'тай', эд: 'ад' }[sf] ?? sf : sf)
+const abbrSuf = (ab, sf) => (/[АОУ][^ЭӨҮИЯЕЮЁ]?$|^(УИХ|НҮБ)$/.test(ab) ? { ийн: 'ын', ийг: 'ыг', ээс: 'аас', ээр: 'аар', тэй: 'тай', эд: 'ад' }[sf] ?? sf : sf)
 const trCache = new Map()
 let FREQ_SORTED = null
 // Бодит үгийн эхлэл мөн эсэх (хоёртын хайлт): хайлтын салааг эрт тасална
@@ -1441,6 +1445,26 @@ const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: '�
 // "10 min", "3 kg": тооны ард хэмжих нэгж
 const LAT_UNIT = Object.assign(Object.create(null), { min: 'мин', sek: 'сек', kg: 'кг', gr: 'гр', km: 'км', sm: 'см', tug: 'төг', say: 'сая' })
 // passwordoo → password-оо: латинаар үлдээх үгэнд залгасан нөхцөл
+// Монгол өгүүлбэрт хольж бичдэг англи үг: тогтсон зээлсэн үгийг кириллээр (manager → менежер), бусдыг хэвээр нь (meeting, wallet, skin).
+// data/english.tsv: түгээмэл англи үг, монгол үгтэй ижил бичигддэг нь (hair → хайр, bag → баг) хасагдсан
+const LAT_LOAN = new Map('manager:менежер design:дизайн designer:дизайнер bonus:бонус battery:батарей club:клуб concert:концерт series:сериал fitness:фитнес passport:паспорт visa:виз taxi:такси garage:гараж engineer:инженер rating:рейтинг original:оригинал system:систем blog:блог trend:тренд hashtag:хаштаг seminar:семинар professor:профессор master:мастер vitamin:витамин strategy:стратеги stress:стресс catalog:каталог credit:кредит pizza:пицца cocktail:коктейль clinic:клиник business:бизнес marketing:маркетинг brand:брэнд logo:лого banner:баннер printer:принтер model:модель video:видео group:групп boss:босс bank:банк server:сервер internet:интернет computer:компьютер sport:спорт producer:продюсер program:программ account:аккаунт file:файл chat:чат salad:салад burger:бургер sandwich:сэндвич chocolate:шоколад film:фильм camera:камер platform:платформ format:формат element:элемент media:медиа token:токен form:форм limit:лимит test:тест operator:оператор parameter:параметр process:процесс filter:фильтр final:финал port:порт tablet:таблет virus:вирус vodka:водка whisky:виски yoga:йога protein:протеин talent:талант potential:потенциал plan:план apartment:апартмент standard:стандарт premium:премиум driver:драйвер coffee:кофе'.split(' ').map((x) => x.split(':')))
+let ENGLISH = null
+const isEnglish = (w) => (ENGLISH ??= new Set(readData('./data/english.tsv').split(/\r?\n/).filter(Boolean))).has(w)
+const LOAN_SUF = /^([a-z]{3,}?)(iinhee|iinhaa|uudiin|uudiig|uudaa|aasaa|eesee|oosoo|aaraa|eeree|ooroo|taigaa|teigee|toigoo|gaar|geer|goor|giin|giig|naas|nees|noos|goo|gaa|gee|iin|iig|aas|ees|oos|aar|eer|oor|aa|ee|oo|tai|tei|toi|uud|d|g|t)$/
+// Зээлсэн үгэнд нөхцөлийг эгшиг зохицлоор: managereer → менежерээр, bankiin → банкийн, videoniig → видео
+function latLoan(lw) {
+  if (LAT_LOAN.has(lw)) return LAT_LOAN.get(lw)
+  const m = lw.match(LOAN_SUF)
+  if (!m) return null
+  const st = LAT_LOAN.get(m[1]) ?? null
+  if (!st) return null
+  const back = harmony(st) === 'back', i = m[2]
+  const y = back && !/[гжчшкиь]$/.test(st) ? 'ы' : 'ий'
+  if (/^g?ii[ng]$/.test(i)) return st.replace(/ь$/, '') + (/и$/.test(st) ? 'й' : /[аоу]$/.test(st) ? 'г' + 'ий' : y) + (/n$/.test(i) ? 'н' : 'г')
+  // Эгшгийг үгийнх нь эр, эмээр тааруулна: managertai → менежертэй
+  const suf = latLiteral(i).replace(/уу/g, back ? 'уу' : 'үү')
+  return st + (back ? suf.replace(/э/g, 'а') : suf.replace(/[аоө]/g, 'э'))
+}
 const TECH_SUF = /^([a-z]{4,}?)(iin|iig|aas|ees|oos|aar|eer|oor|aa|ee|oo|tai|tei|toi)$/
 // Монгол чатад латинаар нь хольж бичдэг техникийн англи үг: хөрвүүлэхгүй, хэл тодорхойлоход тооцохгүй
 const TECH_WORDS = new Set('paypal photoshop powerpoint pepsi shopify ford fedex flipkart pinterest playstation photopea podcast pinduoduo philips panasonic pfizer pandora prada fanta fila fifa flutter firefox figma premiere paint epson laptop desktop dropbox popup payoneer stripe support feedback performance freelance framework frontend perplexity copilot snapchat snapdragon deepseek pentium spacex dark light mode site page link file app web default deploy npm publish commit push email online offline login logout update server api bug code chat online wifi nike adidas puma apple huawei toyota lexus prius bmw kfc youtube zoom tiktok instagram insta telegram messenger gmail google facebook fb netflix spotify discord whatsapp viber twitter iphone android samsung windows excel word pdf usb wifi password account screenshot story post comment inbox profile bluetooth link lol omg brb btw idk wtf thx ty pls plz gg np ig dm'.split(' '))
@@ -1572,8 +1596,18 @@ const REDUP = new Set(['дог', 'тус', 'өөр', 'сая', 'олон', 'ян
 // Хойт эгшигтэй гадаад нэрийн сүүлийн и: Путиныг, Путины (Путинийг ч хэрэглэгддэг)
 // Монгол хүний нэр ихэвчлэн хоёр хэсгээс бүтнэ: Сэцэн+дорж, Марал+маа, Номин+эрдэнэ
 const NAME_A = 'алтан|амар|анхбаяр|анх|ану|ариун|бадам|баяр|баасан|балдан|бат|билгүүн|билэг|болд|болор|булган|буян|бямба|ганбат|ган|гал|гантулга|гэрэл|даваа|дагва|дамдин|даш|дорж|должин|дулам|дэлгэр|жавхлан|жамьян|жаргал|зол|золбаяр|идэр|ичин|лувсан|лхагва|маргад|марал|мөнгөн|мөнх|мягмар|мядаг|нандин|нар|наран|норов|номин|ном|нямаа|ням|одон|од|отгон|оюун|оюу|онон|пүрэв|пунцаг|пэлжид|равдан|раднаа|рэнцэн|саран|сар|сайхан|содном|сод|солонго|сүрэн|сүх|сэлэнгэ|сэр|сэргэлэн|сэцэн|төгс|төр|төмөр|түвшин|түмэн|түмэнд|тэмүү|уран|уянга|хонгор|хулан|хүслэн|хишиг|цагаан|цэвэл|цэвээн|цэдэн|цэнд|цэрэн|цэцэг|цэцэн|чимэд|чимэг|чинбат|чин|чулуун|шинэ|шижир|шүр|эрдэнэ|энх|эрх|эрхэм|янжин|ядам|алтанцэцэг|өлзий|өнөр|өсөх|үүрийн'
-const NAME_B = 'амгалан|баатар|бат|баяр|билэг|болд|буян|бүрэн|бадрах|бадрал|гарав|гэрэл|дэлгэр|дорж|дулам|жав|жаргал|зул|зориг|заяа|мандах|маа|мөнх|мөрөн|нар|наран|ням|нямаа|очир|пүрэв|санаа|сайхан|сүрэн|сүх|суурь|тогтох|тулга|тунгалаг|түвшин|түшиг|төгс|төр|туяа|уул|уянга|хуяг|хүү|хүүхэн|хишиг|хүлэг|цэцэг|цэцгээ|чимэг|чулуун|чулуу|шагай|эрдэнэ|энх|од|одон|өлзий|өнөр|жин|дэмбэрэл|цогт|сайн|солонго|ундрах|хонгор|хүслэн|төмөр|дарь|мижид|самбуу|ганд|гомбо|жамц|лхам|нэрэн'
+const NAME_B = 'амгалан|жавхлан|баатар|бат|баяр|билэг|болд|буян|бүрэн|бадрах|бадрал|гарав|гэрэл|дэлгэр|дорж|дулам|жав|жаргал|зул|зориг|заяа|мандах|маа|мөнх|мөрөн|нар|наран|ням|нямаа|очир|пүрэв|санаа|сайхан|сүрэн|сүх|суурь|тогтох|тулга|тунгалаг|түвшин|түшиг|төгс|төр|туяа|уул|уянга|хуяг|хүү|хүүхэн|хишиг|хүлэг|цэцэг|цэцгээ|чимэг|чулуун|чулуу|шагай|эрдэнэ|энх|од|одон|өлзий|өнөр|жин|дэмбэрэл|цогт|сайн|солонго|ундрах|хонгор|хүслэн|төмөр|дарь|мижид|самбуу|ганд|гомбо|жамц|лхам|нэрэн'
 const NAME2 = new RegExp('^(?:' + NAME_A + ')(' + NAME_B + ')(.*)$')
+const QW_LAT = /(^|[^a-z])(yu+|hen|khen|haa?na?|yamar|hedi?|heden|yaa[a-z]*|yag+aad|hez+ee|alin)(?![a-z])[^.!?]*$/i
+// Нийлмэл нэрийн о/ө, у/ү-г бүрэлдэхүүн үгээр нь таана: Munkhjavkhlan → Мөнхжавхлан
+function latName(word) {
+  const l = latLiteral(word)?.toLowerCase()
+  if (!l || (l.match(/[оуү]/g) ?? []).length > 5) return null
+  let vs = ['']
+  for (const c of l) vs = vs.flatMap((x) => (c === 'о' ? ['о', 'ө'] : c === 'у' || c === 'ү' ? ['у', 'ү', 'ө'] : [c]).map((y) => x + y))
+  const w = vs.find((x) => { const m = NAME2.exec(x); return m && /^(т|ы?н|ийн|ы?г|ийг|тай|тэй|той|аас|ээс|оос|өөс|аар|ээр|оор|өөр|д)?$/.test(m[2]) })
+  return w ? up1(w) : null
+}
 const up1 = (w) => w[0].toUpperCase() + w.slice(1)
 function compoundName(lower) {
   const m = NAME2.exec(lower)
@@ -1723,6 +1757,7 @@ export function check(text, ignore = [], opts = {}) {
   // Латинаар бичсэн монгол текст: латин үгсийн ихэнх нь түгээмэл монгол үг болж хөрвөх ёстой (англи текстийг хөндөхгүй)
   const latTy = new Map() // алдаатай латин үг → хувилбарууд
   let latMode = false, latPrev = null
+  const vIsU = /[bcdfghjklmnpqrstxz]v+[bcdfghjklmnpqrstxz]/i.test(text) // hvn, bvh: ү-г v-ээр бичсэн
   // Холбоос, имэйл, домэйн (www.ikon.mn, a@gmail.com): латинаас хөрвүүлэхгүй, хэл тодорхойлоход тооцохгүй
   const urlR = []
   for (const u of text.matchAll(/\S+@\S+\.\w+|https?:\/\/\S+|www\.\S+|\b[\w-]+\.(?:com|mn|net|org|io|gov|edu|info|ru|cn|jp|kr|me|app|dev)\b\S*/gi)) urlR.push([u.index, u.index + u[0].length])
@@ -1733,6 +1768,7 @@ export function check(text, ignore = [], opts = {}) {
       const w = t[0]
       if (!/^[A-Za-zÖöÜü']+$/.test(w) || w.length < 2 || TECH_WORDS.has(w.toLowerCase()) || inUrl(t.index)) continue
       lat++
+      if (isEnglish(w.toLowerCase()) && !EN_WORDS.has(w.toLowerCase())) continue
       const r = translit(w)
       if (EN_WORDS.has(w.toLowerCase())) enAll++
       // force горимд: товчлол (bn, bvl), ховор ч бодит үг, наалдсан сул үг (hiihu) бүгд монгол гэдгийн нотолгоо
@@ -1828,6 +1864,13 @@ export function check(text, ignore = [], opts = {}) {
       if (sc) { const w = nm[1] + word[nm[1].length] + sc; issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [numSuffixFix(w) ?? w] }) }
       continue
     }
+    // 12dugaar → 12 дугаар; shono-2026 → шөнө-2026, DTsS-3 → ДЦС-3
+    const dg = latMode && !inUrl(start) && (word.match(/^(\d+)(dugaar|dugeer)([a-z]*)$/i) ?? word.match(/^([A-Za-zÖöÜü]{3,})([-‑]\d+)$/))
+    if (dg) {
+      const hd = dg[3] === undefined ? latAbbr(dg[1]) ?? (dg[1] === dg[1].toUpperCase() || isEnglish(dg[1].toLowerCase()) ? null : translit(dg[1])) : null
+      const w = dg[3] !== undefined ? dg[1] + ' ' + (translit((dg[2] + dg[3]).toLowerCase())?.words[0] ?? latLiteral(dg[2] + dg[3])) : typeof hd === 'string' ? hd + dg[2] : hd?.freq >= 100 ? (/^[A-Z]/.test(word) ? up1(hd.words[0]) : hd.words[0]) + dg[2] : null
+      if (w) { issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [w] }); continue }
+    }
     if (/\d/.test(word)) { // 1990-ээд, 5-нд, 2-р: зөвхөн эгшиг зохицоог шалгана (1-ны→1-ний)
       const nf = numSuffixFix(word)
       if (nf) issues.push({ start, end, word, type: 'spelling', message: 'Тоонд залгасан нөхцөлийн эгшиг зохицоогүй', suggestions: [nf] })
@@ -1905,6 +1948,22 @@ export function check(text, ignore = [], opts = {}) {
       // duudaad ug, avch ug → өг: нөхцөл үйл үгийн ард
       if (/^ug$/i.test(word) && latPrev && /([аэоө])\1д$|[жч]$/.test(latPrev) && latPrev.length > 3) lp = 'өг'
       if (k > 0 && /^\d+$/.test(toks[k - 1][0]) && /^ ?$/.test(text.slice(toks[k - 1].index + toks[k - 1][0].length, start)) && LAT_UNIT[word.toLowerCase()]) lp = LAT_UNIT[word.toLowerCase()]
+      const lwE = word.toLowerCase()
+      if (!lp && /^[A-Z]?[a-z]+$/.test(word)) {
+        const ln = latLoan(lwE)
+        if (ln) lp = word[0] !== lwE[0] ? ln[0].toUpperCase() + ln.slice(1) : ln
+        else if (isEnglish(lwE)) { latPrev = null; continue }
+        else {
+          // meetingd → meeting-д, teamiin → team-ийн
+          const es = lwE.match(LOAN_SUF)
+          if (es && es[1].length >= 4 && isEnglish(es[1]) && !((translit(word)?.freq ?? 0) >= 20)) {
+            const suf = latLiteral(es[2])
+            latPrev = suf
+            issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [word.slice(0, es[1].length) + '-' + suf] })
+            continue
+          }
+        }
+      }
       const ts = !lp && word.toLowerCase().match(TECH_SUF)
       if (ts && TECH_WORDS.has(ts[1]) && !((translit(word)?.freq ?? 0) >= 100)) {
         const suf = latLiteral(ts[2])
@@ -1969,6 +2028,13 @@ export function check(text, ignore = [], opts = {}) {
           r = { words: [st + ' ' + pt], freq: rs.freq }
         }
       }
+      // Sarantsetseg → Саранцэцэг: нийлмэл нэрийг ойролцоо өөр нэрээр (Наранцэцэг) солихгүй
+      if (!r && /^[A-ZÖÜ][a-zöü]{6,}$/.test(word)) {
+        const nw = latName(word)
+        if (nw) r = { words: [nw], freq: 100 }
+      }
+      // ү-г v-ээр бичдэг хүний "ve" нь өгүүлбэр дунд үе: ve shat, ve udam
+      if ((vIsU || /^ (shat|udm|udam)/i.test(text.slice(end))) && /^ve$/i.test(word) && toks[k + 1] && /^ +$/.test(text.slice(end, toks[k + 1].index)) && !/^(ge|khe?me|heme)/i.test(toks[k + 1][0]) && !QW_LAT.test(text.slice(Math.max(0, start - 60), start))) r = { words: ['үе', 'вэ'], freq: 7000 }
       // Бичгийн алдаатай латин үг: толинд огт таарахгүй, эсвэл маш ховор үгтэй л таарсан
       if (word.length >= LT_LEN && (!r || r.freq < LT_RARE) && opts.latin === 'force' && !EN_WORDS.has(word.toLowerCase()) && (word === word.toLowerCase() || AFTER_SENT_END.test(text.slice(Math.max(0, start - 4), start)))) {
         const c = latTypo(word, !!r), t = c[0]
@@ -2436,7 +2502,7 @@ function msContext(r) {
   r.words.forEach((w, k) => {
     if (!w.alternatives?.length || MS_FIXED.has(low[k]) || !/^[а-яөүё]+$/i.test(w.to)) return
     const key = _ms.mkey(w.word)
-    const c = [low[k], ...new Set(w.alternatives.map((x) => x.toLowerCase()).filter((x) => x !== low[k] && /^[а-яөүё]+$/.test(x) && (FREQ.get(x) ?? 0) >= 20 && spell(x) && _ms.mkey(_toMS(x)) === key))].slice(0, 5)
+    const c = [low[k], ...new Set(w.alternatives.map((x) => x.toLowerCase()).filter((x) => x !== low[k] && /^[а-яөүё]+$/.test(x) && !/^гариг/.test(x) && (FREQ.get(x) ?? 0) >= 20 && spell(x) && _ms.mkey(_toMS(x)) === key))].slice(0, 5)
     if (c.length < 2) return
     const p = k ? gapMark(r.text.slice(end(k - 1), pos[k]), '<s>', low[k - 1]) : '<s>'
     const n = k + 1 < low.length ? gapMark(r.text.slice(end(k), pos[k + 1]), '</s>', low[k + 1]) : /^\s*[.!?\n]/.test(r.text.slice(end(k))) ? '</s>' : '?'
@@ -2472,6 +2538,7 @@ function msHyphens(r) {
     break
   }
 }
+let CAPS = null // data/caps.tsv (scripts/build-caps.py): том үсгээр бичдэг нэр
 export function fromMongolScript(text, opts = {}) {
   const r = _fromMS(text, { freq: (w) => (LOAN_ADDED.has(w) ? undefined : FREQ.get(w)) ?? (KNOWN.has(w) ? 1 : /гүй$/.test(w) && spell(w) ? 0.5 : 0), ...opts, details: true })
   if (opts.freq === undefined) {
@@ -2480,7 +2547,7 @@ export function fromMongolScript(text, opts = {}) {
       const i = r.text.indexOf(w.to, at)
       if (i < 0) return w
       let to = w.to, res = w
-      if (/^(guess|rule)$/.test(w.source) && /^[а-яөүё]{3,}$/i.test(to) && !okWord(to.toLowerCase()) && !FREQ.has(to.toLowerCase()) && !KNOWN.has(to.toLowerCase())) {
+      if (/^(guess|rule)$/.test(w.source) && /^[а-яөүё]{3,}$/i.test(to) && !/^гараг/i.test(to) && !okWord(to.toLowerCase()) && !FREQ.has(to.toLowerCase()) && !KNOWN.has(to.toLowerCase())) {
         let c = msLookup(w.word).slice(0, 4)
         if (!c.length) c = msRepair(w.word, to, w.source === 'rule')
         if (c.length) { to = to[0] !== to[0].toLowerCase() ? c[0][0].toUpperCase() + c[0].slice(1) : c[0]; res = { ...w, to, source: 'rule', alternatives: c.slice(1) } }
@@ -2493,6 +2560,9 @@ export function fromMongolScript(text, opts = {}) {
     msContext(r)
     msHyphens(r)
   }
-  const out = _hyphNames(r.text.replace(/[А-ЯЁӨҮа-яёөү]+/g, capName)) // зай → зураас: үсгийн байрлал хэвээр
-  return opts.details ? { ...r, text: out, words: r.words.map((w) => ({ ...w, to: capName(w.to) })) } : out
+  CAPS ??= new Set(readData('./data/caps.tsv').split(/\r?\n/).filter(Boolean))
+  r.text = _hyphNames(r.text.replace(/[А-ЯЁӨҮа-яёөү]+/g, capName)) // зай → зураас: үсгийн байрлал хэвээр
+  r.words = r.words.map((w) => ({ ...w, to: capName(w.to) }))
+  _ms.capResult(r, CAPS)
+  return opts.details ? r : r.text
 }

@@ -587,12 +587,16 @@ const SUF_ALONE = { гийн: 'ᠶᠢᠨ', ын: 'ᠤ', ийн: 'ᠦ', ны: '�
 function convertWord(raw, prevFront) {
   const w = raw.toLowerCase()
   if (raw.length >= 2 && raw.length <= 5 && raw === raw.toUpperCase() && /[А-ЯЁӨҮ]{2}/.test(raw)) return { to: raw, source: 'abbr', alternatives: [] }
+  if (/^([кМГТ]?(Вт|ВА?)|кг|км|см|мм|МВтц|кВтц)$/.test(raw) && raw !== 'В') return { to: raw, source: 'abbr', alternatives: [] } // хэмжих нэгж
+  const nn = w.match(/^(арван|хорин|гучин)(.{2,}(?:дугаар|дүгээр).*)$/) // арваннэгдүгээр
+  if (nn) { const a = convertWord(nn[1], prevFront), b = convertWord(nn[2], prevFront); return { to: a.to + b.to, source: 'rule', alternatives: [] } }
   if (w === 'ч' || w === 'л') {
     const f = prevFront ?? true
     return { to: w === 'ч' ? (f ? 'ᠴᠦ' : 'ᠴᠤ') : (f ? 'ᠯᠡ' : 'ᠯᠠ'), source: 'dict', alternatives: [] }
   }
   const ms = C2M.get(w)
   if (ms) return { to: harmonize(ms[0]), source: 'dict', alternatives: ms.slice(1) }
+  if (/.{2}йны$/.test(w)) return convertWord(raw.slice(0, -1), prevFront) // нохойны = нохойн
   // зөвшөөрөлгүйгээр → … ᠦᠭᠡᠢ ᠪᠡᠷ
   const gm = w.match(/^(.{2,}гүй)(гээр|гээс|г|н|д|тэй)$/)
   if (gm) {
@@ -649,7 +653,7 @@ export function toMongolScript(text, opts = {}) {
   for (const mt of String(text).matchAll(WORD)) {
     const gap = text.slice(last, mt.index)
     const lw = mt[0].toLowerCase()
-    if (/([0-9A-Za-z%)"”»']|[А-ЯЁӨҮ]{2})-$/.test(text.slice(0, mt.index)) && SUF_ALONE[lw]) {
+    if (/([0-9A-Za-z%)"”»']|[А-ЯЁӨҮ]{2}|Вт|кВ|кг|км)-$/.test(text.slice(0, mt.index)) && SUF_ALONE[lw]) {
       out += punct(gap.slice(0, -1)) + NN + SUF_ALONE[lw]
       words.push({ start: mt.index, end: mt.index + mt[0].length, word: mt[0], to: SUF_ALONE[lw], source: 'rule', alternatives: [] })
       last = mt.index + mt[0].length
@@ -724,8 +728,9 @@ const cyrLV = (c) => /([аэоөуү])\1$|[аэоөуүи]й$/.test(c)
 const cyrV = (c) => new RegExp(`[${VC}]$`).test(c)
 // Эгшиг эхтэй нөхцлийн өмнө сүүлийн богино эгшиг гээгдэх: газар → газр-ын
 function dropV(c) {
+  if (c === 'гараг') return null
   const m = c.match(new RegExp(`^(.*[${VC}].*[^${VC}])([аэоөи])([^${VC}йь])$`))
-  if (m && ((m[3] === 'х' && c.length > 4) || (m[2] === 'и' && !/[жчшг]$/.test(m[1])) || (m[2] !== 'и' && /[^аэиоөуүыйьяеёю][мнлргвб]$/.test(m[1])))) return null // магтахыг, танхимаас, ирмэгүүд
+  if (m && ((m[3] === 'х' && c.length > 4) || (m[2] === 'и' && !/[жчшг]$/.test(m[1])) || (m[2] !== 'и' && /[^аэиоөуүыйьяеёю][мнлргвб]$/.test(m[1])) || (m[2] !== 'и' && /[^аэиоөуүыйьяеёю]{3}$/.test(m[1])))) return null // эрсдэлээс, магтахыг, танхимаас, ирмэгүүд
   return m && m[1].at(-1) !== m[2] ? m[1] + m[3] : null
 }
 // Эгшиг эхтэй нөхцөл: [эгшгийн дараа гийн, богино эгшгийн дараа …, гийгүй хувилбар]
@@ -1190,23 +1195,62 @@ const cpunct = (s) => s.replace(/[᠂᠃᠄᠁]/g, (c) => CPUNCT[c])
  *   freq: кирилл үгийн давтамж (байвал хэд хэдэн боломжит хэлбэрээс зөвийг нь илүү сайн сонгоно)
  */
 const HYPH_NAME = /(?<![А-ЯЁӨҮа-яёөү])(говь алтай|замын үүд|баян өлгий|улаан үд|дархан уул(?=\S* айм)|хан уул(?=\S* дүүр)|говь сүмбэр(?=\S* айм))/gi
+// Монгол бичигт том үсэг байхгүй: Монгол, Орос, Улсын Их Хурал зэрэг нэрийг жагсаалтаар (scripts/build-caps.py) томруулна.
+// caps: "орос" үг өөрөө, "монгол улсын" өмнөх үгийн дараа, "өвөр>монгол" дараагийн үгийн өмнө, "!…" тэр хөрштэй жижиг, "-…" нөхцөлтэй ч жижиг
+const CAP_SUF = /^(ын|ийн|ы|ий|ыг|ийг|н|г|т|д|ад|эд|од|өд|аас|ээс|оос|өөс|аар|ээр|оор|өөр|тай|тэй|той|руу|рүү|гийн|гийг|чууд|чүүд|чуудын|чүүдийн)$/
+function capStem(w, caps) {
+  if (caps.has(w)) return true
+  if (caps.has('-' + w)) return false
+  for (let j = 4; j < w.length; j++) if (caps.has(w.slice(0, j)) && CAP_SUF.test(w.slice(j))) return true
+  return false
+}
+function capNames(text, caps) {
+  const T = [...text.matchAll(/[А-Яа-яӨөҮүЁё]+(?:-[А-Яа-яӨөҮүЁё]+)*/g)]
+  const next = (a, b) => a && b && text.slice(a.index + a[0].length, b.index) === ' '
+  let out = '', at = 0
+  T.forEach((m, i) => {
+    const w = m[0]
+    if (w.length < 2 || w !== w.toLowerCase()) return
+    const a = next(T[i - 1], m) ? T[i - 1][0].toLowerCase() : '', b = next(m, T[i + 1]) ? T[i + 1][0].toLowerCase() : ''
+    const p = a && a + ' ' + w, n = b && w + '>' + b
+    // Албан нэр: Улсын Их Хурал, Засгийн газар, Монгол Улс
+    const off = (w === 'засгийн' && /^газ[ар]/.test(b)) || (/^хурал|^хурл/.test(w) && a === 'их' && T[i - 2]?.[0].toLowerCase() === 'улсын') || (/^улс(?!төр)/.test(w) && a === 'монгол') || (w === 'улсын' && b === 'их' && /^хур/i.test(T[i + 2]?.[0] ?? '')) || (w === 'их' && a === 'улсын' && /^хур/.test(b))
+    if (!off && !caps.has(p) && !caps.has(n) && !(capStem(w, caps) && !caps.has('!' + p) && !caps.has('!' + n))) return
+    out += text.slice(at, m.index) + w[0].toUpperCase()
+    at = m.index + 1
+  })
+  return out + text.slice(at)
+}
+function capResult(r, caps) {
+  r.text = capNames(r.text, caps)
+  const low = r.text.toLowerCase()
+  let at = 0
+  r.words = r.words.map((w) => {
+    const i = low.indexOf(w.to.toLowerCase(), at)
+    if (i < 0) return w
+    at = i + w.to.length
+    return { ...w, to: r.text.slice(i, at) }
+  })
+  return r
+}
 export function fromMongolScript(text, opts = {}) {
   if (!M2C) buildReverse()
   // Нөхцлийг энгийн зайгаар тусгаарласан бол нарийн зайгаар солино: ᠬᠣᠲᠠ ᠳᠤ → ᠬᠣᠲᠠ\u202Fᠳᠤ
   text = String(text).replace(/(?<=[\u1820-\u18AF\u180B-\u180F]) ([\u1820-\u18AF\u180B-\u180F]+)(?=[^\u1800-\u18AF\u202F]|$)/g, (x, suf) =>
-    !/^ᠣ/.test(suf) && SUFKIND.some(([re]) => re.test(mkey(suf))) ? NN + suf : x) // ᠣᠨ (он) нь ᠤᠨ нөхцөл биш
+    !/^(ᠣ|ᠲᠦᠷ$)/.test(suf) && SUFKIND.some(([re]) => re.test(mkey(suf))) ? NN + suf : x) // ᠣᠨ (он) нь ᠤᠨ, ᠲᠦᠷ (түр) нь ᠲᠤᠷ нөхцөл биш
   const freq = opts.freq
   const words = []
   let out = '', last = 0, sentStart = true, prev = null
   for (const mt of text.matchAll(MWORD)) {
     const gap = cpunct(text.slice(last, mt.index))
     // Тоо, товчилсон үгийн ард залгасан нөхцөл: 2019\u202Fᠦ → 2019-ийн, ЦЕГ\u202Fᠤ → ЦЕГ-ын
-    let sa = /\u202F$/.test(gap) && /[0-9A-Za-zА-ЯЁӨҮ%)"”»']\u202F$/.test(out + gap) && SUF_BACK[mkey(mt[0])]
+    let sa = /\u202F$/.test(gap) && /([0-9A-Za-zА-ЯЁӨҮ%)"”»']|Вт|кг|км)\u202F$/.test(out + gap) && SUF_BACK[mkey(mt[0])]
     if (sa === 'ийн' && mkey(mt[0]) === 'ᠶᠢᠨ' && /[^0-9А-ЯЁӨҮ]\u202F$/.test(out + gap)) sa = 'гийн' // A-гийн
     // Эгшгээр төгссөн товчлолын ард: НАХЯ-ны
     if (sa && /[АЭОӨУҮЯЕИЫ]\u202F$/.test(out + gap)) sa = /У\u202F$/.test(out + gap) ? (/^(ын|ийн)$/.test(sa) ? 'ын' : sa) : /О\u202F$/.test(out + gap) && sa === 'ийн' ? 'гийн' : { ын: 'ны', ийн: 'ний' }[sa] ?? sa // АНУ-ын, НАТО-гийн
     // Огноо: 12-ны өдөр, 1-ний
     if (sa && /^(ын|ийн)$/.test(sa) && /(^|\D)([12]?\d|3[01])\u202F$/.test(out + gap)) sa = /(^|\D)([12]?[149]|)\u202F$/.test(out + gap) ? 'ний' : 'ны'
+    if (sa && /сарын \d{1,2}\u202F$/i.test(out + gap)) sa = { д: 'нд', аас: 'наас', ээс: 'нээс' }[sa] ?? sa // сарын 30-нд, 1-нээс
     if (sa) {
       out += gap.slice(0, -1) + '-' + sa
       last = mt.index + mt[0].length
@@ -1220,7 +1264,9 @@ export function fromMongolScript(text, opts = {}) {
     out += gap
     if (/[.!?]/.test(gap)) sentStart = true
     if (/[0-9A-Za-zА-ЯЁӨҮа-яёөү]/.test(gap)) sentStart = false
-    const initial = /^[\u1820-\u1842]$/.test(mkey(mt[0])) && text[mt.index + mt[0].length] === '᠃'
+    // байна аа. / үгүй ээ!: сул үг, товчилсон нэр (Э.Бат) биш
+    const tone = mkey(mt[0]) === 'ᠡ' && gap === ' ' && /^\s*($|[᠃᠂!?.,…](\s|$))/.test(text.slice(mt.index + mt[0].length)) && (out.match(/([а-яёөү]+) $/i) ?? [])[1]
+    const initial = !tone && /^[\u1820-\u1842]$/.test(mkey(mt[0])) && text[mt.index + mt[0].length] === '᠃'
     last = mt.index + mt[0].length
     let r = reverseWord(mt[0], freq)
     // ᠪᠤᠢ асуултын төгсгөлд: вэ/бэ (в, м, н-ийн ард бэ)
@@ -1260,12 +1306,18 @@ export function fromMongolScript(text, opts = {}) {
         continue
       }
     }
+    if (tone) r = { to: harm(tone.toLowerCase(), 'аа', 'ээ', 'оо', 'өө'), source: 'rule', alternatives: [] }
     if (initial) r = { to: rguess(mt[0]).toUpperCase(), source: 'abbr', alternatives: [] }
     // Ижил бичлэгтэй үгсийг орчноор нь ялгана
     const pw = (out.slice(-60).match(/([а-яёөү]+)[\s\u202F]*$/i) ?? [])[1]?.toLowerCase() ?? ''
     const after = text.slice(mt.index + mt[0].length)
     const pick = (c, why) => { if (why && r.to !== c) r = { ...r, to: c, source: 'rule', alternatives: [r.to, ...r.alternatives.filter((x) => x !== c)] } }
     const mk = mkey(mt[0])
+    if (/^гариг/i.test(r.to)) pick(r.to.replace(/^(г)ариг/i, '$1араг'), true) // зөв бичгийн толиор гараг
+    // ᠬᠤᠭᠤᠴᠠᠭ᠎ᠠ ᠳᠤ: хугацаанд; хугацаад биш
+    if (/ᠭ[ᠠᠡ][\u202F ][ᠳᠲ][ᠤᠦ]$/.test(mk) && /(аа|ээ|оо|өө)д$/.test(r.to)) pick(r.to.slice(0, -1) + 'нд', true)
+    if (mk === 'ᠯᠠ' && /^\s*(ᠠᠰᠠᠭ|ᠨᠤᠭᠤᠳ)/.test(after)) pick('лаа', true)
+    else if (/^ᠯ[ᠠᠡ]$/.test(mk) && /(на|нэ|но|нө|сан|сэн|сон|сөн|даг|дэг|дог|дөг|гүй|юм)$/.test(pw) && /^\s*($|[᠃!?.…])/.test(after)) pick('лээ', true) // гэнэ лээ, байна лээ
     // ᠳᠠᠷᠤᠭ᠎ᠠ: "ирсний дараа", "жилийн дараа", "дараа нь" ↔ "хотын дарга"
     // Их Хурлын дарга, дарга Д.Бат
     if (mk === 'ᠳᠠᠷᠤᠭᠠ' && (/их хурлын $/i.test(out) || /^\s*[\u1820-\u1842]{1,2}᠃/.test(after))) pick('дарга', true)
@@ -1298,4 +1350,4 @@ export function fromMongolScript(text, opts = {}) {
 export default { toMongolScript, fromMongolScript }
 // Тест/хэмжилтэд зориулсан дотоод хэсэг
 export const _hyphNames = (s) => s.replace(HYPH_NAME, (x) => x.split(' ').map((w) => w[0].toUpperCase() + w.slice(1)).join('-'))
-export const _internal = { similarRev, REVW, skel, warmUp, reset: () => { SIM = simJob = LM = null; simRevCache.clear() },  trainPairs, C2M, FQ, analyze, harmonize: (m) => harmonize(m), mkey, bare }
+export const _internal = { capResult, similarRev, REVW, skel, warmUp, reset: () => { SIM = simJob = LM = null; simRevCache.clear() },  trainPairs, C2M, FQ, analyze, harmonize: (m) => harmonize(m), mkey, bare }

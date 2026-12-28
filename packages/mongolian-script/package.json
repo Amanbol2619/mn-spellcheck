@@ -19,6 +19,7 @@
     "lexicon.js",
     "freq.js",
     "rev.js",
+    "caps.js",
     "align.js",
     "LICENSE",
     "README.md"
