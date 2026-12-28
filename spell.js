@@ -419,7 +419,7 @@ const LOAN_RARE = (NATIVE + ' лиганд цитрат бриз токен ' +
   'франчайзинг фрапп фрейм фреск фунгицид функц фургон футзал фьорд фьючерс фэн хаос херцог хирург хлор холдинг холестерин хор хост хром цемент цензур ' +
   'цилиндр цирк цитозол цитокин черкес шариат шасси шланг шогун шприц штанг штепсель штраф штурман эвенк эволюц эволюци экипаж экран экскаватор экспедиц ' +
   'экспедици экспрессионизм электрод электрокардиограмм элит эмбарго эмпиризм эпистемологи эскиз эссэ эстафет этимологи этнологи эхографи эшелон юпитер ' +
-  'ютубер'
+  'ютубер диакон кювет ооцит киназ ванадат салон ваниль нуклеофил компресс вакф'
 ).split(' ')
 const LOAN_ADDED = new Set() // давтамжийн жагсаалтад байгаагүй: монгол бичгээс хөрвүүлэхэд түгээмэл үгээс түрүүлэхгүй
 for (const w of LOAN) if (w.length >= 5 && !FREQ.has(w)) { FREQ.set(w, 20); LOAN_ADDED.add(w) }
@@ -480,6 +480,8 @@ function extraWord(lw) {
   }
   return false
 }
+// Харь үгийн бодит тоо: санал болгоход хөлбөмбөг, инфляцийг мэт үг дутахгүй
+for (const [w, f] of KNOWN) if (w.length >= 5 && (!FREQ.has(w) || LOAN_ADDED.has(w)) && extraWord(w)) { FREQ.set(w, Math.min(5000, Math.max(f, FREQ.get(w) ?? 0))); LOAN_ADDED.add(w) }
 
 const spellCache = new Map()
 const particleFor = (w) => !/[аоуяёы]/.test(w) ? (/[аэиоөуүыяеё][аэиоөуүый]$/.test(w) ? 'юү' : 'үү') : (/[аэиоөуүыяеё][аэиоөуүый]$/.test(w) ? 'юу' : 'уу')
@@ -709,7 +711,7 @@ const CHEAP_MIN = +(process.env.CHEAP_MIN ?? 100)
 const NEAR = process.env.NEAR === '1'
 const E_TAIL = 0.3, E_VOL = 0.5, CP_SHOW = 0.5
 const poolCache = new Map() // үг → [[санал, оноо]]: хөрш үгээр дахин эрэмбэлэхэд
-const CP_MAX = 2, CP_L = 0.1, CP_F = 0.2, CP_V = 0.3, CP_D = 0.3, CP_G = 0.2
+const CP_MAX = 2, CP_L = 0.1, CP_F = 0.2, CP_V = 0.3, CP_D = 0.3, CP_G = 0.2, CP_P = 0.1, CP_C = 6
 function pickSuggestions(cands, lower) {
   const sorted = [...cands.entries()].sort((a, b) => a[1] - b[1])
   if (!sorted.length) return []
@@ -921,7 +923,7 @@ function joinFix(a, b, hyphen) {
 // Нэг үгэнд хоёр алдаа: копмютер → компьютер, тналцуулна → танилцуулна.
 // Уртаар бүлэглэж, үсгийн бүрэлдэхүүнээр шүүгээд үлдсэн цөөн үгийн зайг тооцно
 let FAR = null
-const NF = 0.1, FAR_MIN = 20, FAR_B = 0.5, FAR_AT = 0.1
+const NF = 0.1, FAR_MIN = 20, FAR_B = 0.8, FAR_S = 0.2, FAR_AT = 0.1
 function letterMask(w) {
   let a = 0, b = 0
   for (let i = 0; i < w.length; i++) { const c = w.charCodeAt(i) - 1072; if (c >= 0 && c < 32) a |= 1 << c; else b |= c === 113 ? 1 : c === 103 ? 2 : 4 }
@@ -953,7 +955,21 @@ function letterDiff(a, b) {
   for (const x of b) c[x] = (c[x] ?? 0) - 1
   return Object.values(c).reduce((n, v) => n + Math.abs(v), 0)
 }
-const FAR_L = 0.9
+const FG = 0.45
+const FAR_L = 1.6
+// Ойрын санал огт олдоогүй үед л: ерөгхийлгч → ерөнхийлөгч. Богино үг, харь нэр томьёонд хатуу
+const F2_L = [0, 0, 0, 0, 0, 0, 1.5, 1.8, 2], F2_W = 0.25
+function farSuggest(lower, strict) {
+  if (lower.length < (strict ? 7 : 6) || !/^[а-яёөү]+$/.test(lower)) return []
+  const lim = strict ? 1.05 : F2_L[Math.min(8, lower.length)], out = []
+  for (const v of farWords(lower)) {
+    const f = FREQ.get(v), d = wdist(lower, v) + (v[0] === lower[0] ? 0 : 0.3)
+    if (d <= lim && f >= (strict ? 200 : FAR_MIN) && spell(v)) out.push([v, d - F2_W * Math.log10(f)])
+  }
+  out.sort((a, b) => a[1] - b[1])
+  if (out.length) poolCache.set(lower, out.slice(0, 10))
+  return out.filter(([, s]) => s <= out[0][1] + 0.4).slice(0, 3).map(([v]) => v)
+}
 function farWords(w) {
   if (!FAR) {
     FAR = new Map()
@@ -1108,11 +1124,14 @@ function suggest(word, fast = false) {
   }
   if (!fast && lower.length >= 5 && /^[а-яёөү]+$/.test(lower) && best() > FAR_AT) {
     const cap = word[0] !== lower[0]
+    const close = [...cands.keys()].filter((c) => !c.includes(' ') && wdist(lower, c.toLowerCase()) <= FG)
+    const block = close.some((c) => FREQ.has(c.toLowerCase())) // бодит ойрын үг байна; хэрэглээнд гардаггүй бол (яглаатай) байр сольсныг л нэмнэ: ялгаатай
     const pen = [...cands.keys()].some((c) => (FREQ.get(c.toLowerCase()) ?? 0) >= 5) ? FAR_B : 0 // нэг алдаагаар тайлбарлагдах бол түүнийг түрүүлнэ
-    for (const v of farWords(lower)) {
+    if (!block) for (const v of farWords(lower)) {
       if (cands.has(v) || (cap && FREQ.get(v) < 1000)) continue
       const swap = letterDiff(lower, v) <= 1 // үсэг байраа сольсон нь бичгийн алдааны тод шинж; харь үг, нэрийг өөр үг болгохгүй
-      if (v[0] === lower[0] && wdist(lower, v) <= (swap ? 1.6 : cap ? 0.9 : FAR_L) && spell(v)) add(v, pen)
+      if (close.length && !swap) continue
+      if (v[0] === lower[0] && wdist(lower, v) <= (swap ? 1.6 : cap ? 0.9 : /[фкщп]/.test(lower) ? 1.05 : FAR_L) && spell(v)) add(v, swap ? Math.min(pen, FAR_S) : pen)
     }
   }
   // Өөр санал огт олдоогүй бол ховор үгтэй ч салгана: үржвэрбиш → үржвэр биш
@@ -1946,6 +1965,7 @@ export function check(text, ignore = [], opts = {}) {
       issues.push({ start, end, word, type: 'name', message: 'Нэрийг ингэж бичдэг үү?', suggestions: sugs.filter((s) => !s.includes(' ')) })
       continue
     }
+    if (!sugs.length && (!isCap || atStart) && parts.length === 1) sugs = farSuggest(lower, /[фкщп]/.test(lower)).map((x) => matchCase(word, x))
     // Санал олдоогүй харь нэр томьёо (фитопланктон, кофермент): алдаа гэхгүй, толинд байхгүй гэж л тэмдэглэнэ
     if (!sugs.length && lower.length >= 5 && /[фкщпв]|изм|аци|логи|ист|[бвгдзклмнпрстф]{3}|ё|[еи][оа]/.test(lower) && /[аэиоөуүяёеюы]/.test(lower)) {
       issues.push({ start, end, word, type: 'name', message: 'Толинд байхгүй нэр томьёо байж магадгүй', suggestions: [] })
@@ -1978,7 +1998,7 @@ export function check(text, ignore = [], opts = {}) {
     }
     const gp = mark(k - 1, p), gn = mark(k + 1, n)
     const both = CTX.has('U ' + i.suggestions[0].toLowerCase())
-    const sc = pool.map(([w, s]) => [w, w.includes(' ') ? s : s - (both ? CP_L * ctxPmi(w.toLowerCase(), p, n) : 0) - (w.includes(' ') ? 0 : CP_V * verbCtx(w.toLowerCase(), p, n) + CP_G * gramScore(gp, w.toLowerCase(), gn)) - CP_F * Math.log10(1 + (FREQ.get(w.toLowerCase()) ?? 0))]).sort((a, b) => a[1] - b[1])
+    const sc = pool.map(([w, s]) => [w, w.includes(' ') ? s : s - (both ? CP_L * ctxPmi(w.toLowerCase(), p, n) : 0) - (w.includes(' ') ? 0 : CP_V * verbCtx(w.toLowerCase(), p, n) + CP_G * gramScore(gp, w.toLowerCase(), gn) + CP_P * Math.max(-CP_C, Math.min(CP_C, pairScore(w.toLowerCase(), gp, gn)))) - CP_F * Math.log10(1 + (FREQ.get(w.toLowerCase()) ?? 0))]).sort((a, b) => a[1] - b[1])
     const cur = sc.find(([w]) => w === i.suggestions[0])
     if (!cur) return
     // Хөрш үгтэй сайн таардаг ч жагсаалтад багтаагүй үгийг нэмж харуулна
