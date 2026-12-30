@@ -17,7 +17,12 @@ for (const line of LEX.split('\n')) {
   FQ.set(c, +f || 0)
 }
 // Эх сурвалжид буруу эрэмбэлэгдсэн цөөн сул үг
-const OVERRIDE = { од: 'ᠣᠳᠤᠨ', одны: 'ᠣᠳᠤᠨ ᠤ', одтой: 'ᠣᠳᠤᠲᠠᠢ', яриад: 'ᠶᠠᠷᠢᠭᠠᠳ', шоронд: 'ᠱᠣᠷᠤᠩ ᠳᠤ', амийг: 'ᠠᠮᠢ ᠶᠢ', үеэ: 'ᠦᠶ᠎ᠡ ᠪᠡᠨ', оюутолгой: 'ᠣᠶᠤᠲᠣᠯᠣᠭᠠᠢ', дараа: 'ᠳᠠᠷᠠᠭ᠎ᠠ', уу: 'ᠤᠤ', үү: 'ᠦᠦ', юу: 'ᠶᠠᠭᠤ', хүрлээ: 'ᠬᠦᠷᠦᠯᠡᠭᠡ', тулгуур: 'ᠲᠤᠯᠭᠠᠭᠤᠷᠢ', англи: 'ᠠᠩᠭᠯᠢ',
+// Ярианд түгээмэл зээлдсэн үг, орос нэр: толинд байхгүй ч зөв бичлэг нь тогтсон
+export const LOANS = new Set('самовар балалайка манжет рояль скрипка контрабас тромбон гардероб диван табурет шифоньер холодильник пылесос утюг миксер блендер термос тарелка бокал графин рюкзак портфель сумка шарф галстук жакет плащ комбинезон свитер джинс вафли зефир горчица помидор баклажан петрушка укроп скутер вертолёт паром катер прицеп генератор глушитель бампер капот багажник зоопарк снүүкер шантааж манкурт алмаз шланз'.split(' '))
+export const LOAN_NAMES = new Set('Настя Петя Света Дарья Полина Олег София Софья Даша Вова Оля Татьяна Мария Алина Игорь Кирилл Римма Эльза Ваня Миша Коля Кристина Тихон Руслан Макар Захар Тимофей Валерьевна Семёнов Семенов Першин Володя Серёжа Женя Лёша Дима Юра Толя Гриша Паша'.split(' '))
+const NAME_YA = new Set([...LOAN_NAMES].filter((w) => /я$/.test(w)).map((w) => w.toLowerCase()))
+const hasLoan = (w) => { for (let n = w.length - 1; n >= 4 && n >= w.length - 5; n--) if (LOANS.has(w.slice(0, n))) return true; return LOANS.has(w) }
+const OVERRIDE = { настя: 'ᠨᠠᠰᠲᠢᠶ᠎ᠠ', од: 'ᠣᠳᠤᠨ', одны: 'ᠣᠳᠤᠨ ᠤ', одтой: 'ᠣᠳᠤᠲᠠᠢ', яриад: 'ᠶᠠᠷᠢᠭᠠᠳ', шоронд: 'ᠱᠣᠷᠤᠩ ᠳᠤ', амийг: 'ᠠᠮᠢ ᠶᠢ', үеэ: 'ᠦᠶ᠎ᠡ ᠪᠡᠨ', оюутолгой: 'ᠣᠶᠤᠲᠣᠯᠣᠭᠠᠢ', дараа: 'ᠳᠠᠷᠠᠭ᠎ᠠ', уу: 'ᠤᠤ', үү: 'ᠦᠦ', юу: 'ᠶᠠᠭᠤ', хүрлээ: 'ᠬᠦᠷᠦᠯᠡᠭᠡ', тулгуур: 'ᠲᠤᠯᠭᠠᠭᠤᠷᠢ', англи: 'ᠠᠩᠭᠯᠢ',
   тус: 'ᠲᠤᠰ', эм: 'ᠡᠮ', ав: 'ᠠᠪ', бич: 'ᠪᠢᠴᠢ', юань: 'ᠶᠤᠸᠠᠨ', тэрбээр: 'ᠲᠡᠷᠡ ᠪᠡᠷ', энэхүү: 'ᠡᠨᠡ ᠬᠦ', хуульд: 'ᠬᠠᠤᠯᠢ ᠳᠤ', хуралд: 'ᠬᠤᠷᠠᠯ ᠳᠤ', зээлд: 'ᠵᠡᠭᠡᠯᠢ ᠳᠦ', санд: 'ᠰᠠᠩ ᠳᠤ', багт: 'ᠪᠠᠭ ᠲᠤ',
   гарт: 'ᠭᠠᠷ ᠲᠤ', тушаалд: 'ᠲᠤᠰᠢᠶᠠᠯ ᠳᠤ', цагаар: 'ᠴᠠᠭ ᠢᠶᠠᠷ', дүрмийн: 'ᠳᠦᠷᠢᠮ ᠦᠨ', эмэгтэйчүүдийн: 'ᠡᠮᠡᠭᠲᠡᠢᠴᠦᠳ ᠦᠨ', ялангуяа: 'ᠢᠯᠠᠩᠭᠤᠶ᠎ᠠ', өгнө: 'ᠥᠭᠦᠨ᠎ᠡ', өнөө: 'ᠥᠨᠥᠭᠡ', хэдий: 'ᠬᠡᠳᠦᠢ', асан: 'ᠠᠭᠰᠠᠨ',
   өөрт: 'ᠥᠪᠡᠷ ᠲᠦ', өөртөө: 'ᠥᠪᠡᠷ ᠲᠡᠭᠡᠨ', алдарт: 'ᠠᠯᠳᠠᠷᠲᠤ', нэрт: 'ᠨᠡᠷᠡᠲᠦ', нарын: 'ᠨᠠᠷ ᠤᠨ' }
@@ -1235,8 +1240,9 @@ function capNames(text, caps) {
   })
   return out + text.slice(at)
 }
+const LOAN_CAP = new RegExp(`^(?:${[...LOAN_NAMES].map((w) => w.toLowerCase()).join('|')})(?:[ыи]?й?[нг]|г?ийн|т|д|т[аэо]й|аас|ээс|оос|аар|ээр|оор)?$`)
 function capResult(r, caps) {
-  r.text = capNames(r.text, caps)
+  r.text = capNames(r.text, caps).replace(/(?<![А-Яа-яӨөҮүЁё])[а-яөүё]{4,}/g, (w) => { const m = LOAN_CAP.exec(w); return m ? w[0].toUpperCase() + w.slice(1) : w })
   const low = r.text.toLowerCase()
   let at = 0
   r.words = r.words.map((w) => {
@@ -1346,6 +1352,9 @@ function fromRaw(text, opts = {}) {
     const after = text.slice(mt.index + mt[0].length)
     const pick = (c, why) => { if (why && r.to !== c) r = { ...r, to: c, source: 'rule', alternatives: [r.to, ...r.alternatives.filter((x) => x !== c)] } }
     const mk = mkey(mt[0])
+    const ya = /^(.+я)(ийг|ийн|а?ас|а?ар)$/.exec(r.to) // Настягийн, Настягаас
+    if (ya && NAME_YA.has(ya[1])) pick(ya[1] + 'г' + (ya[2] === 'ийг' ? '' : ya[2] === 'ийн' ? 'ийн' : 'аа' + ya[2].at(-1)), true)
+    if (r.source === 'rule' && !hasLoan(r.to)) pick(r.alternatives.find(hasLoan), r.alternatives.some(hasLoan)) // бокалаа (боклаа биш)
     // Хүний нэр: Эрдэнэсүрэнгийн, Сүхрагчаагийн, Должинмаагаас
     if (/.{3}сүр(н|эн)ий(г|н)$/.test(r.to)) pick(r.to.replace(/сүрэ?н(ий[гн])$/, 'сүрэнг$1'), true)
     else if (/.{2}(рагчаа|[нвлгд]маа)(ний|ны)н?$/.test(r.to)) pick(r.to.replace(/(ний|ны)н?$/, 'гийн'), true)
@@ -1385,6 +1394,7 @@ function fromRaw(text, opts = {}) {
     // ᠤᠷᠢᠳᠠ: урьд нь, урьд өмнө ↔ урд
     if (mk === 'ᠤᠷᠢᠳᠠ') pick('урьд', /^\s*(ᠨᠢ|ᠡᠮᠦᠨ|ᠥᠮᠦᠨ|ᠰᠥᠨᠢ|ᠡᠳᠦᠷ|ᠥᠳᠦᠷ|ᠣᠷᠣᠢ)/.test(after))
     // ᠤᠷᠤᠭᠤ: өмнөх үгийн эгшиг, сүүлийн р-ээр руу/рүү/луу/лүү
+    if (/^ᠤᠷᠤᠭᠤ[\u202F ]ᠪ[ᠠᠡ]ᠨ$/.test(mk) && pw) pick((/р$/.test(pw) ? 'л' : 'р') + (cyrFront(pw) ? 'үүгээ' : 'уугаа'), true)
     if (mk === 'ᠤᠷᠤᠭᠤ' && pw) pick((/р$/.test(pw) ? 'л' : 'р') + (cyrFront(pw) ? 'үү' : 'уу'), true)
     // ᠪᠤᠢ: "хийж буй" ↔ "асуудал бий"
     if (mk === 'ᠪᠤᠢ' && r.to !== 'вэ' && r.to !== 'бэ') pick((/.[жч]$/.test(pw) || (pw === 'хүрээлэн' && /^\s/.test(after)) || (/.{2}([аэоө]?[дт]|.[аэоө]н)$/.test(pw) && !/^(надад|танд|чамд|түүнд|бидэнд|тэдэнд|манайд|танайд)$/.test(pw) && /^\s[\u1820-\u1842]/.test(after) && !/^\s*(ᠭᠡ|ᠴᠤ|ᠴᠦ|ᠤᠤ|ᠦᠦ|ᠶᠤᠮ|ᠪᠠᠢ)/.test(after))) && !/^\s*ᠪᠣᠯ/.test(after) ? 'буй' : 'бий', true)
@@ -1401,8 +1411,45 @@ function fromRaw(text, opts = {}) {
 }
 
 const CAPS = new Set(CAPS_TXT.split('\n'))
+// Буцаасан үгийн код эх бичигтэйгээ таарахгүй бол яг таарах үгийг авна: барс (бар биш), алмазын (алмажын биш)
+const PK_FIXED = new Set('амыг ярианд тарианд шуудайны шороонд даа дээ доо дөө буй бий дараа дарга өөрийгөө сарын руу рүү луу лүү руугаа рүүгээ луугаа лүүгээ уу үү юу юү'.split(' '))
+const PK_SWAP = { о: 'у', у: 'о', ө: 'ү', ү: 'ө', ж: 'з', з: 'ж', ч: 'ц', ц: 'ч' }
+const pkCache = new Map()
+function pkWord(to, piece, alts, freq) {
+  const f0 = freq(to), same = (w) => toMongolScript(w) === piece
+  if (same(to)) return null
+  const c = new Set(alts), sw = [...to].flatMap((ch, i) => PK_SWAP[ch] ? [i] : []).slice(0, 7)
+  for (let m = 1; m < 1 << sw.length; m++) { const w = [...to]; sw.forEach((i, k) => { if (m >> k & 1) w[i] = PK_SWAP[w[i]] }); c.add(w.join('')) }
+  let best = null, bf = -1
+  for (const w of c) {
+    const f = freq(w)
+    if (w === to || !/^[а-яөү]{3,}$/.test(w) || (f0 ? f < Math.max(2, f0 * 0.02) : f <= 0 && !(w[0] === to[0] && w.replace(/ж/g, 'з') === to.replace(/ж/g, 'з'))) || f <= bf || /^(гариг|төвш)/.test(w) || !same(w)) continue
+    best = w; bf = f
+  }
+  return best
+}
+function pkExact(r, freq) {
+  let at = 0, txt = ''
+  r.words = r.words.map((w) => {
+    const i = r.text.indexOf(w.to, at)
+    if (i < 0) return w
+    const low = w.to.toLowerCase(), key = low + ' ' + w.word
+    let x = null
+    if (/^[а-яөү]{3,}$/.test(low) && !PK_FIXED.has(low)) {
+      x = pkCache.get(key)
+      if (x === undefined) { if (pkCache.size > 20000) pkCache.clear(); pkCache.set(key, x = pkWord(low, w.word, (w.alternatives ?? []).map((a) => a.toLowerCase()), freq)) }
+    }
+    const to = x ? (w.to[0] !== low[0] ? x[0].toUpperCase() + x.slice(1) : x) : w.to
+    txt += r.text.slice(at, i) + to
+    at = i + w.to.length
+    return x ? { ...w, to, alternatives: [w.to, ...(w.alternatives ?? []).filter((a) => a.toLowerCase() !== x)] } : w
+  })
+  r.text = txt + r.text.slice(at)
+}
 export function fromMongolScript(text, opts = {}) {
-  const r = capResult(fromRaw(text, { ...opts, details: true }), CAPS)
+  const raw = fromRaw(text, { ...opts, details: true })
+  pkExact(raw, opts.freq ?? defaultFreq())
+  const r = capResult(raw, CAPS)
   return opts.details ? r : r.text
 }
 let DF = null
@@ -1410,4 +1457,8 @@ const defaultFreq = () => DF ??= ((m) => (w) => m.get(w) ?? 0)(new Map(FREQ_TXT.
 export default { toMongolScript, fromMongolScript }
 // Тест/хэмжилтэд зориулсан дотоод хэсэг
 export const _hyphNames = (s) => s.replace(HYPH_NAME, (x) => x.split(' ').map((w) => w[0].toUpperCase() + w.slice(1)).join('-'))
+for (const w of [...LOANS, ...LOAN_NAMES]) {
+  const c = w.toLowerCase(), m = /^(.+?)ь?я$/.exec(c)
+  if (!C2M.has(c)) C2M.set(c, [m && !/[аоуэиөүеёюя]$/.test(m[1]) ? toMongolScript(m[1]) + 'ᠢᠶ᠎ᠠ' : toMongolScript(c)])
+}
 export const _internal = { capResult, NAME_WORD, similarRev, REVW, skel, warmUp, reset: () => { SIM = simJob = LM = null; simRevCache.clear() },  trainPairs, C2M, FQ, analyze, harmonize: (m) => harmonize(m), mkey, bare }

@@ -1,4 +1,5 @@
 // Монгол бичгийн хөрвүүлэгчийн тест: node test/mongol-bichig.mjs [мэдээний өгүүлбэрийн файл]
+import { fromMongolScript as spellFrom, toMongolScript as spellTo } from '../spell.js'
 import fs from 'node:fs'
 import LEX from '../data/mongol-lexicon.js'
 import { toMongolScript, fromMongolScript } from '../spell.js'
@@ -112,6 +113,15 @@ if (newsFile && fs.existsSync(newsFile)) {
   }
   report('Мэдээний өгүүлбэр буцааж хөрвүүлэх (үг)', ok, n, 94, [...bad].sort((x, y) => y[1] - x[1]).map(([k, v]) => k + ' ×' + v))
   console.log(`   үгийн тоо таарсан өгүүлбэр ${sent}/${lines.length}, бүрэн зөв ${exact}`)
+}
+
+// Зээлдсэн үг, нэр нөхцөлтэйгээ эргэж ирнэ; mongol-bichig багц ч мөн адил
+{
+  const pkg = await import('../packages/mongol-bichig/index.js')
+  const L = ['Би свитерээ өмсөв', 'Тэр багажниктаа хийв', 'Би термостой цай авлаа', 'Тэр зоопаркаас гарав', 'Бид хот руугаа явлаа', 'Тэр Настягийн ном', 'Энэ алмазын үнэ', 'Тэр шилэн бокалаа өргөв']
+  const bad = []
+  for (const [n, f, t] of [['spell', spellFrom, spellTo], ['багц', pkg.fromMongolScript, pkg.toMongolScript]]) for (const s of L) { const b = f(t(s)); if (b !== s) bad.push(n + ': ' + s + ' → ' + b) }
+  report('Зээлдсэн үг нөхцөлтэйгээ', L.length * 2 - bad.length, L.length * 2, 100, bad)
 }
 
 // 5. Холимог текст, хязгаарын тохиолдол

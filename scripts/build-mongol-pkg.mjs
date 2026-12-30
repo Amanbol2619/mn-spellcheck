@@ -18,8 +18,45 @@ const index = src
   .replace('  const freq = opts.freq\n', '  const freq = opts.freq ?? defaultFreq()\n')
   .replace('export function fromMongolScript(', 'function fromRaw(')
   .replace('export default {', `const CAPS = new Set(CAPS_TXT.split('\\n'))
+// Буцаасан үгийн код эх бичигтэйгээ таарахгүй бол яг таарах үгийг авна: барс (бар биш), алмазын (алмажын биш)
+const PK_FIXED = new Set('амыг ярианд тарианд шуудайны шороонд даа дээ доо дөө буй бий дараа дарга өөрийгөө сарын руу рүү луу лүү руугаа рүүгээ луугаа лүүгээ уу үү юу юү'.split(' '))
+const PK_SWAP = { о: 'у', у: 'о', ө: 'ү', ү: 'ө', ж: 'з', з: 'ж', ч: 'ц', ц: 'ч' }
+const pkCache = new Map()
+function pkWord(to, piece, alts, freq) {
+  const f0 = freq(to), same = (w) => toMongolScript(w) === piece
+  if (same(to)) return null
+  const c = new Set(alts), sw = [...to].flatMap((ch, i) => PK_SWAP[ch] ? [i] : []).slice(0, 7)
+  for (let m = 1; m < 1 << sw.length; m++) { const w = [...to]; sw.forEach((i, k) => { if (m >> k & 1) w[i] = PK_SWAP[w[i]] }); c.add(w.join('')) }
+  let best = null, bf = -1
+  for (const w of c) {
+    const f = freq(w)
+    if (w === to || !/^[а-яөү]{3,}$/.test(w) || (f0 ? f < Math.max(2, f0 * 0.02) : f <= 0 && !(w[0] === to[0] && w.replace(/ж/g, 'з') === to.replace(/ж/g, 'з'))) || f <= bf || /^(гариг|төвш)/.test(w) || !same(w)) continue
+    best = w; bf = f
+  }
+  return best
+}
+function pkExact(r, freq) {
+  let at = 0, txt = ''
+  r.words = r.words.map((w) => {
+    const i = r.text.indexOf(w.to, at)
+    if (i < 0) return w
+    const low = w.to.toLowerCase(), key = low + ' ' + w.word
+    let x = null
+    if (/^[а-яөү]{3,}$/.test(low) && !PK_FIXED.has(low)) {
+      x = pkCache.get(key)
+      if (x === undefined) { if (pkCache.size > 20000) pkCache.clear(); pkCache.set(key, x = pkWord(low, w.word, (w.alternatives ?? []).map((a) => a.toLowerCase()), freq)) }
+    }
+    const to = x ? (w.to[0] !== low[0] ? x[0].toUpperCase() + x.slice(1) : x) : w.to
+    txt += r.text.slice(at, i) + to
+    at = i + w.to.length
+    return x ? { ...w, to, alternatives: [w.to, ...(w.alternatives ?? []).filter((a) => a.toLowerCase() !== x)] } : w
+  })
+  r.text = txt + r.text.slice(at)
+}
 export function fromMongolScript(text, opts = {}) {
-  const r = capResult(fromRaw(text, { ...opts, details: true }), CAPS)
+  const raw = fromRaw(text, { ...opts, details: true })
+  pkExact(raw, opts.freq ?? defaultFreq())
+  const r = capResult(raw, CAPS)
   return opts.details ? r : r.text
 }
 export default {`)

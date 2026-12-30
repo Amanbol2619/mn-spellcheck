@@ -1546,8 +1546,10 @@ function droppedVowelKnown(w) {
 
 // Ярианы -чих- (хөнөөчихөөд, хийчихсэн, идчихлээ): үйл үгийн үндэс толинд байвал зөв
 function chihKnown(w) {
-  const m = /^(.{2,})чи(х(аад|ээд|оод|өөд|сан|сэн|сон|сөн|лаа|лээ|лоо|лөө|на|нэ|но|нө|ъя|ье|вал|вэл|вол|вөл|ав|эв|ов|өв)|хаад|хээд|хоод|хөөд)$/.exec(w)
-  return m && spell(m[1] + 'х') ? 50 : undefined
+  const m = /^(.{2,})чи(х(аад|ээд|оод|өөд|сан|сэн|сон|сөн|лаа|лээ|лоо|лөө|на|нэ|но|нө|ъя|ье|вал|вэл|вол|вөл|ав|эв|ов|өв|аарай|ээрэй|оорой|өөрэй|даг|дэг|дог|дөг)|хаад|хээд|хоод|хөөд)$/.exec(w)
+  if (!m) return undefined
+  const v = /[аоуяё]/.test(m[1]) ? ['ах', 'ох', 'их'] : ['эх', 'өх', 'их']
+  return spell(m[1] + 'х') || (!/[аэоөуүи]$/.test(m[1]) && v.some((x) => spell(m[1] + x))) ? 50 : undefined // устгуулчихаад
 }
 
 // Үндэс нь түгээмэл хэрэглэгддэг бол зохицсон нөхцөлтэй хэлбэр нь ч зөв: муруй → муруйг, дэгдээхэй → дэгдээхэйн
@@ -1578,6 +1580,7 @@ function stemKnown(w) {
 }
 // Дүрмээр зөв болох нь тодорхой хэлбэрүүд
 function ruleKnown(w) {
+  if (LOAN_RE.test(w)) return RULE_OK
   // үг + -ууд: хэлүүдийн, хөрсүүдээс (хаадууд биш)
   const pl = /^(.{2,}[бвгжзклмнпрстфхцчш])((?:ууд|үүд).*)$/.exec(w)
   if (pl && (FREQ.get(pl[1]) ?? 0) >= 200 && spell(pl[1]) && sufFits(pl[1], pl[2]) && !dropsVowel(pl[1], pl[2]) && !/(?:чин|сан|сэн|сон|сөн|даг|дэг|дог|дөг)$/.test(pl[1])) return RULE_OK
@@ -1611,6 +1614,45 @@ const NAME_B = 'амгалан|жавхлан|баатар|бат|баяр|би�
 const NAME2 = new RegExp('^(?:' + NAME_A + ')(' + NAME_B + ')(.*)$')
 const QW_LAT = /(^|[^a-z])(yu+|hen|khen|haa?na?|yamar|hedi?|heden|yaa[a-z]*|yag+aad|hez+ee|alin)(?![a-z])[^.!?]*$/i
 // Нийлмэл нэрийн о/ө, у/ү-г бүрэлдэхүүн үгээр нь таана: Munkhjavkhlan → Мөнхжавхлан
+// Зээлдсэн үг, орос нэр (mongol-bichig.js LOANS) нөхцөлтэйгээ: свитерээ, диван дээр, Настягийн
+const LOANW_SUF = '(?:ууд|үүд)?(?:[аэо]?нд(?:аа|ээ|оо)?|[ыи]?й?[нг]|н?ы|г?ий[нг]|н?ий|т|д|[аэо]д|т[аэо]й|(?:аа|ээ|оо)[срд]?|(?:[ыи]й?г|т|д|[аэо]д|аас|ээс|оос|аар|ээр|оор|т[аэо]й)(?:аа|ээ|оо)|гүй|н[уү]?у?уд)?'
+const LOAN_RE = new RegExp(`^(?:${[...LOANS, ...LOAN_NAMES].map((w) => w.toLowerCase().replace(/ь$/, '[ьи]?')).join('|')})${LOANW_SUF}$`)
+const LOAN_LAT = new Map()
+{
+  const M = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', ө: 'u', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ү: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya' }
+  for (const w of [...LOANS, ...LOAN_NAMES]) {
+    const key = [...w.toLowerCase()].map((c) => M[c]).join('')
+    for (const k of [key, [...w.toLowerCase()].map((c) => (c === 'ь' ? 'i' : M[c])).join('')]) if (!LOAN_LAT.has(k)) LOAN_LAT.set(k, w)
+  }
+  LOAN_LAT.set('jins', 'джинс')
+}
+function latLoanWord(word) {
+  const lw = word.toLowerCase(), cut = lw.replace(/x/g, 'h').replace(/(?<=[^aeiouy])ye/g, 'e')
+  const m = /^(.+?)(iin|in|yn|ii|ig|yg|iig|d|t|g|n|tai|toi|tei|aas|oos|ees|aar|oor|eer|aa|ee|oo|gui|uud|uudiin|giin|giig)?$/
+  for (let n = cut.length; n >= 4; n--) {
+    const w = LOAN_LAT.get(cut.slice(0, n)), suf = cut.slice(n)
+    if (!w || (suf && !m.exec('x' + suf)?.[2]) || (LOAN_NAMES.has(w) && word[0] === lw[0])) continue
+    return !suf ? w : addLatSuf(w, suf)
+  }
+  return null
+}
+// Орос овог: Timofeev → Тимофеев, Petrovnag → Петровнаг
+const RU_NAME = /^([A-Z][a-z]{1,}(?:[oe]va?|[oe]vich|[oe]vna|[iy]nskii?y?|ovskii?y?|enko))(iin|in|yn|ig|yg|iig|d|t|g|n|tai|toi|tei|aas|oos|ees|aar|oor|eer)?$/
+function latRuName(word) {
+  const m = RU_NAME.exec(word)
+  if (!m || m[1].length < 5 || isEnglish(word.toLowerCase()) || isEnglish(m[1].toLowerCase())) return null
+  let st = latLiteral(m[1])
+  if (!st || /[a-z]/i.test(st)) return null
+  st = st.replace(/э/g, 'е').replace(/ск(?:ы|ий|и|иы)$/, 'ский')
+  if (!m[2]) return st
+  return addLatSuf(st, m[2])
+}
+function addLatSuf(st, sfx) {
+  if (/ь$/.test(st) && /^[aeo]{2}/.test(sfx)) st = st.replace(/ь$/, 'и') // портфелиоо
+  const back = /[аоуяыё][^аоуяыэеөүиё]*$/.test(st) || /в$/.test(st)
+  const suf = /^(?:iin|in|yn|giin)$/.test(sfx) ? (/[аяоеи]$/.test(st) ? 'гийн' : /ий$/.test(st) ? 'н' : back ? 'ын' : 'ийн') : /^(?:ig|yg|iig|giig)$/.test(sfx) ? (/[аояеи]$/.test(st) ? 'г' : back ? 'ыг' : 'ийг') : sfx === 'gui' ? 'гүй' : /^uud/.test(sfx) ? (back ? 'ууд' : 'үүд') + (sfx === 'uudiin' ? (back ? 'ын' : 'ийн') : '') : latLiteral(sfx)
+  return st + suf
+}
 function latName(word) {
   const l = latLiteral(word)?.toLowerCase()
   if (!l || (l.match(/[оуү]/g) ?? []).length > 5) return null
@@ -2040,6 +2082,7 @@ export function check(text, ignore = [], opts = {}) {
         }
       }
       // Sarantsetseg → Саранцэцэг: нийлмэл нэрийг ойролцоо өөр нэрээр (Наранцэцэг) солихгүй
+      if (opts.latin === 'force') { const ru = latLoanWord(word) ?? (r ? null : latRuName(word)); if (ru) r = { words: [ru], freq: 5000 } }
       if (!r && /^[A-ZÖÜ][a-zöü]{6,}$/.test(word)) {
         const nw = latName(word)
         if (nw) r = { words: [nw], freq: 100 }
@@ -2389,11 +2432,21 @@ export function check(text, ignore = [], opts = {}) {
 // Англи үг, нэр, товчлол хэвээр үлдэнэ. Хөрвүүлэх үг олдохгүй бол текстийг өөрчлөхгүй
 // opts.auto: true бол текстийн ихэнх нь латин монгол биш үед (англи текст) хөндөхгүй.
 // opts.details: true бол { text, words: [{ start, end, word, to, alternatives }] } буцаана
+// Хатуу гийгүүлэгчээр төгссөн эр үг -ын, -ыг авна: алмазын, банкуудын (алмазийн биш)
+const genFix = (w) => {
+  const m = /^(.*[аоуя][^эөүеёюий]*[бвдзлмнпрстфх])(ийн|ийг)(х|хаа|хан|хныг|хаас|хад)?$/i.exec(w)
+  const g = /^(.{2,})(ийн|ийг)$/i.exec(w), low = w.toLowerCase(), f = (x) => FREQ.get(x) ?? 0
+  if (g && f(low) < 10 && f(g[1].toLowerCase() + (g[2] === 'ийн' ? 'ын' : 'ыг')) >= 10) return g[1] + (g[2] === 'ийн' ? 'ын' : 'ыг') // мастерын
+  if (/^.{2,}[бвгзклмнпрстхдфцчш]ууд(ийн|ийг)$/i.test(w)) return w.replace(/ий(?=[нг]$)/, 'ы')
+  if (!m || f(low) >= 10) return w
+  const st = m[1].toLowerCase(), k = (x) => (FREQ.get(x) ?? 0) + (spell(x) || spell(up1(x)) ? 1 : 0)
+  return k(st) > 0 && !k(st + 'ь') && k(st) >= k(st + 'и') ? m[1] + (m[2] === 'ийн' ? 'ын' : 'ыг') + (m[3] ?? '') : w
+}
 export function toCyrillic(text, opts = {}) {
   text = String(text).replace(/\u00AD/g, '')
   const conv = check(text, [], { latin: opts.auto ? 'auto' : 'force' })
     .filter((i) => i.type === 'latin' && i.message.startsWith('Латинаар') && i.suggestions[0])
-    .map((i) => ({ ...i, suggestions: [i.suggestions[0].replace(/(?<![А-Яа-яӨөҮүЁё-])[а-яөүё]{6,}/g, (w) => (_ms.NAME_WORD.test(w) && !spell(w) ? up1(w) : w)), ...i.suggestions.slice(1)] })) // bolorsaihan → Болорсайхан
+    .map((i) => ({ ...i, suggestions: [genFix(i.suggestions[0]).replace(/(?<![А-Яа-яӨөҮүЁё-])[а-яөүё]{6,}/g, (w) => (_ms.NAME_WORD.test(w) && !spell(w) ? up1(w) : w)), ...i.suggestions.slice(1)] })) // bolorsaihan → Болорсайхан
   let out = text
   for (const i of [...conv].sort((a, b) => b.start - a.start)) out = out.slice(0, i.start) + i.suggestions[0] + out.slice(i.end)
   if (!opts.details) return out
@@ -2403,7 +2456,7 @@ export function toCyrillic(text, opts = {}) {
 export { suggest, spell, wdist }
 
 // Монгол бичиг ↔ кирилл. Буцаах чиглэлд үгийн давтамжаар зөв хэлбэрийг сонгоно (газрын/газарын)
-import { toMongolScript as _toMS, fromMongolScript as _fromMS, _hyphNames, _internal as _ms } from './mongol-bichig.js'
+import { toMongolScript as _toMS, fromMongolScript as _fromMS, _hyphNames, LOANS, LOAN_NAMES, _internal as _ms } from './mongol-bichig.js'
 // Өгүүлбэрийн эхэнд ч нэрийг (Дональд, Мадуро) нэрээр нь буулгана
 export function toMongolScript(text, opts = {}) { return _toMS(text, { isName: (w) => loadCaps().has(w) && !spell(w), ...opts }) }
 // Хүн, газрын нэрийг толь (Hunspell) дээр том үсгээр байвал том үсгээр бичнэ: улаанбаатар → Улаанбаатар
@@ -2510,7 +2563,7 @@ function msRepair(piece, to, rule) {
 }
 // Монгол бичгээр яг ижил бичигддэг үгсийг (ᠣᠳᠣ: од/одоо) хөрш үгсээр нь сонгоно
 const PG_S = 1, PG_SX = 2
-const MS_FIXED = new Set('амыг ярианд тарианд шуудайны шороонд руу рүү луу лүү уу үү юу юү вэ бэ буй бий даа дээ доо дөө шүү ч дараа дарга өөрийгөө сарын'.split(' '))
+const MS_FIXED = new Set('амыг ярианд тарианд шуудайны шороонд руу рүү луу лүү руугаа рүүгээ луугаа лүүгээ уу үү юу юү вэ бэ буй бий даа дээ доо дөө шүү ч дараа дарга өөрийгөө сарын'.split(' '))
 // ᠤᠷᠤᠯᠳᠤᠬᠤ (уралдах), ᠣᠷᠤᠯᠳᠤᠬᠤ (оролдох): адил дүрстэй ч код нь ялгаатай бол яг таарах үгийг авна
 const msExCache = new Map()
 function msExactWord(to, piece, alts) {
