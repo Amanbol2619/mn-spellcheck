@@ -43,10 +43,11 @@ const st = new Map(), all = new Set() // үндэс → төрөл
 const LOANISH = new Set(['харь үсэг', 'р-ээр эхэлсэн', 'эр эм эгшиг холилдсон', 'эхний давхар гийгүүлэгч', 'эгшгийн дараалал', 'гийгүүлэгчийн бөөгнөрөл', 'төгсгөлийн эгшиггүй гийгүүлэгч'])
 // Далд н: заавал авдаг, огт авдаггүй түгээмэл үгс
 const HIDN = new Set('хуудас гудамж данс амь ус мод мөнгө морь шүд нүд хоног цас мөс дэвсгэр хувцас'.split(' ').filter((w) => !['хоног', 'дэвсгэр'].includes(w))), NOHID = new Set('нэр төгрөг ном хууль гэр улс зөвлөгөө үнэ'.split(' '))
-const FL = new Map(), flags = (w) => { let x = FL.get(w); if (!x) FL.set(w, x = flags1(w)); return x }
+// ж, ч, ш-ийн араас -ин- (зуушинд), уу, үү-гийн араас -н- (чинжүүнд) залгадаг эсэхийг лавлаж мэднэ; боломжинд, сурагчинд биш
+const FL = new Map(), flags = (w) => { let x = FL.get(w); if (!x) FL.set(w, x = { ...flags1(w), ch: !/[жчш]$/.test(w) || REF.spell(w + 'инд'), uu: !/(?:уу|үү)$/.test(w) || REF.spell(w + 'нд') }); return x }
 const flags1 = (w) => {
   const f = flags0(w), L = info(w), s = seen
-  if (L) { const y = /[аоуяёы]/.test(w); const H = harmony(w), ev = (k) => { const x = k === 'с' ? s(w + 'н' + H + H + 'с') : s(w + 'нд') + s(w + H + 'нд'), o = k === 'с' ? s(w + H + H + 'с') + s(dropFleeting(w) + H + H + 'с') : s(w + 'д') + s(w + 'т') + s(w + H + 'д'); return x >= 3 && x > o / 3 }, e = f.n && s(w + (y ? 'ны' : 'ний')) >= 3; return { n: L.n || (e ? f.n : false), d: !!L.d || (!!e && ev('нд')), a: !!L.a || (!!e && ev('с')), g: L.g || (f.g && s(w + 'гийн') >= 3), pl: f.pl } }
+  if (L) { const y = /[аоуяёы]/.test(w); const H = harmony(w), ev = (k) => { const x = k === 'с' ? s(w + 'н' + H + H + 'с') : s(w + 'нд') + s(w + H + 'нд'), o = k === 'с' ? s(w + H + H + 'с') + s(dropFleeting(w) + H + H + 'с') : s(w + 'д') + s(w + 'т') + s(w + H + 'д'); return x >= 3 && x > o / 3 }, e = f.n && !/й$/.test(w) && s(w + (y ? 'ны' : 'ний')) >= 3; return { n: L.n || (e ? f.n : false), d: !!L.d || (!!e && ev('нд')), a: !!L.a || (!!e && ev('с')), g: L.g || (f.g && s(w + 'гийн') >= 3), pl: f.pl } }
   return HIDN.has(w) ? { ...f, n: 2 } : NOHID.has(w) ? { ...f, n: false } : f }
 const flags0 = (w) => {
   const y = /[аоуяёы]/.test(w), h = harmony(w)

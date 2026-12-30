@@ -96,7 +96,7 @@ export function cases(w, opt = {}) {
   light = opt.light ?? ol
   try { return cases0(w, opt) } finally { keep = old; light = ol }
 }
-function cases0(w, { n = false, g = false, d = n, a = n, seen } = {}) {
+function cases0(w, { n = false, g = false, d = n, a = n, seen, ch = !/[аэоөй]гч$/.test(w), uu = true } = {}) {
   const h = nounHarmony(w), o = [], put = (...x) => o.push(...x), y = back(h)
   const self = (f) => { // хамаатуулах
     if (/(ын|ийн|ы|ий|йн)$/.test(f)) return f.replace(/(ы|ий)$/, '$1н') + 'х' + h + h
@@ -121,10 +121,11 @@ function cases0(w, { n = false, g = false, d = n, a = n, seen } = {}) {
   for (const x of ac) put(x, /[ыи]й?г$/.test(x) ? x.slice(0, -1) + (y ? '' : '') + 'г' + h + h : x + h + h)
   const ds = dat(w, h, seen)
   if (d && !/н$/.test(w)) ds.push((/ь$/.test(w) ? w.slice(0, -1) + 'и' : /[аэоөиуүйяеё]$/.test(w) ? w : dropFleeting(w) + h) + 'нд')
-  if (/[аэоө]д$/.test(ds.at(-1)) || /[дтзсцхжчш]$/.test(w)) put(w + 'д' + h + h, w + 'т' + h + h)
-  for (const x of ds) put(x, x + h + h, x + h + 'х', x.replace(/[дт]$/, '') + (/т$/.test(x) ? 'т' : 'д') + (h === 'э' ? 'эх' : h + 'х'))
-  if (/[жчш]$/.test(w)) put(w + 'инд', w + 'ин') // зуушинд, бүрхэвчинд
-  if (/уу$|үү$/.test(w)) put(w + 'нд', w + 'н' + (y ? 'ы' : 'ий'), w + 'н') // чинжүүнд, нуруун
+  if (/[аэоө]д$/.test(ds.at(-1)) || /[дтзсцхжчш]$/.test(w)) put(w + 'д' + h + h, w + 'д' + h + 'х', /с$/.test(w) && w + 'т' + h + h) // явахдаа, багшдаа; явахтаа биш
+  for (const x of ds) if (/[^аэоө][аэоө]д$/.test(x) && x.length === w.length + 2) put(x) // хотод → хотдоо; хотодоо биш
+  else put(x, x + h + h, x + h + 'х', x.replace(/[дт]$/, '') + (/т$/.test(x) ? 'т' : 'д') + (h === 'э' ? 'эх' : h + 'х'))
+  if (ch && /[жчш]$/.test(w)) put(w + 'инд', w + 'ин') // зуушинд, бүрхэвчинд
+  if (uu && /уу$|үү$/.test(w)) put(w + 'нд', w + 'н' + (y ? 'ы' : 'ий'), w + 'н') // чинжүүнд, нуруун
   const ab = hid && only ? [] : [addV(w, 'AAс', h)]
   if (a && !/н$/.test(w)) ab.push((/ь$/.test(w) ? w.slice(0, -1) + 'и' : dropVowelFor(w)) + A('нAAс', h))
   if (g && /н$/.test(w)) ab.push(w + A('гAAс', h))
