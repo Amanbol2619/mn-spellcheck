@@ -1258,6 +1258,8 @@ function suggest(word, fast = false) {
   }
   // й-г и-гээр бичсэн: баи → бай, хии → хий
   if (/[аэоөуүи]и(?![а-яөү]{3})/.test(lower)) { const v = lower.replace(/([аэоөуүи])и/g, '$1й'); if (v !== lower && (FREQ.get(v) ?? 0) >= 50) add(v, -1) }
+  // г-г х гэж бичсэн: аавых → аавыг, толгойх → толгойг, байгаах → байгааг
+  if (/(?:ы|[аэоөуүи]й|ий|аа|ээ|оо|өө)х$/.test(lower) && lower.length > 5) { const v = lower.slice(0, -1) + 'г'; if (spell(v)) add(v, -0.35) }
   const lf = loanFix(lower)
   if (lf) add(lf, -1)
   for (const v of confusionVariants(lower)) if (spell(v)) add(v)
@@ -1524,6 +1526,19 @@ function translitCands(lw) {
   rec(0, '', 1)
   return out
 }
+// Давтамжид зөвхөн үндэс нь байдаг харь үгийн хувилал: pedagoguud → педагогууд, psihologt → психологт
+const LAT_SUFS = new Map()
+for (const c of ['', 'ууд', 'үүд', 'нууд', 'нүүд']) for (const e of ['', 'ын', 'ийн', 'ыг', 'ийг', 'гийн', 'гийг', 'йн', 'йг', 'г', 'д', 'т', 'ад', 'эд', 'аас', 'ээс', 'оос', 'аар', 'ээр', 'оор', 'тай', 'тэй', 'той', 'гүй', 'руу', 'рүү', 'луу', 'лүү', 'аа', 'ээ', 'оо', 'чин', 'чид']) {
+  const k = [...(c + e)].map((x) => CYR2LAT[x]).join('')
+  if (k) for (const v of new Set([k, k.replace('ii', 'i'), k.replace('uu', 'vv'), /ы/.test(e) ? k.replace(/i(?=[ng]$)/, 'ii') : k])) LAT_SUFS.set(v, [...(LAT_SUFS.get(v) ?? []), c + e])
+}
+function latLoanForm(lw) {
+  for (let i = lw.length - 1; i >= 5; i--) {
+    const suf = LAT_SUFS.get(lw.slice(i))
+    if (suf) for (const [st] of [...translitCands(lw.slice(0, i))].filter(([w]) => LOAN.has(w)).sort((a, b) => b[1] - a[1])) for (const x of suf) if (loanWord(st + x) || (/^чи[нд]$/.test(x) && spell(st + x))) return st + x
+  }
+  return null
+}
 // → [кирилл саналууд] эсвэл null
 function translit(word) {
   const lw = word.toLowerCase()
@@ -1538,6 +1553,8 @@ function translit(word) {
     const c = [...translitCands(lw)].map(([w, f]) => [fixW(w), f]).map(([w, f]) => { const x = _ms.NAME_WORD.test(w) && !spell(w) ? up1(w) : form(w); return [x, x && x !== w && !CHAT_ABBR[w] ? f * 0.2 : f] }).filter(([w]) => w).sort((a, b) => b[1] - a[1])
     const words = [...new Set(c.map(([w]) => w))]
     // low: үсэгтэйгээ муу таарах уншилт (egch → өгч), хөрш үгээр сонгоход оруулахгүй
+    const ll = !c.length && lw.length > 5 ? latLoanForm(lw) : null
+    if (ll) res = { words: [ll], freq: 1, low: new Set() }
     if (c.length) res = { words: words.slice(0, 3), freq: c[0][1], low: new Set(c.filter(([w, f]) => f < 0.05 * (FREQ.get(w) ?? 0)).map(([w]) => w)) }
   }
   if (trCache.size > 50000) trCache.clear()
@@ -2469,7 +2486,7 @@ export function check(text, ignore = [], opts = {}) {
         // энхболдыг: "энхболдын" (жижиг үсгээр бичсэн нэрийн өөр хэлбэр) жинхэнэ үг биш
         const sugs = suggest(word, level()).filter((s) => s.toLowerCase() !== lower && spell(s))
         const own = FREQ.get(lower) ?? 0
-        const close = sugs.find((s) => !s.includes(' ') && (FREQ.get(s) ?? 0) >= own && (strictDist(lower, s) <= 0.6 || (strictDist(lower, s) <= 0.8 && FREQ.get(s) >= 1000 && FREQ.get(s) >= own * 100) || (OWN && own < 5 && FREQ.get(s) >= 100 && strictDist(lower, s) <= 1.3 && !loadCaps().has(lower)))) // олан: олон, Олан биш; вайдаг: байдаг, Вайдаг биш
+        const close = sugs.find((s) => !s.includes(' ') && (FREQ.get(s) ?? 0) >= own && (strictDist(lower, s) <= 0.6 || (strictDist(lower, s) <= 0.8 && FREQ.get(s) >= 1000 && FREQ.get(s) >= own * 100) || (OWN && own < 5 && FREQ.get(s) >= 10 && strictDist(lower, s) <= 1.3 && !loadCaps().has(lower)))) // олан: олон, Олан биш; вайдаг: байдаг, Вайдаг биш
         if (close) issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: [...sugs.slice(0, 3), cap] })
         else issues.push({ start, end, word, type: 'spelling', message: 'Оноосон нэрийг том үсгээр эхэлж бичнэ', suggestions: [cap] })
         continue
