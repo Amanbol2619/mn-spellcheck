@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import { dropFleeting, cases, withHarmony, nounForms, verbForms, badShape, harmony } from './rules.mjs'
 import { violations, broken } from './orthography.mjs'
 import { buildDawg } from './dawg.mjs'
+import { eachRow } from '../store.js'
 import LEX from '../data/mongol-lexicon.js'
 const [kk, wk, out, extra] = process.argv.slice(2) // extra: нэмэлт текст (зөвхөн үгийн тоо авна)
 const W = new Map() // үг → [жижиг үсгээр, том үсгээр, хуудас]
@@ -14,6 +15,9 @@ if (extra) for (const f of extra.split(',')) {
   for (const w of fs.readFileSync(f, 'utf8').match(/[А-Яа-яӨөҮүЁё]+/g) ?? []) { const l = w.toLowerCase(); if (!c.has(l)) c.set(l, [0, 0]); c.get(l)[w === l ? 0 : 1]++ }
   for (const [w, [a, b]] of c) { const x = W.get(w) ?? [0, 0, 0]; W.set(w, [x[0] + a, x[1] + b, x[2] + 1]) }
 }
+// Вэб текст (CC-100), Википедиагийн үгийн тоо: дээрх эхүүдэд гараагүй үгс
+const WEB = new Set()
+eachRow('freq', (w, c) => { if (c >= 2 && /^[а-яөүё]{3,}$/.test(w) && !W.has(w)) { W.set(w, [c, 0, 1]); WEB.add(w) } })
 const seen = (w) => W.get(w)?.[0] ?? 0
 // Монгол бичгийн галиг: үг тэнд байгаа эсэх, төгсгөлийн ᠩ (байшин ᠪᠠᠶᠢᠰᠢᠩ → байшингийн), ᠨ (хаан → хааны)
 const MB = new Map(LEX.split('\n').map((l) => { const [c, , ...m] = l.split('\t'); return [c, m] }))
@@ -92,6 +96,7 @@ const forms = (w, t) => (t === 'v' ? verbForms(w, { seen }) : t === 'x' ? [w] : 
 function keeps(w) {
   const d = dropFleeting(w)
   if (d === w) return false
+  if ((W.get(w)?.[1] ?? 0) > 20 && W.get(w)[1] > 3 * seen(w)) return true // §28: Улаанбаатараас
   const E = ['ын', 'ийн', 'ыг', 'ийг', 'аас', 'ээс', 'оос', 'өөс', 'аар', 'ээр', 'оор', 'өөр', 'ууд', 'үүд', 'ы', 'ий'], c = (b) => E.reduce((n, e) => n + seen(b + e), 0)
   const a = c(w), b = c(d)
   return a >= 2 && a > 2 * b
@@ -100,9 +105,10 @@ function keeps(w) {
 function kForms(w) {
   const run = (h) => withHarmony(h, () => nounForms(w, { ...flags(w), keep: true, seen }))
   if (!/[аоуяёы]/.test(w)) return nounForms(w, { ...flags(w), keep: true, seen })
-  const hs = [harmony(w) === 'э' ? 'а' : harmony(w), /[оё]/.test(w) ? 'о' : 'а', 'а', 'э'].filter((x, i, a) => a.indexOf(x) === i).map((h) => { const F = run(h); return [F, F.filter((f) => f !== w && seen(f)).reduce((n, f) => n + seen(f), 0)] })
+  const hs = [harmony(w) === 'э' ? 'а' : harmony(w), /[оё]/.test(w) ? 'о' : 'а', 'а', 'э'].filter((x, i, a) => a.indexOf(x) === i).map((h) => { const F = run(h); return [F, F.filter((f) => f !== w && seen(f)).reduce((n, f) => n + seen(f), 0), h] })
   const top = Math.max(...hs.map((x) => x[1]))
-  return hs.filter((x, i) => x[1] ? x[1] >= top / 8 : top === 0 && i === 0).flatMap((x) => x[0])
+  if (/[оё][^аэиоуөүяеёюы]*$/.test(w)) return hs.filter((x, i) => i === 0 || x[1] > 3 * hs[0][1]).flatMap((x) => x[0]) // стадион → стадионоос
+  return hs.filter((x, i) => x[1] ? x[1] >= top / 3 : top === 0 && i === 0).flatMap((x) => x[0])
 }
 // Дангаараа үг болдоггүй нөхцөл, орос үгийн тасархай
 const FRAG = new Set(('н д т г з ын ийн ны ний ы ий ыг ийг аас ээс оос өөс наас нээс ноос нөөс гаас гээс гоос гөөс аар ээр оор өөр гаар гээр тай тэй той ууд үүд уудын үүдийн уудыг үүдийг уудад үүдэд уудтай уудаас нууд нүүд гийн гын тын дын ынх иас иар иад гаад лэх лээн чуудын ' +
@@ -172,7 +178,7 @@ for (const w of 'авьяас бодитой жендэр авлига тойм 
 // Гараар нэмсэн үндсүүд
 for (const l of fs.readFileSync(new URL('./own-words.txt', import.meta.url), 'utf8').split(/\r?\n/)) {
   const [t, ...ws] = l.split(' ')
-  if (/^[knvx]$/.test(t)) for (const w of ws) if (w) { trust.add(w); put(w, t) }
+  if (/^[knvx]$/.test(t)) for (const w of ws) if (w) { FRAG.delete(w); trust.add(w); put(w, t) }
 }
 // Нэр үгээс үүссэн үйл үг: хувцаслах, хаягжих, программчлах. Хоёроос дээш хэлбэр нь тааралдсан бол
 let dn = 0
@@ -257,7 +263,7 @@ for (const [w, t] of list) {
   if (v.length && !trust.has(w) && !ok(w)) { note('үндэс §' + v[0].no, w); continue }
   st.set(w + '|' + t, [w, t])
   for (const f of forms(w, t)) {
-    if (all.has(f) || bad.has(f) || TEMDEG.includes(badShape(f))) continue
+    if (all.has(f) || bad.has(f) || (f !== w && FRAG.has(f)) || TEMDEG.includes(badShape(f))) continue
     const no = f === w ? null : t === 'k' ? (/([аэоөуү])\1\1|өй|[жчшщ]ы/.test(f) ? '5' : null) : broken(w, f)
     if (no) { bad.add(f); note('§' + no, f) } else all.add(f)
   }
@@ -274,6 +280,10 @@ fs.writeFileSync(out, [...st.values()].map((x) => x.join('\t')).sort().join('\n'
 const F = [...all].sort()
 fs.writeFileSync(out + '.forms', F.join('\n') + '\n')
 const G = buildDawg(F)
+// Давтамжийн санд байхгүй зөв хэлбэр (онгоцууд, компьютерийн): Википедиа, бусад текстийн тоогоор нь
+const FA = [...W].filter(([w, [a, b]]) => !WEB.has(w) && a >= 2 && a > b && all.has(w) && w.length > 2)
+const inF = new Set(); eachRow('freq', (w) => inF.add(w))
+fs.writeFileSync(out + '.freq', FA.filter(([w]) => !inF.has(w)).map(([w, [a]]) => w + '\t' + a).sort().join('\n'))
 fs.writeFileSync(out + '.dawg', Buffer.from(G.buffer))
 fs.writeFileSync(out + '.names.dawg', Buffer.from(buildDawg(names.filter((w) => /^[а-яөүё]+$/.test(w)).sort()).buffer))
 console.log('автомат', G.length, 'ирмэг', (G.byteLength / 1e6).toFixed(1), 'МБ')

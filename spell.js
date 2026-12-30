@@ -12,6 +12,9 @@ function loadTsv(name) {
 }
 // Толинд байгаа үгсийн давтамж (санал эрэмбэлэхэд)
 const FREQ = loadTsv('freq')
+// OWN_DICT=1: өөрийн толь (dict/), үгүй бол dictionary-mn
+const OWN = process.env.OWN_DICT ? await import('./dict/own.js') : null
+if (OWN) for (const [w, n] of OWN.freqAdd()) if (!FREQ.has(w)) FREQ.set(w, n)
 // Толинд байхгүй ч Википедиад 15+ удаа гарсан үгс (нэр, толинд орж амжаагүй хэлбэр)
 const KNOWN = loadTsv('known')
 // Вэб бичвэрт давтагддаг ч илт алдаатай хэлбэр: зөв гэж үзэхгүй
@@ -323,8 +326,6 @@ function contextAlt(w, p, n) {
   return best
 }
 
-// OWN_DICT=1: өөрийн толь (dict/), үгүй бол dictionary-mn
-const OWN = process.env.OWN_DICT ? await import('./dict/own.js') : null
 const dict = OWN ? null : (await import('dictionary-mn')).default
 const hs = OWN ?? (await (async () => {
   const f = await loadHunspell()
@@ -1959,7 +1960,7 @@ export function check(text, ignore = [], opts = {}) {
     // Үгийн дунд зай орсон: хугаца анд → хугацаанд, байх гүй → байхгүй, хуга-⏎цаанд (PDF-ээс хуулсан)
     if (CYRW.test(word) && toks[k + 1] && !ruMode) {
       const nx = toks[k + 1], g = text.slice(end, nx.index)
-      const j = /^[-\u2010\u2011\u00AD]?[ \t]*(?:\r?\n[ \t]*)?$/.test(g) && g && !/^[ \t]*\r?\n/.test(g) && nx[0] === nx[0].toLowerCase() && CYRW.test(nx[0]) && !ignoreSet.has(nx[0]) ? joinFix(word, nx[0], g.includes('\n')) : null
+      const j = /^[-\u2010\u2011\u00AD]?[ \t]*(?:\r?\n[ \t]*)?$/.test(g) && g && !/^[ \t]*\r?\n/.test(g) && nx[0] === nx[0].toLowerCase() && CYRW.test(nx[0]) && text[nx.index + nx[0].length] !== '\u00AD' && !ignoreSet.has(nx[0]) ? joinFix(word, nx[0], g.includes('\n')) : null
       if (j) {
         const e2 = nx.index + nx[0].length
         issues.push({ start, end: e2, word: text.slice(start, e2), type: 'spelling', message: 'Үгийн дунд зай орсон', suggestions: [j] })
@@ -2734,9 +2735,11 @@ export function fromMongolScript(text, opts = {}) {
       const i = r.text.indexOf(w.to, at)
       if (i < 0) return w
       let to = w.to, res = w
-      if (/^(guess|rule)$/.test(w.source) && /^[а-яөүё]{3,}$/i.test(to) && !/^гараг/i.test(to) && !okWord(to.toLowerCase()) && !FREQ.has(to.toLowerCase()) && !KNOWN.has(to.toLowerCase())) {
+      if (/^(guess|rule)$/.test(w.source) && /^[а-яөүё]{3,}$/i.test(to) && !/^гараг/i.test(to) && !FREQ.has(to.toLowerCase()) && !KNOWN.has(to.toLowerCase())) {
+        const known = okWord(to.toLowerCase())
         let c = msLookup(w.word).slice(0, 4)
-        if (!c.length) c = msRepair(w.word, to, w.source === 'rule')
+        if (known && !(FREQ.get(c[0]) >= 3)) c = [] // толинд байгаа ч текстэд гардаггүй бол хэрэглэдэг хэлбэрийг нь сонгоно
+        else if (!c.length) c = msRepair(w.word, to, w.source === 'rule')
         if (c.length) { to = to[0] !== to[0].toLowerCase() ? c[0][0].toUpperCase() + c[0].slice(1) : c[0]; res = { ...w, to, source: 'rule', alternatives: c.slice(1) } }
       }
       txt += r.text.slice(at, i) + to

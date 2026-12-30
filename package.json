@@ -20,6 +20,7 @@
     "dict/dawg.mjs",
     "dict/words.dawg.br",
     "dict/names.dawg.br",
+    "dict/freq.tsv.br",
     "vendor/hunspell.mjs",
     "vendor/hunspell.cjs",
     "vendor/hunspell.wasm.br",

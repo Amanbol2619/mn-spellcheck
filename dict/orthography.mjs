@@ -49,6 +49,6 @@ export const RULES = [
   ['34', 'эм үгэнд «е»-ийн өмнө «ь» бичнэ', (w) => R('VC*C(?<!^C)е(?!э)').test(w) && !back(w)],
 ]
 // Залгавар залгахад шинээр зөрчигдсөн дүрэм (үндэс нь өөрөө онцгой бол тэр дүрмийг тооцохгүй)
-export const broken = (stem, form) => RULES.find(([, , f]) => f(form) && !f(stem))?.[0] ?? null
+export const broken = (stem, form) => /[аоу].*схий/.test(form) || (/[аоу]/.test(stem) && /е/.test(stem)) ? null : RULES.find(([, , f]) => f(form) && !f(stem))?.[0] ?? null
 // Зөрчсөн дүрмүүд: [{ no, why }]; зөв бол хоосон
 export const violations = (w) => RULES.filter(([, , f]) => f(w)).map(([no, why]) => ({ no, why }))
