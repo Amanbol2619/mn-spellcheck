@@ -30,7 +30,10 @@ const script = (w) => {
 const TRACE = new Set((process.env.TRACE ?? '').split(' ').filter(Boolean)) // шалгах үгс: аль үндсээс гарсныг хэвлэнэ
 const st = new Map(), all = new Set() // үндэс → төрөл
 const LOANISH = new Set(['харь үсэг', 'р-ээр эхэлсэн', 'эр эм эгшиг холилдсон', 'эхний давхар гийгүүлэгч', 'эгшгийн дараалал', 'гийгүүлэгчийн бөөгнөрөл', 'төгсгөлийн эгшиггүй гийгүүлэгч'])
-const flags = (w) => {
+// Далд н: заавал авдаг, огт авдаггүй түгээмэл үгс
+const HIDN = new Set('хуудас гудамж данс амь ус мод мөнгө морь шүд нүд хоног цас мөс дэвсгэр хувцас'.split(' ').filter((w) => !['хоног', 'дэвсгэр'].includes(w))), NOHID = new Set('нэр төгрөг ном хууль гэр улс зөвлөгөө үнэ'.split(' '))
+const flags = (w) => { const f = flags0(w); return HIDN.has(w) ? { ...f, n: 2 } : NOHID.has(w) ? { ...f, n: false } : f }
+const flags0 = (w) => {
   const y = /[аоуяёы]/.test(w), h = harmony(w)
   const s = (x) => seen(x)
   const n = !/н$|лт$|лга$|лгэ$|лго$|лгө$/.test(w) && s(w + (y ? 'ны' : 'ний')) >= 0.1 * s(cases(w)[0]) && s(w + (y ? 'ны' : 'ний')) + s(w + 'н' + h + h + 'с') + s(w + h + 'нд') + s(w + 'нд') >= Math.max(3, 0.15 * (s(w) + 1) ** 0.5 * 3)
@@ -108,7 +111,7 @@ const put = (w, t) => {
   if (FRAG.has(w) || TEMDEG.includes(badShape(w))) return
   if (t === 'n' && LOANISH.has(badShape(w))) t = 'k'
   if (t === 'n' && seen(w) > 5) NS.add(w)
-  const k = w + '|' + t; if (st.has(k)) return; st.set(k, [w, t]); for (const f of forms(w, t)) { all.add(f); if (TRACE.has(f)) console.log('ҮҮСГЭСЭН', f, '←', w + '/' + t, seen(w), 'галиг', MB.has(w), 'өөрөө', seen(f)) } }
+  const k = w + '|' + t; if (st.has(k)) return; st.set(k, [w, t]); for (const f of forms(w, t)) { if (TEMDEG.includes(badShape(f))) continue; all.add(f); if (TRACE.has(f)) console.log('ҮҮСГЭСЭН', f, '←', w + '/' + t, seen(w), 'галиг', MB.has(w), 'өөрөө', seen(f)) } }
 const n0 = {}
 for (const l of fs.readFileSync(kk, 'utf8').split('\n')) {
   if (!l) continue
@@ -186,7 +189,7 @@ for (const [k, [w, t]] of [...st]) {
 for (const [w, t] of [...st.values()]) if (t === 'n' && !/[тдсцчжшзхгр]$/.test(w) && seen(w + 'т') >= 2 && !st.has(w + 'т|n')) { trust.add(w + 'т'); put(w + 'т', 'x') }
 for (const w of 'амаргүй гарцаагүй зайлшгүй болзошгүй салшгүй хөдөлшгүй уйгагүй маргаангүй хэчнээн арвин дахин дахины хоорондоо гэхдээ хэдийнээ хэдийн бүүр олонтоо дугаарт'.split(' ')) { trust.add(w); put(w, 'x'); if (/гүй$/.test(w)) for (const x of ['г', 'гээр', 'д', 'н']) all.add(w + x) }
 // Гараар цуглуулсан харь үг, шинэ үг (spell.js-ийн өөрийн жагсаалт)
-const { _LOAN } = await import('../spell.js')
+const { _LOAN, spell } = await import('../spell.js')
 for (const w of _LOAN) trust.add(w)
 for (const w of _LOAN) if (/^[а-яөүё]{3,}$/.test(w) && !all.has(w)) {
   put(w, 'k')
@@ -212,6 +215,37 @@ console.log('Эцсийн шүүлтээр хассан', drop.size, [...drop].f
 st.clear(); all.clear()
 for (const [w, t] of keepAll) if (!drop.has(w + '|' + t)) put(w, t)
 for (const w of 'амаргүй гарцаагүй зайлшгүй болзошгүй салшгүй хөдөлшгүй уйгагүй маргаангүй'.split(' ')) for (const x of ['г', 'гээр', 'д', 'н']) all.add(w + x)
+// Лавлах: манай текстүүдэд гарсан ч сан дутуу үгийн зөв бичлэгийг одоогийн шалгагчаар лавлаж, үндсийг нь өөрсдөө гаргаж нэмнэ
+let r1 = 0, r2 = 0
+const ask = new Map(), ok = (w) => { if (!ask.has(w)) ask.set(w, spell(w)); return ask.get(w) }
+const SUF = /(?:[аэоө]?н?[дт](?:[аэоө]{2})?|ы|ий|ын|ийн|ыг|ийг|н[ыи]й?|гийн|н?[аэоө]{2}[ср](?:[аэоө]{2})?|г[аэоө]{2}[ср]|н?(?:ууд|үүд)(?:ын|ийн|ыг|ийг|[аэ]д|тай|тэй)?|т[аэо]й|гүй|г|[аэоө]{2}|[ыи]й?нх[аэоө]{2})$/
+const lemmas = (w) => {
+  const o = [w]
+  for (let i = w.length - 1; i >= 3; i--) if (SUF.test(w) && new RegExp('^' + SUF.source).test(w.slice(i))) for (const e of ['', 'а', 'э', 'о', 'ө', 'ь']) o.push(w.slice(0, i) + e)
+  return o
+}
+const miss = [...W].filter(([w, [a, b, d]]) => a >= 2 && a > b && w.length > 2 && !all.has(w) && !FRAG.has(w) && !TEMDEG.includes(badShape(w))).sort((x, y) => y[1][0] - x[1][0]).map(([w]) => w)
+for (const w of miss) {
+  if (all.has(w) || !ok(w)) continue
+  let done = false
+  // үйл үг: үндэс, хувилсан хэлбэр хоёул зөв бичлэгтэй байвал
+  for (const v of [...(/[аэоөияеё]х$/.test(w) ? [w] : []), ...infs(w)]) if (ok(v)) {
+    const F = verbForms(v, { seen })
+    if (F.includes(w) && ['сан', 'сэн', 'сон', 'сөн', 'ж', 'на', 'нэ', 'но', 'нө'].filter((e) => F.some((f) => f.endsWith(e) && ok(f))).length >= 2) { put(v, 'v'); r1++; done = all.has(w); if (done) break }
+  }
+  if (!done) for (const l of lemmas(w)) if (ok(l) && l.length > 2) {
+    const t = LOANISH.has(badShape(l)) ? 'k' : 'n', F = forms(l, t)
+    if (F.includes(w) && (l !== w || F.slice(0, 30).filter((f) => f !== l && ok(f)).length >= 6)) { put(l, t); r1++; done = true; break }
+  }
+  if (!done) { put(w, 'x'); r2++ }
+}
+// Лавлахад байхгүй, өөр баталгаагүй ховор үндсийг хасна (түгээмэл алдаа байх магадлалтай)
+const doubt = [...st.values()].filter(([w, t]) => !trust.has(w) && !MB.has(w) && (W.get(w)?.[0] ?? 0) < 40 && !ok(w))
+const kept = [...st.values()], D = new Set(doubt.map((x) => x.join('|')))
+st.clear(); all.clear()
+for (const [w, t] of kept) if (!D.has(w + '|' + t)) put(w, t)
+for (const w of 'амаргүй гарцаагүй зайлшгүй болзошгүй салшгүй хөдөлшгүй уйгагүй маргаангүй'.split(' ')) for (const x of ['г', 'гээр', 'д', 'н']) all.add(w + x)
+console.log('лавлаж нэмсэн үндэс', r1, 'дан үг', r2, 'эргэлзээтэй тул хассан', D.size)
 const un = [...st.values()].filter(([w, t]) => t !== 'k' && !script(w))
 console.log('Монгол бичгийн галигтай эсвэл түүнээс үүссэн', st.size - un.length, 'баталгаагүй', un.length, un.sort(() => Math.random() - 0.5).slice(0, 60).map((x) => x.join('/')).join(' '))
 // Оноосон нэр: ихэвчлэн томоор бичигддэг
