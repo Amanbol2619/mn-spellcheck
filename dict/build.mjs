@@ -2,58 +2,103 @@
 // Эх сурвалж: Wiktionary (CC BY-SA), Википедиа (CC BY-SA), mazaalai + Greg Eck (CC0). Өөр толиноос үг аваагүй.
 // Википедиагийн үгийг дүрмээр шалгаж, олон хэлбэрээр нь батлагдсан үндсийг л авна.
 import fs from 'node:fs'
-import { nounForms, verbForms, badShape, harmony } from './rules.mjs'
+import { cases, withHarmony, nounForms, verbForms, badShape, harmony } from './rules.mjs'
 import LEX from '../data/mongol-lexicon.js'
-const [kk, wk, out] = process.argv.slice(2)
+const [kk, wk, out, extra] = process.argv.slice(2) // extra: нэмэлт текст (зөвхөн үгийн тоо авна)
 const W = new Map() // үг → [жижиг үсгээр, том үсгээр, хуудас]
 for (const l of fs.readFileSync(wk, 'utf8').split('\n')) { const [w, a, b, d] = l.split('\t'); if (w) W.set(w, [+a, +b, +d]) }
+if (extra) for (const f of extra.split(',')) {
+  const c = new Map()
+  for (const w of fs.readFileSync(f, 'utf8').match(/[А-Яа-яӨөҮүЁё]+/g) ?? []) { const l = w.toLowerCase(); if (!c.has(l)) c.set(l, [0, 0]); c.get(l)[w === l ? 0 : 1]++ }
+  for (const [w, [a, b]] of c) { const x = W.get(w) ?? [0, 0, 0]; W.set(w, [x[0] + a, x[1] + b, x[2] + 1]) }
+}
 const seen = (w) => W.get(w)?.[0] ?? 0
+// Монгол бичгийн галиг: үг тэнд байгаа эсэх, төгсгөлийн ᠩ (байшин ᠪᠠᠶᠢᠰᠢᠩ → байшингийн), ᠨ (хаан → хааны)
+const MB = new Map(LEX.split('\n').map((l) => { const [c, , ...m] = l.split('\t'); return [c, m] }))
+const DER = /(?:чин|ч|гч|лаг|лэг|лог|лөг|лга|лгэ|лго|лгө|лт|л|мж|мал|мэл|мол|мөл|вар|вэр|вор|вөр|дал|дэл|дол|дөл|хан|хэн|хон|хөн|втар|втэр|втор|втөр|рхаг|рхэг|рхог|рхөг|шил|нги|рх|лах|лэх|лох|лөх|дах|дэх|дох|дөх|рах|рэх|рох|рөх|жих|шрах|шрэх|уу|үү|ан|эн|он|өн|мтгай|мтгий|х|т|с|н)$/
+// Монгол бичгийн толинд байгаа, эсвэл тэндэх үндсээс үүсэх дагавраар үүссэн
+const script = (w) => {
+  if (MB.has(w)) return true
+  for (let i = 0, x = w; i < 2; i++) {
+    const m = DER.exec(x)
+    if (!m || x.length - m[0].length < 3) return false
+    x = x.slice(0, -m[0].length)
+    for (const e of ['', 'а', 'э', 'о', 'ө', 'и', 'ь', 'х', 'ах', 'эх', 'ох', 'өх', 'их', 'н']) if (MB.has(x + e)) return true
+  }
+  return false
+}
 const st = new Map(), all = new Set() // үндэс → төрөл
+const LOANISH = new Set(['харь үсэг', 'р-ээр эхэлсэн', 'эр эм эгшиг холилдсон', 'эхний давхар гийгүүлэгч', 'эгшгийн дараалал', 'гийгүүлэгчийн бөөгнөрөл', 'төгсгөлийн эгшиггүй гийгүүлэгч'])
 const flags = (w) => {
   const y = /[аоуяёы]/.test(w), h = harmony(w)
   const s = (x) => seen(x)
-  const n = !/н$/.test(w) && s(w + (y ? 'ны' : 'ний')) + s(w + 'н' + h + h + 'с') + s(w + h + 'нд') + s(w + 'нд') >= Math.max(3, 0.15 * (s(w) + 1) ** 0.5 * 3)
-  const g = /н$/.test(w) && s(w + 'гийн') + s(w + 'г') + s(w + 'г' + h + h + 'с') >= 2
+  const n = !/н$|лт$|лга$|лгэ$|лго$|лгө$/.test(w) && s(w + (y ? 'ны' : 'ний')) >= 0.1 * s(cases(w)[0]) && s(w + (y ? 'ны' : 'ний')) + s(w + 'н' + h + h + 'с') + s(w + h + 'нд') + s(w + 'нд') >= Math.max(3, 0.15 * (s(w) + 1) ** 0.5 * 3)
+  const mb = MB.get(w), ng = mb?.length ? mb.some((x) => /\u1829$/.test(x)) : null
+  const g = /н$/.test(w) && ng !== false && s(w + 'гийн') + s(w + 'г') + s(w + 'г' + h + h + 'с') >= (ng ? 0 : 2)
   return { n, g }
 }
 // Түгээмэл алдаа: ижил гийгүүлэгчтэй, илүү олон гардаг зөв хэлбэр байвал хасна (эхлэсэн ← эхэлсэн, улиралын ← улирлын)
 const skel = (w) => w[0] + w.slice(1).replace(/[аэиоуөүяеёюыйьъ]/g, '').replace(/в/g, 'б').replace(/ж/g, 'ч').replace(/д/g, 'т').replace(/(.)\1+/g, '$1')
 const SK = new Map()
 for (const w of W.keys()) if (seen(w) > 2) { const k = skel(w); (SK.get(k) ?? SK.set(k, []).get(k)).push(w) }
+const V = /[аэиоуөүяеёюый]/, NEAR = new Set(['ий', 'ыи', 'еэ', 'ёо', 'яа', 'өү', 'уү', 'оө', 'юу', 'юү', 'оу']) // андуурдаг эгшиг
 const dist = (a, b) => {
   let p = [...Array(b.length + 1).keys()], pp
   for (let i = 1; i <= a.length; i++) {
     const c = [i]
     for (let j = 1; j <= b.length; j++) {
-      c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1]))
+      const x = a[i - 1], y = b[j - 1]
+      c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (x === y ? 0 : V.test(x) && V.test(y) && !NEAR.has(x + y) && !NEAR.has(y + x) ? 3 : 1))
       if (pp && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], pp[j - 2] + 1)
     }
     pp = p; p = c
   }
   return p[b.length]
 }
-const typo = (w) => w.length > 3 && (SK.get(skel(w)) ?? []).some((x) => x !== w && all.has(x) && seen(x) >= 2.5 * seen(w) && dist(w, x) <= (w.length > 6 ? 2 : 1))
+// Үйл үгийн үндсийг хувилсан хэлбэрээс нь сэргээх: хямдарсан, хямдарч → хямдрах
+const infs = (w) => {
+  const m = /^(.*?)(?:с[аэоө]н|д[аэоө]г|н[аэоө]|ж|ч|л[аэоө]{2}|в|[аэоө]{2}д|х[аэоө]д)$/.exec(w)
+  if (!m || m[1].length < 2) return []
+  const b = m[1], h = harmony(b), o = [b + 'х', b + h + 'х', b + 'их', b.replace(/ь$/, 'и') + 'х']
+  if (/[аэоөи][бвгджзлмнрстхцчш]$/.test(b)) o.push(b.slice(0, -2) + b.at(-1) + h + 'х')
+  return o
+}
+const fresh = (w, t, k) => new Set(forms(w, t).filter((f) => seen(f) > 1 && !all.has(f))).size >= k
+const typo = (w) => w.length > 3 && !(MB.has(w) && seen(w) > 3 && !/[ъь]я|ьс|[хн]и$/.test(w)) && (SK.get(skel(w)) ?? []).some((x) => x !== w && all.has(x) && seen(x) >= 2.5 * seen(w) && dist(w, x) <= (w.length > 6 ? 2 : 1))
+// Залгаж бичсэн сул үг: юмуу, бишүү, юмдаа
+const glued = (w) => { const m = /^(.{2,})(уу|үү|даа|дээ|юу|юү)$/.exec(w); return !!m && all.has(m[1]) && seen(m[1]) > 20 * seen(w) }
 let typos = 0
-const LOANISH = new Set(['харь үсэг', 'р-ээр эхэлсэн', 'эр эм эгшиг холилдсон', 'эхний давхар гийгүүлэгч', 'эгшгийн дараалал', 'гийгүүлэгчийн бөөгнөрөл', 'төгсгөлийн эгшиггүй гийгүүлэгч'])
-const forms = (w, t) => (t === 'v' ? verbForms(w, { seen }) : t === 'x' ? [w] : nounForms(w, { ...flags(w), keep: t === 'k', seen }))
-const put = (w, t) => { const k = w + '|' + t; if (st.has(k)) return; st.set(k, [w, t]); for (const f of forms(w, t)) all.add(f) }
+const forms = (w, t) => (t === 'v' ? verbForms(w, { seen }) : t === 'x' ? [w] : t === 'k' ? kForms(w) : nounForms(w, { ...flags(w), seen }))
+// Харь үг эр, эм эгшиг хольсон байвал текстэд аль нь олон байгаагаар, мэдэгдэхгүй бол эр эгшгээр
+function kForms(w) {
+  const run = (h) => withHarmony(h, () => nounForms(w, { ...flags(w), keep: true, seen }))
+  if (!/[аоуяёы]/.test(w) || !/[эеөүи]/.test(w)) return nounForms(w, { ...flags(w), keep: true, seen })
+  const hs = [/[оё]/.test(w) ? 'о' : 'а', 'а', 'э'].filter((x, i, a) => a.indexOf(x) === i).map((h) => { const F = run(h); return [F, F.filter((f) => f !== w && seen(f)).reduce((n, f) => n + seen(f), 0)] })
+  const top = Math.max(...hs.map((x) => x[1]))
+  return hs.filter((x, i) => x[1] ? x[1] >= top / 8 : top === 0 && i === 0).flatMap((x) => x[0])
+}
+const put = (w, t) => {
+  if (t === 'n' && LOANISH.has(badShape(w))) t = 'k'
+  const k = w + '|' + t; if (st.has(k)) return; st.set(k, [w, t]); for (const f of forms(w, t)) all.add(f) }
 const n0 = {}
 for (const l of fs.readFileSync(kk, 'utf8').split('\n')) {
   if (!l) continue
   const e = JSON.parse(l), w = e.word.toLowerCase()
   if (!/^[а-яөүё]{2,}$/.test(w) || (e.word !== w && e.pos !== 'name') || ['character', 'suffix', 'symbol', 'punct', 'contraction', 'proverb', 'phrase'].includes(e.pos)) continue
   if (JSON.stringify(e.senses ?? '').match(/misspelling|obsolete|archaic spelling|Mongolian script/i) && !seen(w)) continue
-  const t = e.pos === 'verb' && /х$/.test(w) ? 'v' : ['noun', 'adj', 'name', 'num', 'pron'].includes(e.pos) ? 'n' : 'x'
+  const lemma = !(e.senses ?? []).length || e.senses.some((x) => !x.form_of && !x.tags?.includes('form-of') && !x.alt_of)
+  const t = !lemma ? 'x' : e.pos === 'verb' && /х$/.test(w) ? 'v' : ['noun', 'adj', 'name', 'num', 'pron'].includes(e.pos) ? 'n' : 'x'
+  if (['эхний давхар гийгүүлэгч', 'зөөлний тэмдэг', 'болзох нөхцөл -бал', 'г-гийн харьяалал', '-рх'].includes(badShape(w)) && (t === 'x' || badShape(w) === 'зөөлний тэмдэг')) continue
   put(w, t); n0[t] = (n0[t] ?? 0) + 1
 }
 // Сул үг, туслах үг: цөөн тоотой тул гараар
-for (const w of 'руу рүү луу лүү уу үү юу юү чинь минь нь маань тань шүү даа дээ доо дөө биз бол ч л байна байжээ байв гэж гэв гэнэ гэсэн гэдэг гэх юм аа ээ өө'.split(' ')) put(w, 'x')
+for (const w of 'руу рүү луу лүү уу үү юу юү чинь минь нь маань тань шүү даа дээ доо дөө биз бол ч л байна байжээ байв гэж гэв гэнэ гэсэн гэдэг гэх юм аа ээ өө ажээ бүүр бүр жоохон хэдийнээ хэдийн олонтоо км м см мм кг гр мл га мг дугаар дугаарт'.split(' ')) put(w, 'x')
 console.log('Wiktionary', n0, all.size)
 // Нөхцөлгүй CC0 толийн үг: Википедиад жижиг үсгээр 3+ хуудсанд гардаг бол
 let lx = 0
 for (const l of LEX.split('\n')) {
   const w = l.split('\t')[0]
-  if (all.has(w) || (W.get(w)?.[2] ?? 0) < 3 || seen(w) < 2 || badShape(w)) continue
+  if ((all.has(w) && !fresh(w, /[аэоөи]х$/.test(w) ? 'v' : 'n', 3)) || (W.get(w)?.[2] ?? 0) < 3 || seen(w) < 2 || badShape(w)) continue
   if (typo(w)) { typos++; continue }
   if (/[аэоөи]х$/.test(w) && verbForms(w, { seen }).filter((f) => seen(f) > 1).length >= 4) put(w, 'v')
   else put(w, nounForms(w, { ...flags(w), seen }).filter((f) => seen(f)).length >= 3 ? 'n' : 'x')
@@ -63,15 +108,38 @@ console.log('CC0 толь', lx, all.size)
 // Википедиагаас үндэс олох: олон өөр хэлбэр нь тааралддаг байх ёстой
 const cand = []
 for (const [w, [a, b, d]] of W) {
-  if (all.has(w) || a < 3 || d < 3 || a < b || w.length < 3 || badShape(w)) continue
-  if (/х$/.test(w)) { const k = new Set(verbForms(w, { seen }).filter((f) => seen(f) > 1)).size; if (k >= 5) cand.push([w, 'v', k * 2]) }
+  if (a < 2 || d < 2 || a < b || w.length < 3 || badShape(w)) continue
+  if (all.has(w) && !(/[аэоөи]х$/.test(w) && fresh(w, 'v', 3))) continue
+  const sc = script(w)
+  if (!sc && (a < 3 || d < 3)) continue
+  if (/х$/.test(w)) { const k = new Set(verbForms(w, { seen }).filter((f) => seen(f) > 1)).size; if (k >= (sc ? 2 : 5)) cand.push([w, 'v', k * 2]) }
   const k = new Set(nounForms(w, { ...flags(w), seen }).filter((f) => seen(f) > 1)).size
-  if (k >= 3) cand.push([w, 'n', k])
+  if (k >= (sc ? 2 : 4)) cand.push([w, 'n', k])
+}
+const tried = new Set()
+for (const [w, [a, b, d]] of W) {
+  if ((all.has(w) && !/[аэоө]$|[аэоө]ж$|с.н$/.test(w)) || a < 2 || d < 2 || a < b || w.length < 4 || badShape(w)) continue
+  for (const v of infs(w)) {
+    if (tried.has(v) || st.has(v + '|v') || badShape(v)) continue
+    tried.add(v)
+    const k = new Set(verbForms(v, { seen }).filter((f) => seen(f) > 1 && !all.has(f))).size
+    if (k >= (script(v) ? 3 : 5)) cand.push([v, 'v', k * 2])
+  }
 }
 cand.sort((x, y) => y[2] - x[2])
 let c = 0
-for (const [w, t] of cand) if (!all.has(w)) { if (typo(w)) typos++; else { put(w, t); c++ } }
+for (const [w, t] of cand) if (!all.has(w) || (t === 'v' && fresh(w, 'v', 3))) { if (typo(w)) typos++; else { put(w, t); c++ } }
 console.log('Википедиагийн үндэс', c, all.size)
+// Гараар: түгээмэл хэрэглэгддэг ч эх сурвалжид цөөн гардаг үг
+for (const w of 'контент апп аппликейшн профайл стартап аудио виртуал фэйсбүүк шоу ковид ноутбук подкаст селфи тикток ютуб лайк пост линк импульс эллипс объект субъект процесс проект функц амплитуд протон интеграл регресс секунд фитнес онлайн офлайн веб вэбсайт блог блогер чат имэйл инфлюэнсер ипотек'.split(' ')) put(w, 'k')
+for (const w of 'бодитой жендэр авлига тойм төвшин хуяг хямдрал асаргаа талт эерэг сөрөг тоймч хэлэлцүүлэг хариулт сануулга ажилгүйдэл санаа тансаг'.split(' ')) put(w, 'n')
+for (const w of 'амаргүй гарцаагүй зайлшгүй болзошгүй салшгүй хөдөлшгүй уйгагүй маргаангүй хэчнээн арвин дахин дахины хоорондоо'.split(' ')) { put(w, 'x'); if (/гүй$/.test(w)) for (const x of ['г', 'гээр', 'д', 'н']) all.add(w + x) }
+// Гараар цуглуулсан харь үг, шинэ үг (spell.js-ийн өөрийн жагсаалт)
+const { _LOAN } = await import('../spell.js')
+for (const w of _LOAN) if (/^[а-яөүё]{3,}$/.test(w) && !all.has(w)) {
+  put(w, 'k')
+  if (/[лрнтдкгзс]$/.test(w) && nounForms(w + 'ч').filter((f) => seen(f)).length) put(w + 'ч', 'n')
+}
 // Харь үг: бүтэц нь өөр ч олон хуудсанд, олон нөхцөлтэй гардаг. Эгшиг нь гээгдэхгүй (k)
 let ln = 0
 const L = []
@@ -84,8 +152,10 @@ for (const [w] of L.sort((x, y) => y[1] - x[1])) if (!all.has(w)) { if (typo(w))
 console.log('Харь үг', ln, all.size)
 // Дангаар нь: дүрэмд багтаагүй ч бүтцээрээ зөв, олон хуудсанд гардаг үг
 let o = 0
-for (const [w, [a, b, d]] of W) if (!all.has(w) && a >= 12 && d >= 10 && a > b && !badShape(w)) { if (typo(w)) typos++; else { put(w, 'x'); o++ } }
+for (const [w, [a, b, d]] of W) if (!all.has(w) && a >= (script(w) ? 3 : 15) && d >= (script(w) ? 3 : 12) && a > b && !badShape(w)) { if (typo(w) || glued(w)) typos++; else { put(w, 'x'); o++ } }
 console.log('Дан үг', o, 'хассан түгээмэл алдаа', typos)
+const un = [...st.values()].filter(([w, t]) => t !== 'k' && !script(w))
+console.log('Монгол бичгийн галигтай эсвэл түүнээс үүссэн', st.size - un.length, 'баталгаагүй', un.length, un.sort(() => Math.random() - 0.5).slice(0, 60).map((x) => x.join('/')).join(' '))
 fs.writeFileSync(out, [...st.values()].map((x) => x.join('\t')).sort().join('\n') + '\n')
 fs.writeFileSync(out + '.forms', [...all].sort().join('\n') + '\n')
 console.log('үндэс', st.size, 'хэлбэр', all.size, 'файл', fs.statSync(out).size)
