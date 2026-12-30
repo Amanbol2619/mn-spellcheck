@@ -32,6 +32,7 @@
     "data/topic.tsv.br",
     "data/gram.tsv.br",
     "data/caps.tsv.br",
+    "data/loans.txt",
     "data/english.tsv.br",
     "data/pairs.bin.br",
     "mongol-bichig.js",

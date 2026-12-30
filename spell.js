@@ -544,6 +544,14 @@ export const _LOAN = LOAN
 const LOAN_ADDED = new Set() // давтамжийн жагсаалтад байгаагүй: монгол бичгээс хөрвүүлэхэд түгээмэл үгээс түрүүлэхгүй
 for (const w of LOAN) if (w.length >= 5 && !FREQ.has(w)) { FREQ.set(w, 20); LOAN_ADDED.add(w) }
 for (const [w, f] of [['генийн', 80], ['генийг', 30], ['генээр', 10], ['генүүд', 60]]) if (!FREQ.has(w)) FREQ.set(w, f)
+// Монгол бичвэрт хэрэглэгддэг, толинд ороогүй харь үг: зөвшөөрнө, санал болгохдоо доогуур тавина
+const LOAN_CAPS = new Set() // том үсгээр бичдэг нэр
+for (const w of fs.readFileSync(new URL('./data/loans.txt', import.meta.url), 'utf8').split(/\r?\n/)) {
+  if (!w) continue
+  if (/^[А-ЯӨҮЁ]/.test(w)) { LOAN_CAPS.add(w.toLowerCase()); continue }
+  LOAN_RARE.push(w)
+  if (/[^аэиоөуүяеёю]а$/.test(w) && w.length > 6) LOAN.add(w.slice(0, -1)) // пропагандын
+}
 for (const w of LOAN_RARE) { LOAN.add(w); if (w.length >= 6 && !FREQ.has(w) && !w.endsWith('ци')) { FREQ.set(w, 3); LOAN_ADDED.add(w) } }
 // Нөхцөл: гийгүүлэгчээр, эгшгээр төгссөн үндэст
 const CASE_C = '(?:ын|ийн|ы|ий|ыг|ийг|д|т|ад|эд|од|өд|(?:аа|ээ|оо|өө)[ср]?|т[аэо]й|тайгаа|тэйгээ|тойгоо|руу|рүү|луу|лүү|гүй|(?:ын|ийн)х(?:аа|ээ|оо|өө)?|ы?гаа|ий?гээ|ыгоо|(?:аа[ср]аа|ээ[ср]ээ|оо[ср]оо|өө[ср]өө)|[дт](?:аа|ээ|оо|өө)|чин|чид|дах|дэх)'
@@ -572,14 +580,14 @@ function sufFits(st, suf) {
   if (pl && pl[2] === 'ууд' && /^ий/.test(rest)) return false
   return (/[аэиоөуүяёеюый]$/.test(st) ? SUF_V : SUF_C).test(suf)
 }
-function loanWord(lw) {
+function loanWord(lw, L = LOAN) {
   for (let i = Math.min(lw.length, 16); i >= 2; i--) {
     const st = lw.slice(0, i)
-    if (LOAN.has(st) && (i === lw.length || sufFits(st, lw.slice(i)))) return true
+    if (L.has(st) && (i === lw.length || sufFits(st, lw.slice(i)))) return true
   }
   // ь гээгдэнэ: госпиталь → госпиталийн, госпиталиас
   const soft = /^(.{3,})(?:ий[нг](?:хаа|хээ)?|и[аэо][срд]?|иуд(?:ын|ыг|ад|аас|тай)?)$/.exec(lw)
-  return !!soft && LOAN.has(soft[1] + 'ь')
+  return !!soft && L.has(soft[1] + 'ь')
 }
 // Эгшиг нь зохицоогүй нөхцөл: диабетаас → диабетээс, баскетболаас → баскетболоос
 function loanFix(lw) {
@@ -596,12 +604,13 @@ function loanFix(lw) {
 }
 // Харь үгнээс үүссэн үйл үг, түүний нэр: симуляцлан, титрлэж, порцлох, титрлэлтийн
 const PEOPLE = /^(чууд|чүүд)(ын|ийн|ыг|ийг|ад|эд|аас|ээс|аар|ээр|тай|тэй)?$/ // иудейчүүдийн
-const LOAN_VERB = /^л(?:[аэоө]?(?:х|ж|на|нэ|но|нө|в|н|с[аэоө]н|д[аэоө]г|вал|вэл|вол|вөл|гч|лт|лтын|лтийн|лтыг|лтийг|лтад|лтэд|лтаар|лтээр)|[аэоө]{2}(?:д|гүй)|[аэ]{2}р[аэ]й)$/
+const LOAN_VERB = /^(?:(?:[жч]и)|[лд])(?:[аэоө]?(?:х|ж|на|нэ|но|нө|в|н|с[аэоө]н|д[аэоө]г|вал|вэл|вол|вөл|гч|лт|лтын|лтийн|лтыг|лтийг|лтад|лтэд|лтаар|лтээр)|[аэоө]{2}(?:д|гүй)|[аэ]{2}р[аэ]й)$/
 function loanVerb(lw) {
-  const i = lw.lastIndexOf('л', lw.length - 2) , j = lw.lastIndexOf('л', i - 1)
-  for (const k of [i, j]) if (k >= 4 && !/[аэиоөуүяёеюйь]$/.test(lw.slice(0, k)) && LOAN.has(lw.slice(0, k)) && LOAN_VERB.test(lw.slice(k))) {
-    const c = /[аэоө]/.exec(lw.slice(k))?.[0]
-    if (!c || sufFits(lw.slice(0, k), c + c + 'р')) return true
+  for (let k = lw.length - 2; k >= 3; k--) if (/[лджч]/.test(lw[k]) && (k > 3 || lw.startsWith('кэш')) && LOAN.has(lw.slice(0, k))) {
+    const r = lw.slice(k).replace(/^(?:ж(?:уу|үү)|чи?)(?=л)/, '') // роботжуулах, глобалчлах
+    if (!LOAN_VERB.test(r)) continue
+    const c = /^ж[уү]/.test(lw.slice(k)) ? (sufFits(lw.slice(0, k), 'ууд') ? 'а' : 'э') === (lw[k + 1] === 'у' ? 'а' : 'э') ? null : 'x' : /[аэоө]/.exec(r)?.[0]
+    if (!c || (c !== 'x' && sufFits(lw.slice(0, k), c + c + 'р'))) return true
   }
   return false
 }
@@ -629,7 +638,7 @@ const particleFor = (w) => !/[аоуяёы]/.test(w) ? (/[аэиоөуүыяеё
 function rawSpell(w) {
   let r = spellCache.get(w)
   if (r === undefined) {
-    r = extraWord(w.toLowerCase()) || hs.spell(w)
+    r = extraWord(w.toLowerCase()) || hs.spell(w) || (w.length > 2 && w[0] !== w[0].toLowerCase() && loanWord(w.toLowerCase(), LOAN_CAPS))
     if (spellCache.size > 100000) spellCache.clear()
     spellCache.set(w, r)
   }
