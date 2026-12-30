@@ -3,6 +3,8 @@
 // Википедиагийн үгийг дүрмээр шалгаж, олон хэлбэрээр нь батлагдсан үндсийг л авна.
 import fs from 'node:fs'
 import { dropFleeting, cases, withHarmony, nounForms, verbForms, badShape, harmony } from './rules.mjs'
+import { violations, broken } from './orthography.mjs'
+import { buildDawg } from './dawg.mjs'
 import LEX from '../data/mongol-lexicon.js'
 const [kk, wk, out, extra] = process.argv.slice(2) // extra: нэмэлт текст (зөвхөн үгийн тоо авна)
 const W = new Map() // үг → [жижиг үсгээр, том үсгээр, хуудас]
@@ -105,7 +107,7 @@ function kForms(w) {
 // Дангаараа үг болдоггүй нөхцөл, орос үгийн тасархай
 const FRAG = new Set(('н д т г з ын ийн ны ний ы ий ыг ийг аас ээс оос өөс наас нээс ноос нөөс гаас гээс гоос гөөс аар ээр оор өөр гаар гээр тай тэй той ууд үүд уудын үүдийн уудыг үүдийг уудад үүдэд уудтай уудаас нууд нүүд гийн гын тын дын ынх иас иар иад гаад лэх лээн чуудын ' +
   'из изд не но на во до об от за по его года год между область истории нович евич тегин ва ни ун лат жюнь жэнши берди').split(' '))
-FRAG.delete('өөр'); FRAG.delete('год'); FRAG.delete('лэх')
+FRAG.delete('ноос'); FRAG.delete('өөр'); FRAG.delete('год'); FRAG.delete('лэх')
 const TEMDEG = ['түгээмэл алдаа', '-лтанд', 'дахь', 'ь']
 const put = (w, t) => {
   if (FRAG.has(w) || TEMDEG.includes(badShape(w))) return
@@ -176,7 +178,7 @@ for (const l of fs.readFileSync(new URL('./own-words.txt', import.meta.url), 'ut
 let dn = 0
 for (const [w, t] of [...st.values()]) if (t === 'n' || t === 'k') {
   const h = harmony(w), b = dropFleeting(w), P = new Set()
-  for (const x of [w, b]) for (const y of /[аэоөи]$/.test(x) ? [x, x.slice(0, -1)] : [x]) P.add(y + 'л' + h + 'х').add(y + h + 'л' + h + 'х').add(y + 'д' + h + 'х').add(y + 'жих').add(y + (/[аоу]/.test(w) ? 'жуулах' : 'жүүлэх')).add(y + 'чл' + h + 'х').add(y + 'чил' + h + 'х').add(y + 'ших')
+  for (const x of [w, b]) for (const y of /[аэоөи]$/.test(x) ? [x, x.slice(0, -1)] : [x]) P.add(y + 'л' + h + 'х').add(y + h + 'л' + h + 'х').add(y + (/с$/.test(y) ? 'т' : 'д') + h + 'х').add(y + 'жих').add(y + (/[аоу]/.test(w) ? 'жуулах' : 'жүүлэх')).add(y + 'чл' + h + 'х').add(y + 'чил' + h + 'х').add(y + 'ших')
   for (const v of P) if (!badShape(v) || t === 'k') if (!st.has(v + '|v') && fresh(v, 'v', 2)) { put(v, 'v'); dn++ }
 }
 console.log('нэрээс үүссэн үйл үг', dn)
@@ -246,6 +248,22 @@ st.clear(); all.clear()
 for (const [w, t] of kept) if (!D.has(w + '|' + t)) put(w, t)
 for (const w of 'амаргүй гарцаагүй зайлшгүй болзошгүй салшгүй хөдөлшгүй уйгагүй маргаангүй'.split(' ')) for (const x of ['г', 'гээр', 'д', 'н']) all.add(w + x)
 console.log('лавлаж нэмсэн үндэс', r1, 'дан үг', r2, 'эргэлзээтэй тул хассан', D.size)
+// Дүрмээр шүүх: залгавар залгасны улмаас дүрэм зөрчсөн хэлбэр, дүрэм зөрчсөн баталгаагүй монгол үндсийг хасна
+const cut = new Map(), note = (no, w) => (cut.get(no) ?? cut.set(no, []).get(no)).push(w), bad = new Set()
+const list = [...st.values()]
+st.clear(); all.clear()
+for (const [w, t] of list) {
+  const v = t === 'k' || trust.has(w) || MB.has(w) ? [] : violations(w)
+  if (v.length && !trust.has(w) && !ok(w)) { note('үндэс §' + v[0].no, w); continue }
+  st.set(w + '|' + t, [w, t])
+  for (const f of forms(w, t)) {
+    if (all.has(f) || bad.has(f) || TEMDEG.includes(badShape(f))) continue
+    const no = f === w ? null : t === 'k' ? (/([аэоөуү])\1\1|өй|[жчшщ]ы/.test(f) ? '5' : null) : broken(w, f)
+    if (no) { bad.add(f); note('§' + no, f) } else all.add(f)
+  }
+}
+for (const w of 'амаргүй гарцаагүй зайлшгүй болзошгүй салшгүй хөдөлшгүй уйгагүй маргаангүй'.split(' ')) for (const x of ['г', 'гээр', 'д', 'н']) all.add(w + x)
+for (const [no, l] of cut) console.log('дүрмээр хассан', no, l.length, l.sort((x, y) => (W.get(y)?.[0] ?? 0) - (W.get(x)?.[0] ?? 0)).slice(0, 8).map((x) => x + ':' + (W.get(x)?.[0] ?? 0)).join(' '))
 const un = [...st.values()].filter(([w, t]) => t !== 'k' && !script(w))
 console.log('Монгол бичгийн галигтай эсвэл түүнээс үүссэн', st.size - un.length, 'баталгаагүй', un.length, un.sort(() => Math.random() - 0.5).slice(0, 60).map((x) => x.join('/')).join(' '))
 // Оноосон нэр: ихэвчлэн томоор бичигддэг
@@ -253,5 +271,10 @@ const names = [...W].filter(([w, [a, b, d]]) => b >= 3 && d >= 2 && b > 2 * a &&
 fs.writeFileSync(out + '.names', names.join('\n'))
 console.log('оноосон нэр', names.length)
 fs.writeFileSync(out, [...st.values()].map((x) => x.join('\t')).sort().join('\n') + '\n')
-fs.writeFileSync(out + '.forms', [...all].sort().join('\n') + '\n')
+const F = [...all].sort()
+fs.writeFileSync(out + '.forms', F.join('\n') + '\n')
+const G = buildDawg(F)
+fs.writeFileSync(out + '.dawg', Buffer.from(G.buffer))
+fs.writeFileSync(out + '.names.dawg', Buffer.from(buildDawg(names.filter((w) => /^[а-яөүё]+$/.test(w)).sort()).buffer))
+console.log('автомат', G.length, 'ирмэг', (G.byteLength / 1e6).toFixed(1), 'МБ')
 console.log('үндэс', st.size, 'хэлбэр', all.size, 'файл', fs.statSync(out).size)

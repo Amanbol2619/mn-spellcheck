@@ -1,6 +1,5 @@
 // Hunspell (WASM) + монгол хэлний алдааны онцлогт тохирсон санал эрэмбэлэлт
 import { loadHunspell } from './vendor/hunspell.mjs'
-import dict from 'dictionary-mn'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
 import { readData, eachRow } from './store.js'
@@ -324,12 +323,16 @@ function contextAlt(w, p, n) {
   return best
 }
 
-const factory = await loadHunspell()
-const aff = factory.mountBuffer(dict.aff, 'mn.aff')
-const dic = factory.mountBuffer(dict.dic, 'mn.dic')
+// OWN_DICT=1: өөрийн толь (dict/), үгүй бол dictionary-mn
+const OWN = process.env.OWN_DICT ? await import('./dict/own.js') : null
+const dict = OWN ? null : (await import('dictionary-mn')).default
+const hs = OWN ?? (await (async () => {
+  const f = await loadHunspell()
+  return f.create(f.mountBuffer(dict.aff, 'mn.aff'), f.mountBuffer(dict.dic, 'mn.dic'))
+})())
 // Толины зураастай оноосон нэр: Баян-Өлгий, Замын-Үүд (Hunspell хэсэг тус бүрээр нь шалгадаг тул жижиг үсгийг ялгадаггүй)
 const HYPH = new Map()
-for (const l of dict.dic.toString('utf8').split('\n')) {
+for (const l of OWN ? OWN.HYPHENED : dict.dic.toString('utf8').split('\n')) {
   const m = /^([А-ЯӨҮЁ][а-яөүё]*(?:-[А-ЯӨҮЁа-яөүё]+)+)(\/|$)/.exec(l.trim())
   if (m) HYPH.set(m[1].toLowerCase(), m[1])
 }
@@ -385,7 +388,6 @@ function hyphenPartFix(parts, sep) {
   })
   return changed && out.every((p) => !CYRW.test(p) || p.length < 3 || spell(p)) ? out.join(sep) : null
 }
-const hs = factory.create(aff, dic)
 
 const ALPHABET = 'абвгдеёжзийклмноөпрстуүфхцчшщъыьэюя'
 const VOWELS = new Set('аэиоөуүеёюяы')
