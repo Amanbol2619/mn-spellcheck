@@ -21,6 +21,7 @@
     "rev.js",
     "caps.js",
     "align.js",
+    "mongol-codec.js",
     "LICENSE",
     "README.md"
   ],

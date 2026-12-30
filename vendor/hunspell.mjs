@@ -1,13 +1,15 @@
 // Hunspell WASM-ийг шууд ачаалагч. hunspell-asm 4.0.2-ийн build (vendor/hunspell.cjs)-ийг ашиглана,
 // харин түүний emscripten-wasm-loader, nanoid хамаарлыг авахгүй (nanoid-ийн хуучин хувилбар npm audit-д гардаг).
 import { createRequire } from 'node:module'
+import fs from 'node:fs'
+import zlib from 'node:zlib'
 
 const runtime = createRequire(import.meta.url)('./hunspell.cjs')
 
 export async function loadHunspell(timeout = 10000) {
   // Модуль өөрөө then-тэй тул resolve(m) гацна, тиймээс { m } гэж ороож өгнө
   const { m: mod } = await new Promise((resolve, reject) => {
-    const m = {}
+    const m = { wasmBinary: zlib.brotliDecompressSync(fs.readFileSync(new URL('./hunspell.wasm.br', import.meta.url))) }
     const t = setTimeout(() => reject(new Error('Hunspell WASM ачаалж чадсангүй')), timeout)
     m.onAbort = (r) => { clearTimeout(t); reject(r instanceof Error ? r : new Error(String(r))) }
     m.onRuntimeInitialized = () => { clearTimeout(t); resolve({ m }) }

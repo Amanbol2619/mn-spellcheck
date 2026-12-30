@@ -2,12 +2,14 @@
 // Толинд "хөгж → ᠬᠥᠭᠵᠢ" үндэс, "судлал", "хариуцлага", "засвар" мэт үүсмэл нэр байдаг ч "хөгжих", "хариуцах" нь байдаггүй.
 // Тэдгээрээс үйл үгийн бичлэгийг гаргаж, freq.tsv-д бодитоор тааралддагийг л нэмнэ. Гараар шалгасан нь: scripts/mongol-extra.txt
 // Дахин ажиллуулахад аюулгүй: толинд аль хэдийн байгаа үгийг өөрчлөхгүй.
+import { lexiconJs } from './compact.mjs'
+import { readData } from '../store.js'
 import fs from 'node:fs'
 import LEX from '../data/mongol-lexicon.js'
 
 const file = new URL('../data/mongol-lexicon.js', import.meta.url)
 const C = new Map(LEX.split('\n').map((l) => { const [c, , ...m] = l.split('\t'); return [c, m.map((x) => x.replace(/[᠋-᠍᠏]/g, ''))] }))
-const F = new Map(fs.readFileSync(new URL('../data/freq.tsv', import.meta.url), 'utf8').split('\n').map((l) => { const [c, f] = l.split('\t'); return [c, +f || 0] }))
+const F = new Map(readData('freq').split('\n').map((l) => { const [c, f] = l.split('\t'); return [c, +f || 0] }))
 const front = (s) => /[ᠡᠥᠦᠧ]/.test(s) || !/[ᠠᠣᠤ]/.test(s)
 const manual = new Map()
 for (const l of fs.readFileSync(new URL('mongol-extra.txt', import.meta.url), 'utf8').split(/\r?\n/)) {
@@ -51,5 +53,5 @@ for (const [c, cand] of found) {
 }
 for (const [c, m] of manual) if (!C.has(c)) add.push([c, F.get(c) ?? 0, m].join('\t'))
 const src = fs.readFileSync(file, 'utf8')
-fs.writeFileSync(file, src.slice(0, src.indexOf('export default')) + 'export default ' + JSON.stringify([...LEX.split('\n'), ...add].join('\n')) + '\n')
+fs.writeFileSync(file, lexiconJs([...LEX.split('\n'), ...add].join('\n'), src.slice(0, src.indexOf('import {'))))
 console.log('нэмсэн', add.length, '(гараар', [...manual.keys()].filter((c) => !C.has(c)).length + ')', 'зөрчилтэй тул орхисон', conflict)

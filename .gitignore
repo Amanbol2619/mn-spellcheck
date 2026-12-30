@@ -1,3 +1,6 @@
 node_modules
 feedback.jsonl
 *.zip
+# npm run pack-data-ийн эх; node scripts/pack-data.mjs --unpack гэж буцааж гаргана
+data/*.tsv
+desktop.ini

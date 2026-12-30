@@ -1,23 +1,30 @@
 // Монгол бичгийн хөрвүүлэгчийг тусдаа жижиг npm багцууд болгон хуулна: packages/mongol-bichig, packages/mongolian-script
 // (ижил код, өөр нэр). Эх код нэг л газар (mongol-bichig.js, data/mongol-lexicon.js) байна.
 import fs from 'node:fs'
+import { readData } from '../store.js'
+import { countsJs, wordsJs } from './compact.mjs'
 
 const root = new URL('../', import.meta.url)
+// Багц зөв бичгийн тольгүй: дүрмээр буцаахад гажих харь үгсийг (проект, робот) жагсаалтад нь нэмнэ
+const { _LOAN } = await import('../spell.js'), raw = await import('../mongol-bichig.js')
+const extra = [..._LOAN].filter((w) => w.length >= 4 && w !== 'гель' && raw.fromMongolScript(raw.toMongolScript(w)).toLowerCase() !== w)
 const src = fs.readFileSync(new URL('mongol-bichig.js', root), 'utf8').replace(/\r\n/g, '\n')
 if (!src.includes("from './data/mongol-lexicon.js'")) throw new Error('lexicon import олдсонгүй')
 if (!src.includes('  const freq = opts.freq\n')) throw new Error('freq мөр олдсонгүй')
 // Буцаан хөрвүүлэхэд ижил бичлэгтэй үгсийг (газрын/газарын) ялгах давтамж: 10+ удаа гарсан үгс
-const freqTxt = fs.readFileSync(new URL('data/freq.tsv', root), 'utf8').split('\n').filter((l) => +l.split('\t')[1] >= 10).join('\n')
+const freqTxt = readData('freq').split('\n').filter((l) => +l.split('\t')[1] >= 10).join('\n')
 // Том үсгээр бичдэг нэр: түгээмэл нь л (бүтэн жагсаалт mongolian-spellcheck-д)
 const fr = new Map(freqTxt.split('\n').map((l) => l.split('\t'))), f = (w) => +(fr.get(w) ?? 0)
-const capsTxt = fs.readFileSync(new URL('data/caps.tsv', root), 'utf8').split(/\r?\n/).filter((l) => l && (/[ >]/.test(l) ? l.replace(/^!/, '').split(/[ >]/).every((w) => f(w) >= 400) : f(l.replace(/^-/, '')) >= 20)).join('\n')
+const capsTxt = readData('caps').split(/\r?\n/).filter((l) => l && (/[ >]/.test(l) ? l.replace(/^!/, '').split(/[ >]/).every((w) => f(w) >= 400) : f(l.replace(/^-/, '')) >= 20)).join('\n')
+if (!src.includes("export const LOANS = new Set('")) throw new Error('LOANS олдсонгүй')
 const index = src
-  .replace("from './data/mongol-lexicon.js'", "from './lexicon.js'\nimport FREQ_TXT from './freq.js'\nimport CAPS_TXT from './caps.js'")
+  .replace("export const LOANS = new Set('", (x) => x + extra.join(' ') + ' ')
+  .replace("from './data/mongol-lexicon.js'", "from './lexicon.js'\nimport freqMap from './freq.js'\nimport CAPS_LIST from './caps.js'")
   .replace("from './data/mongol-rev.js'", "from './rev.js'")
   .replace("from './data/mongol-align.js'", "from './align.js'")
   .replace('  const freq = opts.freq\n', '  const freq = opts.freq ?? defaultFreq()\n')
   .replace('export function fromMongolScript(', 'function fromRaw(')
-  .replace('export default {', `const CAPS = new Set(CAPS_TXT.split('\\n'))
+  .replace('export default {', `const CAPS = new Set(CAPS_LIST)
 // Буцаасан үгийн код эх бичигтэйгээ таарахгүй бол яг таарах үгийг авна: барс (бар биш), алмазын (алмажын биш)
 const PK_FIXED = new Set('амыг ярианд тарианд шуудайны шороонд даа дээ доо дөө буй бий дараа дарга өөрийгөө сарын руу рүү луу лүү руугаа рүүгээ луугаа лүүгээ уу үү юу юү'.split(' '))
 const PK_SWAP = { о: 'у', у: 'о', ө: 'ү', ү: 'ө', ж: 'з', з: 'ж', ч: 'ц', ц: 'ч' }
@@ -61,14 +68,15 @@ export function fromMongolScript(text, opts = {}) {
 }
 export default {`)
   .replace('export default {', `let DF = null
-const defaultFreq = () => DF ??= ((m) => (w) => m.get(w) ?? 0)(new Map(FREQ_TXT.split('\\n').map((l) => { const t = l.indexOf('\\t'); return [l.slice(0, t), +l.slice(t + 1)] })))
+const defaultFreq = () => DF ??= ((m) => (w) => m.get(w) ?? 0)(freqMap())
 export default {`)
 if (/from '\.\/data\//.test(index)) throw new Error('багцад хуулаагүй data файл байна')
 for (const name of ['mongol-bichig', 'mongolian-script']) {
   const out = new URL(`../packages/${name}/`, import.meta.url)
-  fs.writeFileSync(new URL('freq.js', out), '// Үгийн давтамж (Монгол Википедиа, мэдээ), CC BY-SA 4.0\nexport default ' + JSON.stringify(freqTxt) + '\n')
+  fs.writeFileSync(new URL('freq.js', out), countsJs(freqTxt.split('\n').map((l) => l.split('\t')), '// Үгийн давтамж (Монгол Википедиа, мэдээ), CC BY-SA 4.0\n', './mongol-codec.js'))
   fs.writeFileSync(new URL('index.js', out), index)
-  fs.writeFileSync(new URL('caps.js', out), '// Том үсгээр бичдэг нэр (Монгол Википедиа), CC BY-SA 4.0\nexport default ' + JSON.stringify(capsTxt) + '\n')
+  fs.writeFileSync(new URL('caps.js', out), wordsJs(capsTxt.split('\n'), '// Том үсгээр бичдэг нэр (Монгол Википедиа), CC BY-SA 4.0\n', './mongol-codec.js'))
+  fs.copyFileSync(new URL('data/mongol-codec.js', root), new URL('mongol-codec.js', out))
   fs.copyFileSync(new URL('data/mongol-lexicon.js', root), new URL('lexicon.js', out))
   fs.copyFileSync(new URL('data/mongol-rev.js', root), new URL('rev.js', out))
   fs.copyFileSync(new URL('data/mongol-align.js', root), new URL('align.js', out))

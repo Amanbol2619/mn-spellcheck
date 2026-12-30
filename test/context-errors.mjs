@@ -1,12 +1,13 @@
 // Зөв үг болчихдог алдаа (ирж→ирч, хүн→хүүн): Википедиагийн өгүүлбэрт оруулж хэдийг нь олохыг,
 // мөн зөв өгүүлбэр, чатын өгүүлбэрт хэдэн буруу дохио өгөхийг хэмжинэ. SHOW=30 алдсаныг жагсаана
+import { readData } from '../store.js'
 import fs from 'node:fs'
 import { check, spell } from '../spell.js'
 const dir = new URL('./', import.meta.url)
 const read = (f) => fs.readFileSync(new URL(f, dir), 'utf8').split(/\r?\n/).filter((l) => l && l[0] !== '#')
 const wiki = read('wiki-sentences.txt')
 const chat = [...new Set(fs.readdirSync(dir).filter((f) => /latin.*\.txt$/.test(f)).flatMap(read).map((l) => l.split('|')[1]?.trim()).filter((c) => c && /[а-яөүё]/.test(c)))]
-const FREQ = new Map(fs.readFileSync(new URL('../data/freq.tsv', dir), 'utf8').split('\n').map((l) => l.split('\t')).map(([w, n]) => [w, +n]))
+const FREQ = new Map(readData('freq').split('\n').map((l) => l.split('\t')).map(([w, n]) => [w, +n]))
 let seed = 5
 const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
 const KINDS = {

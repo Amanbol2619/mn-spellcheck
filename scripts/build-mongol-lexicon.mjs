@@ -1,6 +1,8 @@
 // Монгол бичгийн толь бүтээх: node scripts/build-mongol-lexicon.mjs <mazaalai.csv> <eck.csv> <kaikki-pairs.tsv>
 // Эх сурвалж (бүгд нээлттэй): suragch/mongolian-datasets mazaalai + Greg Eck (CC0), Wiktionary/kaikki.org (CC BY-SA 4.0)
 // Гаралт: data/mongol-lexicon.js — "кирилл\tдавтамж\tмонгол бичиг[\tөөр хувилбар…]" мөрүүд
+import { lexiconJs } from './compact.mjs'
+import { readData } from '../store.js'
 import fs from 'node:fs'
 const [maz, eck, wik] = process.argv.slice(2)
 const MS = /^[\u1800-\u18AF\u202F\u180B-\u180F ]+$/, CY = /^[а-яөүё][а-яөүё -]*$/
@@ -21,7 +23,7 @@ for (const l of fs.readFileSync(eck, 'utf8').split(/\r?\n/).slice(1)) { const f 
 for (const l of fs.readFileSync(wik, 'utf8').split('\n')) { const [c, ms] = l.split('\t'); if (ms) for (const m of ms.split('|')) add('wiktionary', c, m) }
 const order = ['mazaalai', 'wiktionary', 'eck']
 const words = new Set(order.flatMap((k) => [...src[k].keys()]))
-const FREQ = new Map(fs.readFileSync(new URL('../data/freq.tsv', import.meta.url), 'utf8').split('\n').map((l) => l.split('\t')).map(([w, f]) => [w, +f || 0]))
+const FREQ = new Map(readData('freq').split('\n').map((l) => l.split('\t')).map(([w, f]) => [w, +f || 0]))
 const out = []
 for (const c of [...words].sort()) {
   // Хэдэн эх сурвалж санал нийлж байгаагаар, тэнцвэл mazaalai > wiktionary > eck
@@ -42,8 +44,7 @@ for (const c of [...words].sort()) {
   out.push([c, FREQ.get(c) ?? 0, ...forms.slice(0, 3)].join('\t'))
 }
 const body = out.join('\n')
-fs.writeFileSync(new URL('../data/mongol-lexicon.js', import.meta.url),
+fs.writeFileSync(new URL('../data/mongol-lexicon.js', import.meta.url), lexiconJs(body,
   '// Кирилл → монгол бичиг толь. Эх сурвалж: suragch/mongolian-datasets (mazaalai, Greg Eck; CC0 1.0),\n' +
-  '// Wiktionary via kaikki.org (CC BY-SA 4.0). Энэ файл CC BY-SA 4.0. scripts/build-mongol-lexicon.mjs-ээр үүсгэв.\n' +
-  'export default ' + JSON.stringify(body) + '\n')
+  '// Wiktionary via kaikki.org (CC BY-SA 4.0). Энэ файл CC BY-SA 4.0. scripts/build-mongol-lexicon.mjs-ээр үүсгэв.\n'))
 console.log('entries', out.length, 'bytes', body.length)

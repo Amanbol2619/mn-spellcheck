@@ -1,5 +1,6 @@
 // Санамсаргүй өгүүлбэрийн тест: ажиллуулах бүрд өөр өгүүлбэр сугалж, латин → кирилл, алдаа засах, худал дохио, монгол бичгийг зэрэг шалгана
 // node test/random-text.mjs [тоо=400]    SEED=123 давтахад, SHOW=1 алдаануудыг бүгдийг харуулна
+import { readData } from '../store.js'
 import fs from 'node:fs'
 import { check, toCyrillic, toMongolScript, fromMongolScript, spell } from '../spell.js'
 const seed0 = +(process.env.SEED ?? (Date.now() ^ process.pid) % 1e9 >>> 0), N = +(process.argv[2] ?? 400)
@@ -68,7 +69,7 @@ for (const [name, conv, min] of [['Латин → кирилл, үг', (s) => to
 }
 {
   // Монгол латин өгүүлбэрт хольж бичсэн англи үг (meeting, wallet) утгагүй кирилл болохгүй
-  const EN = fs.readFileSync(new URL('../data/english.tsv', import.meta.url), 'utf8').split(/\r?\n/).filter((w) => w.length >= 4)
+  const EN = readData('english').split(/\r?\n/).filter((w) => w.length >= 4)
   const bad = []
   let n = 0, ok = 0
   for (const s of lines) {

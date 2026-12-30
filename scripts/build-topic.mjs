@@ -1,11 +1,12 @@
 // Латинаар ижил бичигдэх үгсийг (sum → сум/сүм) өгүүлбэрийн бусад үгээр ялгах холбоос: node scripts/build-topic.mjs <train.txt> [үг тутмын тоо]
 //   → data/topic.tsv: үг <tab> "язгуур оноо×10" … (сүм: хийд 40, шашны 31; сум: аймг 30)
+import { readData } from '../store.js'
 import fs from 'node:fs'
 import { topicStem } from '../spell.js'
 const [src, K = 40, out = 'data/topic.tsv'] = process.argv.slice(2)
 const fold = (w) => w.replace(/[оөуү]/g, 'U').replace(/ь/g, '').replace(/й/g, 'и').replace(/ы/g, 'ии')
 const groups = new Map()
-for (const l of fs.readFileSync(new URL('../data/freq.tsv', import.meta.url), 'utf8').split('\n')) {
+for (const l of readData('freq').split('\n')) {
   const [w, f] = l.split('\t')
   if (+f < 20 || w.length < 2 || !/^[а-яөүё]+$/.test(w)) continue
   const k = fold(w)

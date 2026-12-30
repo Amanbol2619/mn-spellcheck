@@ -1,5 +1,6 @@
 // Монгол бичгийн бичлэгийн зөв эсэх: гараар шалгасан хэлбэрүүд + толиос нуусан үгсийг таах хэмжилт
 // node test/mongol-spelling.mjs        («_» = нарийн зай U+202F, «~» = MVS U+180E)
+import { readData } from '../store.js'
 import fs from 'node:fs'
 import { toMongolScript, fromMongolScript as fromMongolOnly, _internal } from '../mongol-bichig.js'
 import { fromMongolScript, spell } from '../spell.js'
@@ -64,7 +65,7 @@ const FORMS = `юань=ᠶᠤᠸᠠᠨ;тэрбээр=ᠲᠡᠷᠡ_ᠪᠡᠷ;э
 }
 {
   // Зөв бичгийн тольгүй (npm-ийн mongol-bichig багц): нэг л удаа тааралдсан ховор үгс
-  const W = fs.readFileSync(new URL('../data/freq.tsv', import.meta.url), 'utf8').split('\n').map((l) => l.split('\t')).filter(([w, f]) => +f === 1 && /^[а-яөүё]{4,}$/.test(w)).map((x) => x[0]).filter((_, i) => i % 17 === 0).filter(spell)
+  const W = readData('freq').split('\n').map((l) => l.split('\t')).filter(([w, f]) => +f === 1 && /^[а-яөүё]{4,}$/.test(w)).map((x) => x[0]).filter((_, i) => i % 17 === 0).filter(spell)
   report('Ховор үгсийг тольгүйгээр буцаах', W.filter((w) => fromMongolOnly(toMongolScript(w)).toLowerCase() === w).length, W.length, 73)
 }
 process.exit(fails ? 1 : 0)

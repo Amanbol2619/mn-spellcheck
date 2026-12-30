@@ -276,7 +276,7 @@
     </div>
     <a class="card ext" href="/zuv-bichig.apk" download="zuv-bichig.apk">
       <span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 7v7M9 11l3 3 3-3M10.5 18.5h3"/></svg></span>
-      <div><b>Android апп татах</b><span>APK, 33 МБ. Android 7 ба түүнээс дээш. Суулгахад «үл мэдэгдэх эх сурвалж»-ийг зөвшөөрнө.</span></div>
+      <div><b>Android апп татах</b><span>APK, 16 МБ. Android 7 ба түүнээс дээш. Суулгахад «үл мэдэгдэх эх сурвалж»-ийг зөвшөөрнө.</span></div>
     </a>
     <div class="card info">
       <div class="info-head"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/></svg><b>Миний толь</b> <span class="status">· энэ хөтөч дээр</span></div>
@@ -455,13 +455,24 @@ new IntersectionObserver(([e]) => { listSeen = e.isIntersecting; renderJump() })
 jump.onclick = () => issuesEl.parentElement.scrollIntoView({ behavior: 'smooth', block: 'start' })
 function render() { renderBackdrop(); renderIssues(); renderStats(); renderLat(); fitEditor(); renderJump() }
 
+// Сервер шинэчлэгдэж байх агшинд хариу тасарвал нэг удаа дахин илгээнэ → [хариу, өгөгдөл]
+async function post(url, data) {
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      return [r, await r.json()]
+    } catch (e) {
+      if (i) throw e
+      await new Promise((f) => setTimeout(f, 1200))
+    }
+  }
+}
 async function runCheck() {
   const text = ta.value, id = ++reqId
   localStorage.setItem(TEXT_KEY, text)
   if (!text.trim()) { issues = []; render(); return }
   try {
-    const r = await fetch('/api/v1/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ignore: userDict, latin: latinMode ? 'force' : 'auto', style: true }) })
-    const data = await r.json()
+    const [r, data] = await post('/api/v1/check', { text, ignore: userDict, latin: latinMode ? 'force' : 'auto', style: true })
     if (id !== reqId || text !== ta.value) return // хуучирсан хариу
     if (!r.ok) { issuesEl.innerHTML = `<div class="empty">${esc(data.error || 'Алдаа гарлаа')}</div>`; return }
     issues = data.issues
@@ -598,8 +609,7 @@ $('latBtn').onclick = async () => {
   if (!latinMode && visibleIssues().filter(isTranslit).length >= 3) {
     $('latBtn').disabled = true
     try {
-      const r = await fetch('/api/v1/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ignore: userDict, latin: 'force', style: true }) })
-      const d = await r.json()
+      const [r, d] = await post('/api/v1/check', { text, ignore: userDict, latin: 'force', style: true })
       if (r.ok && text === ta.value) { reqId++; issues = d.issues }
     } catch {}
     $('latBtn').disabled = false

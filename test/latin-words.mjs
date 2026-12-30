@@ -1,7 +1,8 @@
 // Хамгийн түгээмэл 30,000 үгийг гурван янзын латинаар бичээд буцааж хөрвүүлнэ (давтамжаар жигнэсэн зөв хувь)
+import { readData } from '../store.js'
 import fs from 'node:fs'
 import { toCyrillic, spell } from '../spell.js'
-const F = new Map(fs.readFileSync(new URL('../data/freq.tsv', import.meta.url), 'utf8').split('\n').map((l) => l.split('\t')).map((a) => [a[0], +a[1]]))
+const F = new Map(readData('freq').split('\n').map((l) => l.split('\t')).map((a) => [a[0], +a[1]]))
 const words = [...F].filter((a) => /^[а-яөүё]{3,}$/.test(a[0]) && spell(a[0])).sort((a, b) => b[1] - a[1]).slice(0, 30000)
 const B = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'ye', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'ii', ь: 'i', э: 'e', ю: 'yu', я: 'ya', ө: 'u', ү: 'u' }
 let bad = 0

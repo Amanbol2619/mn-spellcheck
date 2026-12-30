@@ -37,7 +37,18 @@ function logUsage() {
   if (usage.day !== day()) usage = newUsage()
 }
 setInterval(logUsage, 3600e3).unref()
-process.on('SIGTERM', () => { logUsage(); process.exit(0) })
+// Шинэ хувилбар солигдох үед: ирсээр байгаа хүсэлтэд 4 сек хариулсаар, эхэлсэн хариуг дуусгаад унтарна
+let stopping = false
+process.on('SIGTERM', () => {
+  if (stopping) return
+  stopping = true
+  logUsage()
+  setTimeout(() => {
+    server.close(() => process.exit(0))
+    server.closeIdleConnections()
+    setTimeout(() => process.exit(0), 15000).unref()
+  }, 4000)
+})
 function count(key, ip, chars = 0) {
   if (usage.day !== day()) logUsage()
   usage[key]++; total[key]++
@@ -173,6 +184,7 @@ function serveStatic(req, res, url) {
 }
 
 const server = http.createServer(async (req, res) => {
+  if (stopping) res.setHeader('Connection', 'close')
   const url = new URL(req.url, 'http://x')
   try {
     if (url.pathname.startsWith('/api/')) await api(req, res, url)

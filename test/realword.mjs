@@ -1,10 +1,11 @@
 // node test/realword.mjs <dir>... — бодит үгтэй давхцсан алдааг (бүх→бух, хоол→хол) зөв текстэд оруулж,
 // контекстоор хэдийг барьж байгааг, мөн цэвэр текстэд хэдийг буруу тэмдэглэж байгааг хэмжинэ
+import { readData } from '../store.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { check } from '../spell.js'
 
-const pairs = fs.readFileSync(new URL('../data/context.tsv', import.meta.url), 'utf8').split('\n')
+const pairs = readData('context').split('\n')
   .filter((l) => l.startsWith('P\t')).map((l) => l.split('\t'))
 const rev = new Map() // зөв үг → алдаатай хэлбэрүүд
 for (const [, a, b] of pairs) { if (!rev.has(b)) rev.set(b, []); rev.get(b).push(a) }
