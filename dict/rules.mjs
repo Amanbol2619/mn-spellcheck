@@ -1,0 +1,236 @@
+// Өөрийн толины дүрэм (туршилт): үгийн бүтцийн шалгуур, нэрийн нөхцөл, үйл үгийн хувилал.
+// Монгол хэлний зөв бичгийн дүрмээр бичсэн; өөр толиос үг, дүрмийн файл аваагүй.
+const VOWEL = /[аэиоуөүяеёюый]/, LONG = /(?:аа|ээ|оо|өө|уу|үү|ий|ай|эй|ой|уй|үй|юу|юү|яа|еэ|еө|ёо|иа|иу|ио|иэ)$/
+const FREE = /[дтзжцчсшх]/ // заримдаг: эгшиггүй байж чадна. Эгшигт: м н г л б в р
+const isV = (c) => !!c && VOWEL.test(c)
+
+// Эгшиг зохицол: а э о ө-ийн аль нь залгах вэ
+export function harmony(w) {
+  const v = [...w].filter((c) => 'аэоөуүяеёюы'.includes(c))
+  for (let i = v.length - 1; i >= 0; i--) {
+    const c = v[i]
+    if (c === 'а' || c === 'у' || c === 'я' || c === 'ы') return 'а'
+    if (c === 'о' || c === 'ё') return 'о'
+    if (c === 'ө') return 'ө'
+    if (c === 'э' || c === 'ү') return 'э'
+    if (c === 'е') return v[i - 1] === 'ө' ? 'ө' : 'э' // үе, өвөе
+  }
+  return 'э' // бичиг, жил: зөвхөн и
+}
+const back = (h) => h === 'а' || h === 'о'
+const A = (s, h) => s.replace(/A/g, h).replace(/U/g, back(h) ? 'у' : 'ү')
+
+// Балархай эгшиг гээгдэх: газар→газр-, эрдэм→эрдм-, ажил→ажл-; монгол, эхнэр хэвээр
+let keep = false // гээгдүүлэхгүй: авах→авахын, хятад→хятадын
+export function dropFleeting(w) {
+  if (keep) return w
+  const m = /^(.*)([бвгджзклмнпрстхцчшфщ])([аэоөи])([бвгджзлмнрстхцчш])$/.exec(w)
+  if (!m || !/[аэиоуөүяеёюы]/.test(m[1])) return w
+  const [, a, c, v, d] = m
+  if (v === 'и' && !/[жчш]/.test(c)) return w
+  if (!FREE.test(c) && !isV(a.at(-1))) return w
+  if (c === 'н') return w // чанар→чанарын; ангилал→ангиллын
+  if (FREE.test(c) && FREE.test(a.at(-1) ?? '')) return w // хөгжсөн→хөгжсөнөөр, нөхцөл→нөхцөлийг
+  return a + c + d
+}
+// Эгшгээр эхэлсэн нөхцөл (Aас, Aар, AA)
+function addV(w, suf, h) {
+  if (LONG.test(w)) return w + 'г' + A(suf, h)
+  if (/ь$/.test(w)) return w.slice(0, -1) + 'и' + A(suf, h).slice(1)
+  if (/и$/.test(w)) return w + A(suf, h).slice(1)
+  if (/[яеё]$/.test(w)) return w + A(suf, h).slice(1)
+  if (/[аэоө]$/.test(w)) return w.slice(0, -1) + A(suf, h)
+  return dropFleeting(w) + A(suf, h)
+}
+const soft = (b, h) => !back(h) || /[жчшгкщиь]$/.test(b)
+function gen(w, h) {
+  if (/й$/.test(w)) return [w + 'н']
+  if (LONG.test(w)) return [w + 'гийн']
+  if (/[ьи]$/.test(w)) return [w.slice(0, -1) + 'ийн']
+  if (/[яеё]$/.test(w)) return [w + (/е$/.test(w) ? 'ийн' : w.at(-1) === 'я' ? 'гийн' : 'гийн'), w.slice(0, -1) + (back(h) ? 'ын' : 'ийн')].slice(0, /е$/.test(w) ? 1 : 2)
+  const b = /[аэоө]$/.test(w) ? w.slice(0, -1) : dropFleeting(w)
+  if (/н$/.test(w)) return [b + (back(h) ? 'ы' : 'ий')]
+  return [b + (soft(b, h) && !(b !== w && /[аоэө]$/.test(w) && back(h) && /[гк]$/.test(b)) ? 'ийн' : 'ын')]
+}
+function acc(w, h) {
+  if (/й$/.test(w) || LONG.test(w)) return [w + 'г']
+  if (/[ьи]$/.test(w)) return [w.slice(0, -1) + 'ийг']
+  if (/е$/.test(w)) return [w + 'ийг']
+  if (/[яё]$/.test(w)) return [w + 'г']
+  const b = /[аэоө]$/.test(w) ? w.slice(0, -1) : dropFleeting(w)
+  return [b + (soft(b, h) && !(/[аоэө]$/.test(w) && back(h) && /[гк]$/.test(b)) ? 'ийг' : 'ыг')]
+}
+function dat(w, h, seen) {
+  if (isV(w.at(-1)) || /[ьй]$/.test(w)) return [w + 'д']
+  const c = w.at(-1), p = w.at(-2)
+  if (/[гк]/.test(c)) return [w + 'т']
+  if (c === 'р') { const o = [w + 'т', w + 'д']; const k = o.map((x) => seen?.(x) ?? 1); return k[0] >= 8 * k[1] ? [o[0]] : k[1] >= 8 * k[0] ? [o[1]] : o }
+  if (c === 'с') return isV(p) ? [w + 'т', w + h + 'д'].slice(0, w.length < 4 ? 2 : 1) : [w + h + 'д']
+  if (/[мнлбвпф]/.test(c)) return [w + 'д']
+  const b = dropFleeting(w)
+  if (/[жчш]/.test(c)) return [b + 'ид', b + h + 'д']
+  return [b + h + 'д']
+}
+// Тийн ялгалын хэлбэрүүд. n: далд н-тэй (мод→модны), g: далд г-тэй (байшин→байшингийн)
+export function cases(w, opt = {}) {
+  const old = keep
+  keep = opt.keep ?? old
+  try { return cases0(w, opt) } finally { keep = old }
+}
+function cases0(w, { n = false, g = false, seen } = {}) {
+  const h = harmony(w), o = [], put = (...x) => o.push(...x), y = back(h)
+  const self = (f) => { // хамаатуулах
+    if (/(ын|ийн|ы|ий|йн)$/.test(f)) return f.replace(/(ы|ий)$/, '$1н') + 'х' + h + h
+    return null
+  }
+  const G = gen(w, h), hid = n && !/н$/.test(w)
+  const gs = [...G]
+  if (hid) gs.push((/ь$/.test(w) ? w.slice(0, -1) + 'и' : dropVowelFor(w)) + (y ? 'ны' : 'ний'))
+  if (g && /н$/.test(w)) gs.push(w + 'гийн')
+  // байрны, байрныхаа, байрных(ыг), байрныхан
+  for (const x of gs) {
+    const k = x + 'х', e = h === 'э' || h === 'ө' ? h : h
+    put(x, self(x), k, k + e + e, k + 'т', k + 'д' + e + e, k + (y ? 'ыг' : 'ийг'), k + (y ? 'ын' : 'ийн'), k + e + e + 'с', k + e + e + 'р', k + e + 'н', k + 'н' + (y ? 'ы' : 'ий'), k + 'н' + (y ? 'ыг' : 'ийг'), k + e + 'нд', k + e + 'нт' + e + 'й')
+  }
+  const ac = acc(w, h)
+  if (g && /н$/.test(w)) ac.push(w + 'г')
+  for (const x of ac) put(x, /[ыи]й?г$/.test(x) ? x.slice(0, -1) + (y ? '' : '') + 'г' + h + h : x + h + h)
+  const ds = dat(w, h, seen)
+  if (hid) ds.push((/ь$/.test(w) ? w.slice(0, -1) + 'и' : /[аэоөиуүйяеё]$/.test(w) ? w : dropFleeting(w) + h) + 'нд')
+  if (/[аэоө]д$/.test(ds.at(-1)) || /[дтзсцхжчш]$/.test(w)) put(w + 'д' + h + h, w + 'т' + h + h)
+  for (const x of ds) put(x, x + h + h, x + h + 'х', x.replace(/[дт]$/, '') + (/т$/.test(x) ? 'т' : 'д') + (h === 'э' ? 'эх' : h + 'х'))
+  const ab = [addV(w, 'AAс', h)]
+  if (hid) ab.push((/ь$/.test(w) ? w.slice(0, -1) + 'и' : dropVowelFor(w)) + A('нAAс', h))
+  if (g && /н$/.test(w)) ab.push(w + A('гAAс', h))
+  for (const x of ab) put(x, x + h + h)
+  const ins = [addV(w, 'AAр', h)]
+  if (g && /н$/.test(w)) ins.push(w + A('гAAр', h))
+  for (const x of ins) put(x, x + h + h)
+  put(addV(w, 'AA', h))
+  if (g && /н$/.test(w)) put(w + 'г' + h + h)
+  const t = h === 'ө' ? 'э' : h
+  for (const x of ['т' + t + 'й', 'гүй']) {
+    const k = x === 'гүй' ? 'э' : h
+    put(w + x, w + x + 'г', w + x + 'д', w + x + 'н', w + x + 'г' + k + k, w + x + 'г' + k + k + 'р', w + x + 'г' + k + k + 'с')
+  }
+  put(w + 'гүйчүүд', w + 'л' + t + 'г')
+  return o.filter(Boolean)
+}
+// Далд н-ийн өмнө: ус→усн-, мөнгө→мөнгөн-, газар→газрн- биш газарн-
+const dropVowelFor = (w) => w
+export function plurals(w, { n = false, g = false } = {}) {
+  const h = harmony(w), u = back(h) ? 'ууд' : 'үүд', o = []
+  if (LONG.test(w) || /й$/.test(w)) o.push(w + 'н' + u)
+  else if (/[ьи]$/.test(w)) o.push(w.slice(0, -1) + 'и' + u.slice(1), w.replace(/ь$/, 'и') + 'н' + u)
+  else if (/[яеё]$/.test(w)) o.push(w + 'н' + u)
+  else if (/[аэоө]$/.test(w)) o.push(w.slice(0, -1) + u, w + 'н' + u)
+  else o.push(dropFleeting(w) + u)
+  if (n && !/н$/.test(w)) o.push(w + 'н' + u)
+  if (/[аэоө]н$/.test(w) && w.length > 3) o.push(w.slice(0, -1) + 'д')
+  if (g && /н$/.test(w)) o.push(w + 'г' + u) // байшингууд
+  if (/ч$/.test(w)) o.push(w + 'ид')
+  if (/чин$/.test(w)) o.push(w.slice(0, -1) + 'д')
+  if (/[аэоө]$/.test(w) || LONG.test(w)) o.push(w + 'с')
+  return o
+}
+export function nounForms(w, opt = {}) {
+  const o = [w, ...cases(w, opt)]
+  for (const p of plurals(w, opt)) o.push(p, ...cases(p, {}))
+  return o
+}
+
+// Үйл үг: үндсийг нэр үйл (-х)-аас гаргана
+export function verbStem(inf) {
+  if (!/х$/.test(inf)) return null
+  const b = inf.slice(0, -1)
+  if (LONG.test(b)) return { s: b, t: 'L' } // суу-, хий-
+  if (/[жчш]и$/.test(b)) return { s: b.slice(0, -1), t: 'C', i: true } // бич-, унш-
+  if (/и$/.test(b)) return { s: b.slice(0, -1), t: 'S' } // ярь-, харь-
+  if (/[аэоө]$/.test(b)) return { s: b.slice(0, -1), t: 'C' }
+  return null
+}
+// Гийгүүлэгчээр эхэлсэн нөхцөлийн өмнөх үндэс: эхл→эхэл, ажилл→ажилла, унш→унш
+export function preC(v, h, suf, seen) {
+  const { s, t } = v
+  if (t === 'L') return [s]
+  if (t === 'S') return [/^[нвлм]/.test(suf) && suf !== 'вAл' ? s + 'и' : s + 'ь']
+  const e = v.i ? 'и' : h, c = s.at(-1), p = s.at(-2)
+  if (isV(p) || !p) return /[шжч]/.test(c) && /^[нв]$/.test(suf) ? [s + e] : [s]
+  // Хоёр гийгүүлэгчээр төгссөн
+  if (FREE.test(c)) return /^н|^г|^м|^в/.test(suf) ? [s + e] : [s]
+  if (c === p || c === 'г') return [s + e]
+  const before = s.slice(0, -1) + (/[жчш]/.test(p) ? 'и' : h) + c, after = s + e
+  if (FREE.test(p) && isV(s.at(-3))) return [before]
+  const k = seen ? [seen(before + A('сAн', h)) + seen(before + 'ж') + seen(before + A('дAг', h)), seen(after + A('сAн', h)) + seen(after + 'ж') + seen(after + A('дAг', h))] : [1, 1]
+  return k[0] > 3 * k[1] ? [before] : k[1] > 3 * k[0] ? [after] : [before, after]
+}
+function addVv(v, suf, h) {
+  const x = A(suf, h)
+  if (v.t === 'L') return v.s + 'г' + x
+  if (v.t === 'S') return v.s + 'и' + x.slice(1)
+  return v.s + x
+}
+export function verbForms(inf, { seen, depth = 0 } = {}) {
+  const v = verbStem(inf)
+  if (!v) return []
+  const h = harmony(inf.slice(0, -1)), o = [inf], put = (...x) => o.push(...x), e = v.i ? 'и' : h
+  const C = (suf) => preC(v, h, suf, seen).map((b) => b + A(suf, h))
+  const short = (x) => (v.t === 'L' ? v.s + x : v.t === 'S' ? v.s + 'и' + x : v.s + e + x)
+  // Тодотгол нэр мэт нөхцөл авдаг: явсан, явдаг, явах, явагч
+  const past = C('сAн'), hab = C('дAг')
+  for (const x of [...past, ...hab]) put(x, ...cases(x))
+  put(...cases(inf, { keep: true }))
+  for (const x of past) put(x + 'гүй', x.slice(0, -1) + 'нгүй', x + 'г' + h + h + 'р')
+  for (const x of hab) put(x + 'гүй')
+  put(short('гч'), ...nounForms(short('гч')))
+  put(...C('нA'), ...C('лAA'), short('в'), short('н'))
+  const j = preC(v, h, 'ж', seen).flatMap((b) => {
+    if (v.t !== 'C' || isV(b.at(-1))) return [b + 'ж']
+    if (/[рвгс]$/.test(b)) { const k = seen ? [seen(b + 'ж'), seen(b + 'ч')] : [1, 1]; return k[0] > 8 * k[1] ? [b + 'ж'] : k[1] > 8 * k[0] ? [b + 'ч'] : [b + 'ж', b + 'ч'] }
+    return /[дтзжцчсшх]$/.test(b) && !/[дсзх]$/.test(b) ? [b + e + 'ж'] : [b + 'ж']
+  })
+  if (v.t === 'C' && /с$/.test(v.s)) j.push(v.s + e + 'ж')
+  put(...j, ...j.map((x) => x + h + h), ...j.map((x) => x + (h === 'ө' || h === 'э' ? 'ээ' : 'ээ')))
+  put(addVv(v, 'AAд', h), addVv(v, 'AAгүй', h), addVv(v, 'AAч', h), addVv(v, 'AAчгүй', h), addVv(v, 'AAрAй', h).replace(/рөй$/, 'рэй').replace(/өөрэй$/, 'өөрэй'), addVv(v, 'AA', h), addVv(v, 'AAсAй', h).replace(/сөй$/, 'сэй'), addVv(v, 'UUштAй', h).replace(/төй$/, 'тэй'), addVv(v, 'UUзAй', h), addVv(v, 'AAстAй', h))
+  const aa = addVv(v, 'AA', h)
+  put(...cases(aa))
+  put(short('вч'), ...C('сUгAй').map((x) => x.replace(/өй$/, 'эй')), ...C('гAAч'))
+  if (v.t === 'S') put(v.s + 'и' + 'л' + h + h, v.s + 'и' + 'м' + h + h + 'р', v.s + 'и' + 'м' + h + 'гц', v.s + 'ив' + h + 'л')
+  for (const b of preC(v, h, 'вAл', seen)) put(b + (/[вл]$/.test(b) ? 'б' : 'в') + h + 'л', ...(/м$/.test(b) ? [b + 'б' + h + 'л'] : []))
+  put(...C('мAAр'), ...C('мAгц'), ...C('тAл'), ...C('мAгцAA'), short('хAA').replace('A', h).replace('A', h), short('хгүй'), short('лгүй'), short('нгAA').replace(/A/g, h), short('нгUUт').replace(/U/g, back(h) ? 'у' : 'ү'), short('лт' + 'ай').replace(/ай$/, h === 'ө' ? 'эй' : h + 'й'))
+  put(...cases(short('хгүй')))
+  // Захиран хүсэх: явъя, хийе, ярья; яв, хий
+  if (v.t === 'L') put(v.s.replace(/й$/, '') + (h === 'а' ? 'я' : h === 'о' ? 'ё' : 'е'), v.s + (h === 'а' ? 'я' : h === 'о' ? 'ё' : 'е'))
+  else for (const b of v.t === 'S' ? [v.s] : preC(v, h, 'сAн', seen)) put(b + (isV(b.at(-1)) ? '' : v.t !== 'S' && back(h) ? 'ъ' : 'ь') + (h === 'а' ? 'я' : h === 'о' ? 'ё' : 'е')) // явъя, ярья, хүргэе
+  put(...(v.t === 'L' ? [v.s] : v.t === 'S' ? [v.s + 'ь'] : isV(v.s.at(-2)) || FREE.test(v.s.at(-1)) ? [v.s] : preC(v, h, 'сAн', seen)))
+  put(...C('тUгAй').map((x) => x.replace(/өй$/, 'эй')), short('гт' + (back(h) ? 'ун' : 'үн')), short('г'))
+  if (depth < 2) { // хэв, байдал: явуулах, хийгдэх, ярилцах, явчих, явцгаах
+    const X = back(h) ? 'а' : 'э', next = []
+    if (depth < 1) next.push((v.t === 'L' ? v.s + 'лг' : v.t === 'S' ? v.s + 'иул'.replace('иу', back(h) ? 'иу' : 'иү') : v.s + (back(h) ? 'уул' : 'үүл')) + (v.t === 'L' ? h : X) + 'х')
+    if (depth < 1 || !/гд.х$/.test(inf)) next.push(short('гд') + h + 'х')
+    if (depth < 1) next.push(short('лц') + h + 'х', short('лд') + h + 'х')
+    for (const b of preC(v, h, 'чих', seen)) next.push(b + 'чихэх'.slice(0, 3) + h + 'х')
+    for (const b of preC(v, h, 'цгAA', seen)) next.push(b + 'цг' + h + h + 'х')
+    for (const x of next) put(...verbForms(x, { depth: depth + (/чих[аэоө]х$|цг(аа|ээ|оо|өө)х$/.test(x) ? 2 : 1) }))
+  }
+  return o
+}
+
+// Монгол үгийн бүтэц: шинэ үгийг санд оруулахын өмнөх шалгуур. Зөв бол null, буруу бол шалтгаан
+export function badShape(w) {
+  if (!/^[а-яөүё]+$/.test(w)) return 'үсэг'
+  if (!/[аэиоуөүяеёюы]/.test(w)) return 'эгшиггүй'
+  if (/^[ьъыв]?[ьъы]/.test(w) || /^ы/.test(w)) return 'эхлэл'
+  if (/(.)\1\1/.test(w)) return 'гурван ижил үсэг'
+  if (/[ьъ][ьъыий]/.test(w)) return 'тэмдэг'
+  if (/[аоу]/.test(w) && /[өү]/.test(w)) return 'эр эм эгшиг холилдсон'
+  if (/[аоу]/.test(w) && /э/.test(w)) return 'эр эм эгшиг холилдсон'
+  if (/[аэоөуүы][ьъ]|[аэоөуү]ы|ы[аэоөуүи]/.test(w)) return 'эгшгийн дараалал'
+  if (/[аэоө][уү]|[уү][аэоө]|а[эоө]|э[аоө]|о[аэө]|ө[аэо]/.test(w)) return 'эгшгийн дараалал'
+  if (/[пфкщ]/.test(w)) return 'харь үсэг'
+  if (/^[бвгджзлмнрстхцчш]{2}/.test(w)) return 'эхний давхар гийгүүлэгч'
+  if (/[бвгджзлмнрстхцчш]{4}/.test(w)) return 'гийгүүлэгчийн бөөгнөрөл'
+  if (/^р/.test(w)) return 'р-ээр эхэлсэн'
+  if (/[бвгджзлмнрстхцчш][лрмнвб]$/.test(w) && !/(лл|мб|нн|рв|лб|рн|рм|рл|лм|вл)$/.test(w)) return 'төгсгөлийн эгшиггүй гийгүүлэгч'
+  return null
+}
