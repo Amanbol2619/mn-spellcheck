@@ -1226,7 +1226,9 @@ function farWords(w) {
   }
   return out
 }
+const spellSure = (w) => spell(w) && (!OWN || OWN.sure(w) || KNOWN.has(w))
 function suggest(word, fast = false) {
+  const spell = spellSure
   if (word.length > MAX_WORD) return []
   let r = suggestCache.get(word) ?? (fast ? suggestCache.get('fast:' + word) : undefined)
   if (r) return r
@@ -2416,6 +2418,7 @@ export function check(text, ignore = [], opts = {}) {
 
     const atStart = AFTER_SENT_END.test(text.slice(Math.max(0, start - 4), start))
     if (spell(word)) {
+      if (OWN && KNOWN.has(word)) continue // текстэд тогтсон үг: гадны
       // Толь зөвшөөрдөг ч бодит хэрэглээнд гардаггүй, маш түгээмэл үгтэй ойрхон үг: агарын→агаарын
       const alt = !SURE.has(lower) && parts.length === 1 && (word[0] === lower[0] || (atStart && word.slice(1) === lower.slice(1))) && !impEnd(lower, text.slice(end)) && suspicious(lower)
       if (alt && !(realInflection(lower) && !HUMAN_SLIP(lower, alt))) { issues.push({ start, end, word, type: 'suspect', message: `“${matchCase(word, alt)}” гэж бичих үү?`, suggestions: [matchCase(word, alt)] }); continue }
@@ -2452,7 +2455,7 @@ export function check(text, ignore = [], opts = {}) {
     // Оноосон нэрийг жижиг үсгээр: улаанбаатар→Улаанбаатар, сүхбаатарын→Сүхбаатарын
     if (word === lower && parts.length === 1) {
       const cap = lower[0].toUpperCase() + lower.slice(1)
-      if (spell(cap)) {
+      if (spell(cap) && !(OWN && KNOWN.has(lower))) {
         // баатарын (Баатар нэр) → ойрын энгийн үг (баатрын) илүү түгээмэл бол жирийн алдаа
         // энхболдыг: "энхболдын" (жижиг үсгээр бичсэн нэрийн өөр хэлбэр) жинхэнэ үг биш
         const sugs = suggest(word, level()).filter((s) => s.toLowerCase() !== lower && spell(s))

@@ -680,7 +680,15 @@ const SUF_ALONE = { гийн: 'ᠶᠢᠨ', ын: 'ᠤ', ийн: 'ᠦ', ны: '�
   аас: 'ᠠᠴᠠ', ээс: 'ᠡᠴᠡ', оос: 'ᠠᠴᠠ', өөс: 'ᠡᠴᠡ', наас: 'ᠠᠴᠠ', нээс: 'ᠡᠴᠡ', аар: 'ᠢᠶᠠᠷ', ээр: 'ᠢᠶᠡᠷ', оор: 'ᠢᠶᠠᠷ', өөр: 'ᠢᠶᠡᠷ',
   тай: 'ᠲᠠᠢ', тэй: 'ᠲᠡᠢ', той: 'ᠲᠠᠢ', г: 'ᠢ', ыг: 'ᠢ', ийг: 'ᠢ', ныг: 'ᠢ', нийг: 'ᠢ', ч: 'ᠴᠦ' }
 
+// амсхийх, цогхийсэн: туслах үйл үг хийх нь эр үгийн араас ч эм хэвээр ᠬᠢᠬᠦ, ᠬᠢᠭᠰᠡᠨ (хонхийх мэт дүрслэх үгэнд хамаарахгүй)
+const HII = /[аоуяё].*[бвгдлмст]хий(?=[а-яөү])/, SOFT = { ᠠ: 'ᠡ', ᠤ: 'ᠦ' }
 function convertWord(raw, prevFront) {
+  const r = convertWord0(raw, prevFront)
+  if (!HII.test(raw.toLowerCase())) return r
+  const soft = (t) => { const i = t.lastIndexOf('ᠬᠢ'); return i < 2 ? t : t.slice(0, i) + t.slice(i).replace(/[ᠠᠤ]/g, (c) => SOFT[c]) }
+  return { ...r, to: soft(r.to), alternatives: r.alternatives.map(soft) }
+}
+function convertWord0(raw, prevFront) {
   const w = raw.toLowerCase()
   if (raw.length >= 2 && raw.length <= 5 && raw === raw.toUpperCase() && /[А-ЯЁӨҮ]{2}/.test(raw)) return { to: raw, source: 'abbr', alternatives: [] }
   if (/^(ЮНЕСКО|ЮНИСЕФ|ИНТЕРПОЛ|БНАСАУ|ЭХЭМҮТ|МОНЦАМЭ|МҮОНРТ|ЗСБНХУ|ХБНСЮУ)$/.test(raw)) return { to: raw, source: 'abbr', alternatives: [] }
