@@ -90,7 +90,8 @@ function cases0(w, { n = false, g = false, seen } = {}) {
     return null
   }
   const G = gen(w, h), hid = n && !/н$/.test(w)
-  const gs = [...G]
+  const only = n === 2 // далд н нь давамгай: хуудасны, гудамжны; хуудсын биш
+  const gs = hid && only ? [] : [...G]
   if (hid) gs.push((/ь$/.test(w) ? w.slice(0, -1) + 'и' : dropVowelFor(w)) + (y ? 'ны' : 'ний'))
   if (g && /н$/.test(w)) gs.push(w + 'гийн')
   // байрны, байрныхаа, байрных(ыг), байрныхан
@@ -106,7 +107,7 @@ function cases0(w, { n = false, g = false, seen } = {}) {
   if (hid) ds.push((/ь$/.test(w) ? w.slice(0, -1) + 'и' : /[аэоөиуүйяеё]$/.test(w) ? w : dropFleeting(w) + h) + 'нд')
   if (/[аэоө]д$/.test(ds.at(-1)) || /[дтзсцхжчш]$/.test(w)) put(w + 'д' + h + h, w + 'т' + h + h)
   for (const x of ds) put(x, x + h + h, x + h + 'х', x.replace(/[дт]$/, '') + (/т$/.test(x) ? 'т' : 'д') + (h === 'э' ? 'эх' : h + 'х'))
-  const ab = [addV(w, 'AAс', h)]
+  const ab = hid && only ? [] : [addV(w, 'AAс', h)]
   if (hid) ab.push((/ь$/.test(w) ? w.slice(0, -1) + 'и' : dropVowelFor(w)) + A('нAAс', h))
   if (g && /н$/.test(w)) ab.push(w + A('гAAс', h))
   for (const x of ab) put(x, x + h + h)
@@ -126,7 +127,8 @@ function cases0(w, { n = false, g = false, seen } = {}) {
 }
 // Далд н-ийн өмнө: ус→усн-, мөнгө→мөнгөн-, газар→газрн- биш газарн-
 const dropVowelFor = (w) => w
-export function plurals(w, { n = false, g = false } = {}) {
+export function plurals(w, { n = false, g = false, pl = true } = {}) {
+  if (!pl) return []
   const h = harmony(w), u = back(h) ? 'ууд' : 'үүд', o = []
   if (LONG.test(w) || /й$/.test(w)) o.push(w + 'н' + u)
   else if (/[ьи]$/.test(w)) o.push(w.slice(0, -1) + 'и' + u.slice(1), w.replace(/ь$/, 'и') + 'н' + u)
@@ -151,6 +153,7 @@ export function nounForms(w, opt = {}) {
 export function verbStem(inf) {
   if (!/х$/.test(inf)) return null
   const b = inf.slice(0, -1)
+  if (!isV(b[0]) && !VOWEL.test(b.slice(1, -1)) && !LONG.test(b)) return null // бах, нэх: үндэс нь эгшиггүй болно
   if (LONG.test(b)) return { s: b, t: 'L' } // суу-, хий-
   if (/[жчш]и$/.test(b)) return { s: b.slice(0, -1), t: 'C', i: true } // бич-, унш-
   if (/и$/.test(b)) return { s: b.slice(0, -1), t: 'S' } // ярь-, харь-
@@ -163,7 +166,10 @@ export function preC(v, h, suf, seen) {
   const { s, t } = v
   if (t === 'L') return [s]
   if (t === 'C' && c0(s) === 'н' && /^[нвлм]/.test(suf) && isV(s.at(-2))) return [s + h] // санана, хянана
-  if (t === 'C' && c0(s) === 'г' && isV(s.at(-2))) return [s + h] // дагана, дагасан
+  if (t === 'C' && c0(s) === 'г' && isV(s.at(-2))) { // дагасан, харин өгсөн, тэгсэн
+    const n = (b) => seen ? seen(b + A('сAн', h)) + seen(b + 'ж') + seen(b + 'ч') + seen(b + A('дAг', h)) : 0
+    return n(s) > 3 * n(s + h) ? [s] : [s + h]
+  }
   if (t === 'S') return [/^[нвлм]/.test(suf) && suf !== 'вAл' ? s + 'и' : s + 'ь']
   const e = v.i ? 'и' : h, c = s.at(-1), p = s.at(-2)
   if (isV(p) || !p) return /[шжч]/.test(c) && /^[нв]$/.test(suf) ? [s + e] : [s]
@@ -249,6 +255,10 @@ export function badShape(w) {
   if (/[пфкщ]/.test(w)) return 'харь үсэг'
   if (/^[бвгджзлмнрстхцчш]{2}/.test(w)) return 'эхний давхар гийгүүлэгч'
   if (/[бвгджзлмнрстхцчш]{4}/.test(w)) return 'гийгүүлэгчийн бөөгнөрөл'
+  if (/лт[аэоө]нд([аэоө]{2})?$/.test(w)) return '-лтанд' // уулзалтанд → уулзалтад
+  if (/д[аэ]хь$/.test(w)) return 'дахь' // гуравдахь → гурав дахь
+  if (/[бс]ь[ея]/.test(w)) return 'ь' // обьект, субьект
+  if (/^(програм|нилээ|нөхцл|идэвхи|чадавхи|ихэнхи|дэбют|дэбүт|оффис|бизнесмэн|оношлого|билэгдэл|хүртлэх|авж|гэхчилэн|ямарч|яахав|мёнь|юмсан|ноёдууд)/.test(w)) return 'түгээмэл алдаа'
   if (/[лвм]в[аэоө]л$/.test(w)) return 'болзох нөхцөл -бал' // болвол, хэлвэл
   if (/[аоуя]гын$/.test(w)) return 'г-гийн харьяалал' // цагын → цагийн
   if (/[вр]ъя[а-яөү]/.test(w)) return 'зөөлний тэмдэг' // авъяас, харъяа
