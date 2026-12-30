@@ -2460,7 +2460,7 @@ export function check(text, ignore = [], opts = {}) {
         // энхболдыг: "энхболдын" (жижиг үсгээр бичсэн нэрийн өөр хэлбэр) жинхэнэ үг биш
         const sugs = suggest(word, level()).filter((s) => s.toLowerCase() !== lower && spell(s))
         const own = FREQ.get(lower) ?? 0
-        const close = sugs.find((s) => !s.includes(' ') && (FREQ.get(s) ?? 0) >= own && (strictDist(lower, s) <= 0.6 || (strictDist(lower, s) <= 0.8 && FREQ.get(s) >= 1000 && FREQ.get(s) >= own * 100))) // олан: олон, Олан биш
+        const close = sugs.find((s) => !s.includes(' ') && (FREQ.get(s) ?? 0) >= own && (strictDist(lower, s) <= 0.6 || (strictDist(lower, s) <= 0.8 && FREQ.get(s) >= 1000 && FREQ.get(s) >= own * 100) || (OWN && own < 5 && FREQ.get(s) >= 100 && strictDist(lower, s) <= 1.3 && !loadCaps().has(lower)))) // олан: олон, Олан биш; вайдаг: байдаг, Вайдаг биш
         if (close) issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: [...sugs.slice(0, 3), cap] })
         else issues.push({ start, end, word, type: 'spelling', message: 'Оноосон нэрийг том үсгээр эхэлж бичнэ', suggestions: [cap] })
         continue

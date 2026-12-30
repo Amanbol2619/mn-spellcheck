@@ -42,3 +42,7 @@ export function has(g, w) {
   }
   return fin
 }
+// Автомат дахь бүх үг
+export function* walk(g, n = g[0], p = '') {
+  if (n) for (let i = n; ; i++) { const w = p + ABC[(g[i] & 63) - 1]; if (g[i] & 64) yield w; yield* walk(g, g[i] >>> 8, w); if (g[i] & 128) break }
+}
