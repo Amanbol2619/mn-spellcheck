@@ -11,7 +11,8 @@ const LINK = [['чх', { а: 'явчх', э: 'хийчх', о: 'ойлгочх',
   ['алц', { а: 'ярилц' }], ['элц', { э: 'хэлэлц' }], ['олц', { о: 'оролц' }], ['өлц', { ө: 'өрсөлц' }], ['агд', { а: 'харагд' }], ['эгд', { э: 'үзэгд' }], ['огд', { о: 'бодогд' }], ['өгд', { ө: 'мөрдөгд' }], ['схий', { а: 'гялсхий', э: 'гялсхий', о: 'гялсхий', ө: 'гялсхий' }],
   ['лц', { а: 'ярилц', э: 'хэлэлц', о: 'оролц', ө: 'өрсөлц' }], ['гд', { а: 'харагд', э: 'үзэгд', о: 'бодогд', ө: 'мөрдөгд' }], ['вхий', { а: 'гялсхий', э: 'гялсхий', о: 'гялсхий', ө: 'гялсхий' }]]
 export const inG = (w) => has(G, w)
-const har = (w) => { const z = /^.+(?:хий|гүй)(?=[^г]|$|гд)(.*)$/.exec(w); if (z) return har(z[1].replace(/[уү]/g, '')) || 'э'; const v = w.replace(/[^аоуяёыэөүе]/g, ''); if (!v) return 'э'; if (/[оё]у+$/.test(v)) return 'а'; if (/өү+$/.test(v)) return 'э' /* уу, үү-гийн дараа о, ө орохгүй: оруулна */; const b = /[аоуяё]/.test(v); if (b && /[эөү]/.test(v)) return ''; const l = v.replace(/[уыүе]/g, '').at(-1); return b ? (l === 'о' || l === 'ё' ? 'о' : 'а') : l === 'ө' ? 'ө' : 'э' }
+const har = (w) => { const z = /^(?:.*[^аэоөуүийяеёнр]хий|.+гүй)(?=[^г]|$|гд)(.*)$/.exec(w); if (z) return har(z[1].replace(/[уү]/g, '')) || 'э'; const v = w.replace(/[^аоуяёыэөүе]/g, ''); if (!v) return 'э'; if (/[оё]у+$/.test(v)) return 'а'; if (/өү+$/.test(v)) return 'э' /* уу, үү-гийн дараа о, ө орохгүй: оруулна */; const b = /[аоуяё]/.test(v); if (b && /[эөү]/.test(v)) { if (w.length < 8 || !/[фпкщце]/.test(w)) return ''; const y = v.replace(/[уыүе]/g, '').at(-1), q = v.replace(/е/g, '').at(-1); return /[эөү]/.test(q) ? (y === 'ө' ? 'ө' : 'э') : y === 'о' || y === 'ё' ? 'о' : 'а' } // харь үг: сүүлийн эгшгээр
+  const l = v.replace(/[уыүе]/g, '').at(-1); return b ? (l === 'о' || l === 'ё' ? 'о' : 'а') : l === 'ө' ? 'ө' : 'э' }
 const inf = (p, d) => { for (const v of ['', 'а', 'э', 'о', 'ө', 'и']) if (has(G, p + v + 'х')) return true; return d < 2 && chain(p + 'х', d + 1) }
 export function chain(l, d = 0) {
   if (l.length < 7) return false
@@ -42,6 +43,8 @@ const DN = /^(.{2,}?)([аэоөи]?)(л|д|т|ж|чл|рх|шр|с|р)$/
 let STRICT = false
 function made(p) {
   if (STRICT) return false
+  // дагаврын эвдэрсэн залгаа (лалуул, лчих), монгол үеэнд байдаггүй гийгүүлэгчийн хослол (чтг, хвг, дзг)
+  if (/(?:уул|үүл)[аэоө]?[^аэоөуүи]|[лц][аэоө]?л[аэоө]?$|[^аэоөуүийяеё]{4}|[^лрнмвгбйаэоөуүийяеё][^хсаэоөуүийяеё]г[аэоө]|^[^аэоөуүийяеё]?[аэоөуү]{1,2}[^лрнмвгбйаэоөуүийяеё][^хсгаэоөуүийяеё]/.test(p)) return false
   const h = har(p)
   if (!h) return false
   const m = DV.exec(p)
@@ -64,19 +67,35 @@ const LONG = /(?:[аэоө]{2}|уу|үү|[аэоуүө]й|ы|ий|и[аоу]|[я
 const under = (p, h, t) => {
   if (LONG.test(p)) return [p]
   const x = p.at(-1), o = []
-  if (CV.test(p)) { if ((x === h || x === 'и') && p.length > 1 && !CV.test(p.at(-2)) && (t === 'г' || keep(p.at(-3) ?? 'а', p.at(-2), t) === 'үлд')) o.push(p); return o }
+  if (CV.test(p)) { if ((x === h || x === 'и') && p.length > 1 && !CV.test(p.at(-2)) && (t === 'г' || keep(p.at(-3) ?? 'а', p.at(-2), t) === 'үлд' || (t === 'ц' && p.length > 5 && p.at(-2) === 'л' && has(G, p.slice(0, -2))))) o.push(p); return o }
   if (t === 'г') return o
   const y = p.at(-2)
   if (x === 'ь') return [p.slice(0, -1) + 'и']
   if (!y) return o
   if (keep(y, x, t) === 'гээ') o.push(p + h, p + 'и')
+  if (CV.test(p)) return o
   const z = p.at(-3)
   if (z && !CV.test(z) && ((/[жчш]/.test(z) && y === 'и') || (!/[жчш]/.test(z) && y === h)) && keep(z, x, t) === 'сөөлж') o.push(p.slice(0, -2) + x + h)
   return o
 }
+// Таамаг үндэс мэддэг үндсээс нэг үсгээр л зөрж байвал бичлэгийн алдаа гэж үзнэ: буднгана- (бундгана-)
+const ABC = 'абвгджзийлмноөпрстуүхцчшэяёеь', NEAR = new Map()
+const near = (f) => {
+  const c = NEAR.get(f)
+  if (c !== undefined) return c
+  const n = f.length, ok = (x) => has1(V, x + 'х') || has(G, x + 'х')
+  let r = false
+  for (let i = 0; !r && i < n; i++) {
+    r = ok(f.slice(0, i) + f.slice(i + 1)) || (i + 1 < n && ok(f.slice(0, i) + f[i + 1] + f[i] + f.slice(i + 2)))
+    for (let j = 0; !r && j < ABC.length; j++) r = (ABC[j] !== f[i] && ok(f.slice(0, i) + ABC[j] + f.slice(i + 1))) || ok(f.slice(0, i) + ABC[j] + f.slice(i))
+  }
+  if (NEAR.size > 20000) NEAR.clear()
+  NEAR.set(f, r)
+  return r
+}
 const full = (f, d) => {
   if (f.length < 2 || d > 7) return false
-  if (has1(V, f + 'х') || (!/[ыу]$/.test(f) && has(G, f + 'х')) || ((d > 1 || f.length >= 7) && made(f))) return true // таамаг үндэс: ганц дагавартай богино үгэнд үл тооно (огойлго)
+  if (has1(V, f + 'х') || (!/[ыу]$/.test(f) && has(G, f + 'х')) || ((d > 1 || f.length >= 7) && made(f) && !(near(f)))) return true // таамаг үндэс: ганц дагавартай богино үгэнд үл тооно (огойлго)
   const c = MEM.get(f)
   if (c !== undefined && !STRICT) return c
   const r = link(f, d) || (/[^аэоөуүийяеё][аэоө]$/.test(f) && f.at(-1) === har(f) && link(f.slice(0, -1), d, 1))
@@ -93,7 +112,7 @@ const link = (l, d, sh) => {
   if (sh || d === 0) {
     if (l.endsWith(u + 'л')) { const p = l.slice(0, -3), k = har(p); if (p.length > 1 && k && BACK(k) === BACK(h) && !CV.test(p) && [k, 'и'].some((v) => full(p + v, d + 1))) return true; return /лг$/.test(p) && full(p + k, d + 1) }
     if (/[^аэоөуүийяеё]иул$/.test(l) && full(l.slice(0, -2), d + 1)) return true // талхи-ул-
-    if (/[лц]ц$|лд$|гд$/.test(l) && !(l.endsWith('гд') && /гд.?$|лц.?$/.test(l.slice(0, -2)))) return go(2, 'г')
+    if (/[лц]ц$|лд$|гд$/.test(l) && !(l.endsWith('гд') && !d && /гд.?$|лц.?$/.test(l.slice(0, -2)))) return go(2, 'г')
     if (sh) return false
   }
   if (l.endsWith('чих') && d === 0) return go(3, 'ч')
@@ -101,7 +120,7 @@ const link = (l, d, sh) => {
   if (l.endsWith('цг' + h + h)) return go(4, 'ц')
   if (l.endsWith('зн' + h)) return go(3, 'ц')
   if (l.endsWith('схий')) return go(4, 'ц')
-  if (l.endsWith('лг' + h)) { const p = l.slice(0, -3); return LONG.test(p) && (full(p, d + 1) || (p.endsWith(u) && [har(p.slice(0, -2)), 'и'].some((v) => v && full(p.slice(0, -2) + v, d + 1)))) }
+  if (l.endsWith('лг' + h)) { const p = l.slice(0, -3); if ((d || p.endsWith('у')) && /[^аэоөуүийяеё]иу?$/.test(p) && full(p.replace(/у$/, ''), d + 1)) return true; return LONG.test(p) && (full(p, d + 1) || (p.endsWith(u) && [har(p.slice(0, -2)), 'и'].some((v) => v && full(p.slice(0, -2) + v, d + 1)))) }
   return false
 }
 export const stem = (l) => (l.length > 5 && /(?:г[аэоө]?н[аэоө]|лз|г[аэоө]рд|й)$/.test(l) && (has1(V, l + 'х') || has1(V, l + har(l) + 'х'))) || link(l, 0)
