@@ -2207,6 +2207,7 @@ export function check(text, ignore = [], opts = {}) {
       if (/^da$/i.test(word) && latPrev && !nx) lp = 'даа'
       if (/^bu[h]$|^bvh$/i.test(word) && !/^(barild|barildaan|tav|бар)/.test(nx)) lp = 'бүх'
       if (/^dund$/i.test(word)) lp = 'дунд'
+      if (/^ny$/i.test(word) && k > 0) lp = /^\d+$/.test(toks[k - 1][0]) ? 'ны' : 'нь'
       // medqu, bolqu, irku → мэдэхгүй, болохгүй, ирэхгүй
       const qu = word.toLowerCase().match(/^([a-zöü]{2,}?)(?:[eao]?h)?[qk]h?u[iy]?$/)
       if (qu && !lp) for (const v of ['', 'e', 'a', 'o']) { const q = translit(qu[1] + v + 'hgui'); if (q && q.freq >= 20 && /хгүй$/.test(q.words[0])) { lp = q.words[0]; break } }
