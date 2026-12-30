@@ -33,6 +33,7 @@ const cases = [
   ['ene Timofeev gedeg hun', 'энэ Тимофеев гэдэг хүн'], ['Tiim Petrovnag harav', 'Тийм Петровнаг харав'], ['Ter Tixon irev', 'Тэр Тихон ирэв'], ['Nastyagiin eej', 'Настягийн ээж'],
   ['ene almaziin une', 'энэ алмазын үнэ'], ['bankuudiin zeel', 'банкуудын зээл'], ['masteriin nom', 'мастерын ном'], ['Italiin hun', 'Италийн хүн'], ['sviteree umsuuch', 'свитерээ өмсөөч'],
   ['bi shine divan avlaa', 'би шинэ диван авлаа'], ['sandal deer suuv', 'сандал дээр суув'], ['skuteraar yavna', 'скутераар явна'],
+  ['ajliin tani ontslog', 'ажлын тань онцлог'], ['huuhduud tani irsen', 'хүүхдүүд тань ирсэн'], ['nomiin chini une', 'номын чинь үнэ'], ['Elia irev', 'Елиа ирэв'], ['ekstraktsiin arga', 'экстракцийн арга'],
   ['Spotify Paypal Netflix ashigladag', 'Spotify Paypal Netflix ашигладаг'],
 ]
 let ok = 0
