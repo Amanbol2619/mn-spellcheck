@@ -207,7 +207,7 @@ for (const w of 'авьяас бодитой жендэр авлига тойм 
 // Гараар нэмсэн үндсүүд
 for (const l of fs.readFileSync(new URL('./own-words.txt', import.meta.url), 'utf8').split(/\r?\n/)) {
   const [t, ...ws] = l.split(' ')
-  if (/^[knvx]$/.test(t)) for (const w of ws) if (w) { FRAG.delete(w); trust.add(w); put(w, t) }
+  if (/^[knvx]$/.test(t)) for (const w of ws) if (w) { FRAG.delete(w); trust.add(w); if (t !== 'x') st.delete(w + '|x'); put(w, t) }
 }
 // Нэр үгээс үүссэн үйл үг: хувцаслах, хаягжих, программчлах. Хоёроос дээш хэлбэр нь тааралдсан бол
 let dn = 0

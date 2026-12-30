@@ -224,7 +224,7 @@ function addVv(v, suf, h) {
 export function verbForms(inf, { seen, depth = 0 } = {}) {
   const v = verbStem(inf)
   if (!v) return []
-  const h = /.схийх$/.test(inf) ? 'э' : harmony(inf.slice(0, -1)), o = [inf], put = (...x) => o.push(...x), e = v.i ? 'и' : h
+  const h = /.[^аэоөуү]хийх$/.test(inf) ? 'э' : harmony(inf.slice(0, -1)), o = [inf], put = (...x) => o.push(...x), e = v.i ? 'и' : h
   const C = (suf) => preC(v, h, suf, seen).map((b) => b + A(suf, h))
   const short = (x) => (v.t === 'L' || v.t === 'Y' ? v.s + x : v.t === 'S' ? v.s + 'и' + x : v.s + e + x)
   // Тодотгол нэр мэт нөхцөл авдаг: явсан, явдаг, явах, явагч
