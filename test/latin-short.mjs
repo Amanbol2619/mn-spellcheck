@@ -28,6 +28,8 @@ const cases = [
   ['Sarantsetseg tsol avlaa', 'Саранцэцэг цол авлаа'], ['12dugaar sariin ehend', '12 дугаар сарын эхэнд'], ['DTsS-3 dogoldloo', 'ДЦС-3 доголдлоо'], ['AN-iin zasgiin gazar', 'АН-ын засгийн газар'],
   ['odor bvr hvn vg helne, ve shat', 'өдөр бүр хүн үг хэлнэ, үе шат'], ['NATO-giin gishuun', 'НАТО-гийн гишүүн'], ['bolorsaihan irev', 'Болорсайхан ирэв'], ['tavibal bolno', 'тавьбал болно'], ['tuvshind hursen', 'түвшинд хүрсэн'], ['emchlehgvitei hvn', 'эмчлэхгүйтэй хүн'], ['ter Yawuutiin nutag ruu yawsan', 'тэр Явуутын нутаг руу явсан'], ['managertai uulzsan', 'менежертэй уулзсан'], ['taxigaar irsen', 'таксигаар ирсэн'],
   ['tuunii ner Avvakum baisan', 'түүний нэр Аввакум байсан'],
+  ['nomiig chini avsan', 'номыг чинь авсан'], ['chini nom', 'чиний ном'], ['utasnii dugaariig tani hen harsan', 'утасны дугаарыг тань хэн харсан'], ['tani ner', 'таны нэр'],
+  ['Ter Mefiboshet irev', 'Тэр Мефибошет ирэв'], ['Ter Vnsej irev', 'Тэр Үнсэж ирэв'], ['Ter Nasantsengel irev', 'Тэр Насанцэнгэл ирэв'], ['kontentiig uzeh', 'контентыг үзэх'], ['emchiin retsept', 'эмчийн рецепт'],
   ['ene Timofeev gedeg hun', 'энэ Тимофеев гэдэг хүн'], ['Tiim Petrovnag harav', 'Тийм Петровнаг харав'], ['Ter Tixon irev', 'Тэр Тихон ирэв'], ['Nastyagiin eej', 'Настягийн ээж'],
   ['ene almaziin une', 'энэ алмазын үнэ'], ['bankuudiin zeel', 'банкуудын зээл'], ['masteriin nom', 'мастерын ном'], ['Italiin hun', 'Италийн хүн'], ['sviteree umsuuch', 'свитерээ өмсөөч'],
   ['bi shine divan avlaa', 'би шинэ диван авлаа'], ['sandal deer suuv', 'сандал дээр суув'], ['skuteraar yavna', 'скутераар явна'],
