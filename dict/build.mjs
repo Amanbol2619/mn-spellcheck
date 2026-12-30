@@ -2,10 +2,11 @@
 // Эх сурвалж: Wiktionary (CC BY-SA), Википедиа (CC BY-SA), mazaalai + Greg Eck (CC0). Өөр толиноос үг аваагүй.
 // Википедиагийн үгийг дүрмээр шалгаж, олон хэлбэрээр нь батлагдсан үндсийг л авна.
 import fs from 'node:fs'
-import { dropFleeting, cases, withHarmony, nounForms, verbForms, badShape, derive, harmony } from './rules.mjs'
+import { nounHarmony, dropFleeting, cases, withHarmony, nounForms, verbForms, badShape, derive, harmony } from './rules.mjs'
 import { violations, broken } from './orthography.mjs'
 import { buildDawg } from './dawg.mjs'
 import { eachRow, readData } from '../store.js'
+import { look, pack } from './info.mjs'
 import LEX from '../data/mongol-lexicon.js'
 const [kk, wk, out, extra] = process.argv.slice(2) // extra: нэмэлт текст (зөвхөн үгийн тоо авна)
 const W = new Map() // үг → [жижиг үсгээр, том үсгээр, хуудас]
@@ -33,12 +34,20 @@ const script = (w) => {
   }
   return false
 }
+// Лавлах толь (dictionary-mn): үгийн зөв бичлэг, далд н, г зэргийг асуухад л хэрэглэнэ
+const { loadHunspell } = await import('../vendor/hunspell.mjs'), ref = (await import('dictionary-mn')).default
+const hun = await loadHunspell(), REF = hun.create(hun.mountBuffer(ref.aff, 'mn.aff'), hun.mountBuffer(ref.dic, 'mn.dic'))
+const LK = new Map(), info = (w) => { if (!LK.has(w)) LK.set(w, look(w, (x) => REF.spell(x))); return LK.get(w) }
 const TRACE = new Set((process.env.TRACE ?? '').split(' ').filter(Boolean)) // шалгах үгс: аль үндсээс гарсныг хэвлэнэ
 const st = new Map(), all = new Set() // үндэс → төрөл
 const LOANISH = new Set(['харь үсэг', 'р-ээр эхэлсэн', 'эр эм эгшиг холилдсон', 'эхний давхар гийгүүлэгч', 'эгшгийн дараалал', 'гийгүүлэгчийн бөөгнөрөл', 'төгсгөлийн эгшиггүй гийгүүлэгч'])
 // Далд н: заавал авдаг, огт авдаггүй түгээмэл үгс
 const HIDN = new Set('хуудас гудамж данс амь ус мод мөнгө морь шүд нүд хоног цас мөс дэвсгэр хувцас'.split(' ').filter((w) => !['хоног', 'дэвсгэр'].includes(w))), NOHID = new Set('нэр төгрөг ном хууль гэр улс зөвлөгөө үнэ'.split(' '))
-const flags = (w) => { const f = flags0(w); return HIDN.has(w) ? { ...f, n: 2 } : NOHID.has(w) ? { ...f, n: false } : f }
+const FL = new Map(), flags = (w) => { let x = FL.get(w); if (!x) FL.set(w, x = flags1(w)); return x }
+const flags1 = (w) => {
+  const f = flags0(w), L = info(w), s = seen
+  if (L) { const y = /[аоуяёы]/.test(w); const H = harmony(w), ev = (k) => { const x = k === 'с' ? s(w + 'н' + H + H + 'с') : s(w + 'нд') + s(w + H + 'нд'), o = k === 'с' ? s(w + H + H + 'с') + s(dropFleeting(w) + H + H + 'с') : s(w + 'д') + s(w + 'т') + s(w + H + 'д'); return x >= 3 && x > o / 3 }, e = f.n && s(w + (y ? 'ны' : 'ний')) >= 3; return { n: L.n || (e ? f.n : false), d: !!L.d || (!!e && ev('нд')), a: !!L.a || (!!e && ev('с')), g: L.g || (f.g && s(w + 'гийн') >= 3), pl: f.pl } }
+  return HIDN.has(w) ? { ...f, n: 2 } : NOHID.has(w) ? { ...f, n: false } : f }
 const flags0 = (w) => {
   const y = /[аоуяёы]/.test(w), h = harmony(w)
   const s = (x) => seen(x)
@@ -103,9 +112,12 @@ const TAIL = /^(?:[аэоөи]?н?(?:д|т)(?:[аэоө]{2})?|ы|ий|ын|ий�
 const NS = new Set()
 const offRule = (w) => { for (let i = w.length - 1; i >= 3; i--) if (NS.has(w.slice(0, i)) && TAIL.test(w.slice(i))) return true; return false }
 let typos = 0
-const forms = (w, t) => (t === 'v' ? verbForms(w, { seen }) : t === 'x' ? [w] : t === 'k' ? kForms(w) : nounForms(w, { ...flags(w), keep: keeps(w), seen }))
+const forms = (w, t) => (t === 'v' ? verbForms(w, { seen }) : t === 'x' ? [w] : t === 'k' ? kForms(w) : nF(w))
+const nF = (w) => { const h = info(w)?.h, r = () => nounForms(w, { ...flags(w), keep: keeps(w), seen }); return h ? withHarmony(h, r) : r() }
 // Балархай эгшиг гээгдэх эсэхийг бодит хэрэглээнээс: шугамын (шугмын биш), газрын (газарын биш)
 function keeps(w) {
+  const L = info(w)
+  if (L && L.k !== undefined) return L.k
   const d = dropFleeting(w)
   if (d === w) return false
   if ((W.get(w)?.[1] ?? 0) > 20 && W.get(w)[1] > 3 * seen(w)) return true // §28: Улаанбаатараас
@@ -115,8 +127,10 @@ function keeps(w) {
 }
 // Харь үг эр, эм эгшиг хольсон байвал текстэд аль нь олон байгаагаар, мэдэгдэхгүй бол эр эгшгээр
 function kForms(w) {
+  const L = info(w)
   const run = (h) => withHarmony(h, () => nounForms(w, { ...flags(w), keep: true, seen }))
   if (!/[аоуяёы]/.test(w)) return nounForms(w, { ...flags(w), keep: true, seen })
+  if (L) { const h0 = L.h ?? nounHarmony(w), F0 = run(h0); return [...F0, ...['а', 'о', 'э'].filter((h) => h !== h0).flatMap((h) => { const F = run(h), c = (F) => F.filter((f) => f !== w && seen(f)).reduce((n, f) => n + seen(f), 0); return c(F) >= 4 && c(F) > c(F0) / 2 ? F : [] })] }
   const hs = [harmony(w) === 'э' ? 'а' : harmony(w), /[оё]/.test(w) ? 'о' : 'а', 'а', 'э'].filter((x, i, a) => a.indexOf(x) === i).map((h) => { const F = run(h); return [F, F.filter((f) => f !== w && seen(f)).reduce((n, f) => n + seen(f), 0), h] })
   const top = Math.max(...hs.map((x) => x[1]))
   if (/[оё][^аэиоуөүяеёюы]*$/.test(w)) return hs.filter((x, i) => i === 0 || x[1] > 3 * hs[0][1]).flatMap((x) => x[0]) // стадион → стадионоос
@@ -213,9 +227,6 @@ for (const [w, t] of [...st.values()]) if (t === 'n' && !/[тдсцчжшзхг�
 for (const w of 'амаргүй гарцаагүй зайлшгүй болзошгүй салшгүй хөдөлшгүй уйгагүй маргаангүй хэчнээн арвин дахин дахины хоорондоо гэхдээ хэдийнээ хэдийн бүүр олонтоо дугаарт'.split(' ')) { trust.add(w); put(w, 'x'); if (/гүй$/.test(w)) for (const x of ['г', 'гээр', 'д', 'н']) all.add(w + x) }
 // Гараар цуглуулсан харь үг, шинэ үг (spell.js-ийн өөрийн жагсаалт)
 const { _LOAN, spell: SITE } = await import('../spell.js') // SITE: төслийн гараар нэмсэн үгсийг (гоол, вэб, интернэт) мөн таньдаг
-// Лавлах толь (dictionary-mn): үгийн зөв бичлэгийг асуухад л хэрэглэнэ
-const { loadHunspell } = await import('../vendor/hunspell.mjs'), ref = (await import('dictionary-mn')).default
-const hun = await loadHunspell(), REF = hun.create(hun.mountBuffer(ref.aff, 'mn.aff'), hun.mountBuffer(ref.dic, 'mn.dic'))
 const spell = (w) => REF.spell(w) || (SITE(w) && !badShape(w)?.startsWith('-'))
 for (const w of _LOAN) trust.add(w)
 for (const w of _LOAN) if (/^[а-яөүё]{3,}$/.test(w) && !all.has(w)) {
@@ -281,6 +292,15 @@ for (const w of miss) {
 // Нэр үгийн үндэс тийн ялгалаар, үйл үг цагаар хувилдаг байх ёстой: ноёддод, архивуудад, өмнөх мэт хэлбэр үндэс биш
 const REAL = (w) => ok(w) || seen(w) > 2
 const lives = (w, t) => {
+  if (ok(w) && REF.spell(w)) { // лавлахад байгаа үг: хувилсан хэлбэрүүд нь мөн байх ёстой (гадаах, өмнөх, метрог, ална үндэс биш)
+    const has = (F, K) => K.filter((k) => F.some((x) => x !== w && k.test(x) && x.length <= w.length + 4 && REF.spell(x))).length
+    if (t === 'v') return has(verbForms(w), [/с[аэоө]н$/, /д[аэоө]г$/, /н[аэоө]$/, /[аэоө]{2}д$/, /л[аэоө]{2}$/, /[вб][аэоө]л$/]) >= 5
+    const F = forms(w, t).slice(0, 400)
+    if (has(F, [/т[аэо]й$/]) === 1 && has(F, [/[ыи]?й?г$/]) === 1 && has(F, [/(?:ын|ийн|ы|ий|йн)$/, /[аэоө]{2}с$/, /[аэоө]{2}р$/]) >= 2) return true
+    // Лавлах бүрэн мэдэхгүй ч текстэд олон ялгалаар гардаг нэр үг: гараг, гүүр
+    if (/(?:[аэоөуү]{2}г|й?г|[аэоө]н)$/.test(w) && !/[^аэиоуөүй][аэоө]г$/.test(w) && [w.slice(0, -1), w.slice(0, -2), w.slice(0, -3)].some((x) => st.has(x + '|n') || st.has(x + '|k'))) return false
+    return [/т[аэо]й$/, /[ыи]?й?г$/, /(?:ын|ийн|ы|ий|йн)$/, /[аэоө]{2}с$/, /[аэоө]{2}р$/, /[дт]$/].filter((k) => F.some((x) => x !== w && k.test(x) && x.length <= w.length + 4 && seen(x) > 1)).length >= (MB.has(w) ? 3 : 4)
+  }
   if (t === 'v') { const F = verbForms(w, { seen }); return [/с[аэоө]н$/, /д[аэоө]г$/, /н[аэоө]$/, /[жч]$/, /[аэоө]{2}д$/, /л[аэоө]{2}$/].filter((k) => F.some((x) => k.test(x) && x.length <= w.length + 4 && REAL(x))).length >= 3 }
   const F = nounForms(w, { ...flags(w), keep: keeps(w), seen })
   // Далд н-тэй үгийн тодотгол хэлбэр (цонхон, үсэн): заах, үйлдэх, хамтрахаар хувилдаггүй бол үндэс биш
@@ -323,7 +343,7 @@ console.log('Монгол бичгийн галигтай эсвэл түүнэ�
 const names = [...W].filter(([w, [a, b, d]]) => b >= 3 && d >= 2 && b > 2 * a && w.length > 1 && !all.has(w)).map(([w]) => w)
 fs.writeFileSync(out + '.names', names.join('\n'))
 console.log('оноосон нэр', names.length)
-fs.writeFileSync(out, [...st.values()].map((x) => x.join('\t')).sort().join('\n') + '\n')
+fs.writeFileSync(out, [...st.values()].map(([w, t]) => [w, t, ...(t === 'n' || t === 'k' ? [pack(info(w))].filter(Boolean) : [])].join('\t')).sort().join('\n') + '\n')
 const F = [...all].sort()
 fs.writeFileSync(out + '.forms', F.join('\n') + '\n')
 const G = buildDawg(F)

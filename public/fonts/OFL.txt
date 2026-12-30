@@ -1,0 +1,4 @@
+NotoSansMongolian-Regular.ttf
+Copyright 2023 The Noto Project Authors (https://github.com/notofonts/mongolian)
+Licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org/
+The file is unmodified; the .br file is the same font, Brotli-compressed for transfer.

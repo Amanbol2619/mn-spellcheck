@@ -70,7 +70,8 @@
 
   .hero { max-width: 1180px; margin: 0 auto; width: 100%; padding: 22px 20px 6px; }
   .hero h1 { margin: 0; font-size: clamp(22px, 3vw, 30px); letter-spacing: -.02em; line-height: 1.2; }
-  .mbi, .mbf { font-family: "Mongolian Baiti", "Noto Sans Mongolian", sans-serif; }
+  @font-face { font-family: "MB"; font-display: swap; unicode-range: U+1800-18AF, U+202F, U+200C-200D; src: local("Mongolian Baiti"), local("MongolianBaiti"), local("Noto Sans Mongolian"), local("NotoSansMongolian-Regular"), url(/fonts/NotoSansMongolian-Regular.ttf) format("truetype"); }
+  .mbi, .mbf { font-family: "MB", "Mongolian Baiti", "Noto Sans Mongolian", sans-serif; }
   .mbi { font-size: 22px; writing-mode: vertical-lr; }
   .hero .chips { margin-top: 10px; }
   .hero .sub { margin: 6px 0 0; color: var(--muted); font-size: 14.5px; }
@@ -368,7 +369,7 @@ function issueBody(i, n) {
   const sugs = i.suggestions.length
     ? i.suggestions.map((s, k) => `<button data-n="${n}" data-s="${k}">${s === '' ? 'Устгах' : esc(around(i, s))}</button>`).join('')
     : '<span class="none">Санал олдсонгүй</span>'
-  const acts = ['spelling', 'name', 'suspect'].includes(i.type)
+  const acts = ['spelling', 'name', 'suspect'].includes(i.type) && !/гэдэг үгийн ард/.test(i.message)
     ? `<div class="acts"><button data-n="${n}" data-act="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Толинд нэмэх</button><button data-n="${n}" data-act="skip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg>Алгасах</button></div>`
     : `<div class="acts"><button data-n="${n}" data-act="skip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg>Алгасах</button></div>`
   return `<div class="msg">${i.message}</div><div class="sugs">${sugs}</div>${acts}`
@@ -474,22 +475,45 @@ async function runCheck() {
   try {
     const [r, data] = await post('/api/v1/check', { text, ignore: userDict, latin: latinMode ? 'force' : 'auto', style: true })
     if (id !== reqId || text !== ta.value) return // хуучирсан хариу
-    if (!r.ok) { issuesEl.innerHTML = `<div class="empty">${esc(data.error || 'Алдаа гарлаа')}</div>`; return }
+    if (!r.ok) return checkFailed(data.error || 'Алдаа гарлаа')
     issues = data.issues
     activeIdx = -1
     $('timing').textContent = `(шалгалт ${data.ms} мс)`
     render()
   } catch {
-    if (id === reqId) issuesEl.innerHTML = '<div class="empty">Сервертэй холбогдож чадсангүй.</div>'
+    if (id === reqId) checkFailed('Сервертэй холбогдож чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.')
   }
 }
 
 function schedule(delay = 450) { clearTimeout(timer); timer = setTimeout(runCheck, delay) }
 
+// Ctrl+Z ажилладаг байхаар солино. Гар утсанд гар нь нээгдэхгүйн тулд шууд тавина
+const mouse = matchMedia('(pointer: fine)')
+function edit(start, end, str) {
+  const text = ta.value, want = text.slice(0, start) + str + text.slice(end)
+  if (want === text) return
+  if (mouse.matches) {
+    const top = ta.scrollTop
+    ta.focus({ preventScroll: true })
+    ta.setSelectionRange(start, end)
+    try { document.execCommand(str ? 'insertText' : 'delete', false, str) } catch {}
+    ta.scrollTop = top
+  }
+  if (ta.value !== want) ta.value = want
+}
+// Шалгаж чадаагүй: өмнөх текстийн зураас, ногоон 0 үлдэхгүй
+function checkFailed(message) {
+  issues = []; activeIdx = -1
+  render()
+  const c = $('count')
+  c.textContent = '–'; c.classList.remove('ok')
+  $('timing').textContent = ''
+  issuesEl.innerHTML = `<div class="empty">${esc(message)}</div>`
+}
 function replaceAt(issue, replacement) {
   const text = ta.value
   if (text.slice(issue.start, issue.end) !== issue.word) return runCheck()
-  ta.value = text.slice(0, issue.start) + replacement + text.slice(issue.end)
+  edit(issue.start, issue.end, replacement)
   const delta = replacement.length - (issue.end - issue.start)
   // Бусад алдааны байрлалыг шилжүүлж, хариу ирэх хүртэл харагдсаар байна
   issues = issues.filter((i) => i !== issue).map((i) => i.start > issue.start ? { ...i, start: i.start + delta, end: i.end + delta } : i)
@@ -601,7 +625,7 @@ function fixAll(which) {
   for (const i of visibleIssues().filter(which).sort((a, b) => b.start - a.start)) {
     if (text.slice(i.start, i.end) === i.word && i.suggestions[0]) text = text.slice(0, i.start) + i.suggestions[0] + text.slice(i.end)
   }
-  ta.value = text; issues = []; render(); runCheck()
+  edit(0, ta.value.length, text); issues = []; render(); runCheck()
 }
 // Бүтэн латин бичвэр: толинд байхгүй нэр (Minamata, Hohchuu) ч латинаараа үлдэхгүй, дарахад бүгдийг хөрвүүлнэ
 $('latBtn').onclick = async () => {

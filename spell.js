@@ -193,7 +193,7 @@ function gaFeats(x, p, n, cp, cn) {
     Math.log((FREQ.get(x) ?? 0) + 1), a, b]
 }
 function gramAlt(w, p, n) {
-  if (GRAM_SKIP.has(w) || LOAN.has(w) || (p[0] === '<' && (n[0] === '<' || n === '?'))) return null
+  if (GRAM_SKIP.has(w) || LOAN.has(w) || RARE_OK.test(w) || (p[0] === '<' && (n[0] === '<' || n === '?'))) return null
   const alts = gramAlts(w)
   if (!alts.size) return null
   if (!PAIR_H) loadPairs()
@@ -201,7 +201,7 @@ function gramAlt(w, p, n) {
   const cp = p === '?' ? 0 : pairCount(p), cn = n === '?' ? 0 : pairCount(n), o = gaFeats(w, p, n, cp, cn), W = GA_W
   const own = GA_B + W[5] * o[4] + W[8] * (o[5] > 0) + W[9] * (o[6] > 0) + W[12] * (o[5] > 3) + W[13] * (o[6] > 3) + W[15] * (o[5] > 0 && o[6] > 0) +
     W[16] * (w.length <= 3) + W[17] * (w.length >= 7) + W[18] * Math.min(o[2], 0) + W[19] * Math.min(o[3], 0)
-  let best = null, bs = 0
+  let best = null, bs = 0, bk = ''
   for (const [x, k] of alts) {
     const z = gaFeats(x, p, n, cp, cn)
     let s = own + GA_K[k] + (GA_ADD[k] ?? 0) + W[4] * (z[4] - o[4]) + W[6] * (z[5] > 0) + W[7] * (z[6] > 0) + W[10] * (z[5] > 8) + W[11] * (z[6] > 8) + W[14] * (z[5] > 0 && z[6] > 0)
@@ -211,10 +211,13 @@ function gramAlt(w, p, n) {
       while (i < w.length && w[i] === x[i]) i++
       s += GA_POS[i === w.length ? 'F' : i === 0 ? 'f' : i >= w.length - 2 ? 'P' : 'M']
     }
-    if (s > bs) { bs = s; best = x }
+    if (s > bs) { bs = s; best = x; bk = k }
   }
+  // Түгээмэл үгийн зөв хувилалд (өлгөнө, мэрэх, бэрийн) илүү хүчтэй нотолгоо шаардана
+  if (best && (voiceTwin(w, best) || bs < ('vVьжөсы'.includes(bk) ? GA_R1 : GA_R2) && realInflection(w))) return null
   return best
 }
+const GA_R1 = 1, GA_R2 = 4
 // Хоёр үгийн хоорондох тэмдэгтээс хөршийн ангийг гаргана: тоо, таслал, өгүүлбэрийн зааг
 const gapMark = (g, side, w) => (/\d/.test(g) ? '0' : g.includes(',') ? ',' : /[;:()"«»“”.!?\n]/.test(g) ? side : w)
 // Хөрвүүлэлтийн хоёрдмол үг (narii n → нарийн/нарын, ᠬᠤᠮᠤᠨ): эхнийхээс хөрш үгтэйгээ илт дээр таарах хувилбарын дугаар
@@ -299,7 +302,7 @@ function verbCtx(x, p, n) {
   return s
 }
 function contextAlt(w, p, n) {
-  const alts = CTX_SKIP.has(w) ? null : PAIRS.get(w)
+  const alts = CTX_SKIP.has(w) || RARE_OK.test(w) ? null : PAIRS.get(w)
   if (!alts) return null
   if (!FREQ_TOTAL) for (const v of FREQ.values()) FREQ_TOTAL += v
   // Хадгалаагүй хөрш (ялгах чадваргүй гэж хасагдсан, эсвэл ховор): хамааралгүй гэж үзээд
@@ -321,7 +324,7 @@ function contextAlt(w, p, n) {
     const o = sc(b)
     // Ховор үгийг маш түгээмэл үгтэй андуурсан бол (хун/хүн, бух/бүх) бага нотолгоо хангалттай
     const t = uw * CTX_RARE < (CTX.get('U ' + b) ?? 0) ? CTX_T_RARE : CTX_T
-    if (o.e >= CTX_E && o.s >= own.s + Math.log(t) && o.s > bestS) { best = b; bestS = o.s }
+    if (o.e >= CTX_E && o.s >= own.s + Math.log(t) && o.s > bestS && !voiceTwin(w, b)) { best = b; bestS = o.s }
   }
   return best
 }
@@ -409,7 +412,13 @@ function adjacent(a, b) {
 }
 
 // Толинд дутуу байгаа, зөв бичигддэг үгс (ихэнх нь шинэ харь үг)
-const EXTRA = new Set(['мэдрүүлгийг', 'мэдрүүлгийн', 'мэдрүүлгээр', 'газардлага', 'газардлагын', 'шанагын', 'цэсний', 'оношлоно', 'оношлох', 'оношилж', 'гагнаасын', 'гагнаасаар', 'сүмсийн', 'сүмсээр', 'идээлгэ', 'ялтсаас', 'ялтсын', 'бөөмцөр', 'бөөмцрийн', 'бэхлэгдэл', 'бэхлэгдлийн', 'хамшинж', 'бүрээсийн', 'бүрээсээр', 'хавхлагын', 'хавхлагыг', 'хавхлагаар', 'булчны', 'гялтангийн', 'нугаламын', 'нугаламыг', 'цагираган', 'үхжил', 'үхжлийн', 'голдлын', 'голдлоор', 'насосны', 'таарал', 'таарлын', 'мөшгиж', 'хөргөгчинд', 'квантчлал', 'квантчлалын', 'зондын', 'шошгон', 'шаантган', 'кабелийн', 'бугалганы', 'гөлгөржүүлэлт', 'унаачаар', 'яахаар', 'шаарны', 'стоп', 'стопоор', 'урологич', 'урологичийн', 'экспортлож', 'экспортлох', 'дархлаажлуулалт', 'дархлаажлуулалтыг', 'дархлаажлуулалтын', 'дархлаажлуулах', 'хээржүү', 'хятадууд', 'үүнийх', 'хүнийх', 'төлвийг', 'төлвийн', 'төлвөө', 'төлвөөс', 'төлвөөр', 'төлвүүд', 'муруйлт', 'муруйлтын', 'муруйлтыг', 'хурдууд', 'хурдуудыг', 'хоёулантай', 'шуудайны', 'өрөнд', 'мордоно', 'ойрод', 'ноогдох', 'расист', 'тактикч', 'онынх', 'хайрханы', 'сүм', 'бадаг', 'нэрээ', 'урдын', 'үсгэн', 'хийнээс', 'эрдэг', 'өрөх', 'инагш', 'баймой', 'хиймой', 'харьлаа', 'сахрын', 'сахрыг', 'хүчээс', 'зөрүүний', 'зөрүүнээс', 'болтой', 'муруйсан', 'муруйж', 'муруйх', 'гинжийн', 'хувилбаржуулж', 'хувилбаржуулах', 'залгаасууд', 'залгаасыг', 'өгөгдмөл', 'боржур', 'боржурын', 'бугширсан', 'кофеины', 'аутоиммун', 'аутоиммуны', 'квантчлал', 'квантчлалын', 'чононоос', 'чононы', 'болорын', 'болорыг', 'болороор', 'засагдал', 'боржинлог', 'кодчлол', 'кодчлолын', 'кодчлогдсон', 'клонийг', 'клонийн', 'клони', 'абелийн', 'болтухай', 'яахин', 'үений', 'зүүт', 'наалдацыг', 'наалдацын', 'өнгийн', 'үзгээр', 'баянбүрд', 'монголор', 'тн', 'бурханы', 'стилийг', 'стилийн', 'стилээр', 'стильтэй', 'ванна', 'гуаглах', 'гуаглав', 'гуаглаж', 'гуаглана', 'мот', 'лээ', 'үүдээсээ', 'үүдийнхээ', 'луусын', 'туулаас', 'байхав', 'корона', 'сүмо', 'гр', 'хүүхэддээ', 'тэрэн', 'руу', 'рүү', 'интернэт', 'вэбсайт', 'имэйл', 'фэйсбүүк', 'ютуб',
+const EXTRA = new Set([...('гаргийн бүтэлгүйтвэл бүтэлгүйтэх бүтэлгүйтсэн бүтэлгүйтлээ бэлгэшээл бэлгэшээлт бэлгэшээлийн бэлгэшээлтэйгээр бэлгэшээх авхуулах авхуулаад авхуулж авхуулсан авхуулна авхуулдаг авхуулъя авхуул ' +
+  'даашинзнаас даашинзны цэсэнд цэсэндээ амтанд цэнэд цэнэнд мууранд моодонд хэвэнд цолондоо туганд шашинчлагдаж шашинчлагдсан шашинчлах эдүгээжүүлэх эдүгээжүүлсэн эдүгээжсэн ' +
+  'номхотгох номхотгоход номхотгож номхотгосон хотхоныхон хэрэгслийнхэн хэлэлцээчид хэлэлцээч өгөгдмөл өгөгдмөлөөр өгөгдмөлөөрөө өгөгдмөлийн бөглөөс бөглөөсүүд бөглөөсийн садангууд мичүүд ижийгийн ' +
+  'юугаан үнсүүлэх үнсүүлсэн үнсэлцэх үнсэлцдэг үнсэлцсэн үнсэлцэж үнсэлцээд хариулчихаж хариулчихсан эрсдээгүй уучихаж уучихсан шимэгчлэл шимэгчлэлийг шимэгчлэх шорлог шорлогны шорлогийг шорлогоор товьёг ' +
+  'төвөд төвөдийн төвөдөд төвөдөөс төвөдүүд гуйлан гарагтай дөрвөлсөн вааглаж вааглах вааглан зүдгүүр номун зовиуртай зовиуртайгаар зовиур ундууцсан ундууцах ундууцаж туганд бичээсүүд бичээсүүдийг бичээсүүдийн ' +
+  'зөвшөөрөлтэйгээр шалгаруулагдсан хуурамчлал хуурамчлалын хамааралжилт санамсаргүйжүүлэх санамсаргүйжүүлсэн мэдэмхийрэл мэдэмхийрэх мэдэмхий ядуувтархан цайвартархан хурайн горилхийлж горилхийлэх кластерлах кластерласан ' +
+  'кластерчлах дуэльдэх дуэльдсэн миксердэх миксердэнэ хөл@бөмбөг сонихон үзүүшгүй зөвшөөрүүлэх автозогсоол автозогсоолыг автозогсоолын автозогсоолд автопарк автопаркийн биобэлдмэл биобэлдмэлийг биобэлдмэлийн толиудад гоулд гоулдын').split(' ').filter((w) => !w.includes('@')), 'мэдрүүлгийг', 'мэдрүүлгийн', 'мэдрүүлгээр', 'газардлага', 'газардлагын', 'шанагын', 'цэсний', 'оношлоно', 'оношлох', 'оношилж', 'гагнаасын', 'гагнаасаар', 'сүмсийн', 'сүмсээр', 'идээлгэ', 'ялтсаас', 'ялтсын', 'бөөмцөр', 'бөөмцрийн', 'бэхлэгдэл', 'бэхлэгдлийн', 'хамшинж', 'бүрээсийн', 'бүрээсээр', 'хавхлагын', 'хавхлагыг', 'хавхлагаар', 'булчны', 'гялтангийн', 'нугаламын', 'нугаламыг', 'цагираган', 'үхжил', 'үхжлийн', 'голдлын', 'голдлоор', 'насосны', 'таарал', 'таарлын', 'мөшгиж', 'хөргөгчинд', 'квантчлал', 'квантчлалын', 'зондын', 'шошгон', 'шаантган', 'кабелийн', 'бугалганы', 'гөлгөржүүлэлт', 'унаачаар', 'яахаар', 'шаарны', 'стоп', 'стопоор', 'урологич', 'урологичийн', 'экспортлож', 'экспортлох', 'дархлаажлуулалт', 'дархлаажлуулалтыг', 'дархлаажлуулалтын', 'дархлаажлуулах', 'хээржүү', 'хятадууд', 'үүнийх', 'хүнийх', 'төлвийг', 'төлвийн', 'төлвөө', 'төлвөөс', 'төлвөөр', 'төлвүүд', 'муруйлт', 'муруйлтын', 'муруйлтыг', 'хурдууд', 'хурдуудыг', 'хоёулантай', 'шуудайны', 'өрөнд', 'мордоно', 'ойрод', 'ноогдох', 'расист', 'тактикч', 'онынх', 'хайрханы', 'сүм', 'бадаг', 'нэрээ', 'урдын', 'үсгэн', 'хийнээс', 'эрдэг', 'өрөх', 'инагш', 'баймой', 'хиймой', 'харьлаа', 'сахрын', 'сахрыг', 'хүчээс', 'зөрүүний', 'зөрүүнээс', 'болтой', 'муруйсан', 'муруйж', 'муруйх', 'гинжийн', 'хувилбаржуулж', 'хувилбаржуулах', 'залгаасууд', 'залгаасыг', 'өгөгдмөл', 'боржур', 'боржурын', 'бугширсан', 'кофеины', 'аутоиммун', 'аутоиммуны', 'квантчлал', 'квантчлалын', 'чононоос', 'чононы', 'болорын', 'болорыг', 'болороор', 'засагдал', 'боржинлог', 'кодчлол', 'кодчлолын', 'кодчлогдсон', 'клонийг', 'клонийн', 'клони', 'абелийн', 'болтухай', 'яахин', 'үений', 'зүүт', 'наалдацыг', 'наалдацын', 'өнгийн', 'үзгээр', 'баянбүрд', 'монголор', 'тн', 'бурханы', 'стилийг', 'стилийн', 'стилээр', 'стильтэй', 'ванна', 'гуаглах', 'гуаглав', 'гуаглаж', 'гуаглана', 'мот', 'лээ', 'үүдээсээ', 'үүдийнхээ', 'луусын', 'туулаас', 'байхав', 'корона', 'сүмо', 'гр', 'хүүхэддээ', 'тэрэн', 'руу', 'рүү', 'интернэт', 'вэбсайт', 'имэйл', 'фэйсбүүк', 'ютуб',
   'апп', 'чат', 'лайк', 'коммент', 'стори', 'тикток', 'ноутбук', 'блютүүт', 'селфи', 'стрийм', 'блогер',
   'инфлюэнсер', 'купон', 'пост', 'онлайн', 'офлайн', 'линк', 'контент', 'стартап', 'подкаст', 'аккаунт',
   'хэштэг', 'мэйл', 'гаджет', 'фолловер', 'вайбер', 'мессенжер', 'вэбинар', 'ковид', 'шэйр', 'скрин',
@@ -449,6 +458,8 @@ const LOAN = new Set((
 // Толинд дутуу, өргөн хэрэглэгддэг монгол үг
 const NATIVE = 'цуурайтал зүсвэр наалдац булгантаваг биоанагаах тэнхлэгч ялгаруулалт танк заал будилаан авуур бүтэлгүйтэл хөнгөнцагаан журган сарвуу дууриал тэмбүүнцэр хөврөл хомсдол зовиур цоморлиг эсрэгбие хөлбөмбөг хөлбөмбөгч хөлбөмбөгчин нүүрсустөрөгч дурдатгал сурвалжлага дэгдээхэй эрвээхэй муруй автозам хөөмэй антенн кемп'
 const LOAN_RARE = (NATIVE + ' лиганд цитрат бриз токен ' +
+  'менад сезон теллер атопик аудио виджет гастроном гастрономи горилл горилла десерт жожоба коппер лауданум люк малон миксер мусаллам пирог рекурсив ринг салса сатва сцен таверн танкер теолог туник тривиал ' +
+  'францискан циркон шницель эго эльф каган дибаг диффузи стайл шоу стори ченж дуэль комплекс кластер маэгашира ' +
   'абрикос аватар авокадо автокран автоном авторитаризм автосамосвал агонист агрегаци админ адмирал аккорд аккордеон акробат акробатик актив акциз аллел ' +
   'алмаз амбиц аметист амортизатор анаконда аналог ананас ангин андерграунд анеми ансамбль антагонист антенн антидепрессант антисемитизм антисептик ' +
   'антракт апартейд апельсин апоптоз апостиль апостол априори арбитр арматур артель артиллер артиллери артист артрит артроз архитектор ассоциац ассоциаци ' +
@@ -619,7 +630,7 @@ function rawSpell(w) {
   let r = spellCache.get(w)
   if (r === undefined) {
     r = extraWord(w.toLowerCase()) || hs.spell(w)
-    if (spellCache.size > 300000) spellCache.clear()
+    if (spellCache.size > 100000) spellCache.clear()
     spellCache.set(w, r)
   }
   return r
@@ -892,12 +903,41 @@ function dirFix(w, p, n) {
   if (p.length < 3 || /(на|нэ|но|нө|[сх][аэоө]н|х|[дг][аэоө]г|[гл][аэоө]{2}|т[аэо]й|гүй)$/.test(p) || /^(сүү|цай|кофе|архи|шөл|пиво|айраг|шүүс|дарс)$/.test(p)) return null
   return (p.endsWith('р') ? 'л' : 'р') + (harmony(p) === 'back' ? 'уу' : 'үү')
 }
+// Тусдаа бичдэг нөхцөл өмнөх үгтэйгээ зохицох ёстой: гэр рүү → гэр лүү, хот рүү → хот руу, хот дэх → хот дахь
+const BACK_FRONT = /[аоуяё].*[эөү]|[эөү].*[аоуяё]|[еюфкщцв]/ // нийлмэл, гадаад үг: эгшиг нь холимог тул дуудлагаар нь шийдэхгүй
+function caseWordFix(w, p, raw) {
+  const dir = /^[рл](?:уу|үү)$/.test(w)
+  if (!dir && !/^(дахь|дэх|дах)$/.test(w)) return null
+  if (p.length < 2 || !/^[а-яөүё]+$/.test(p) || /^[А-ЯӨҮЁ]{2,}$/.test(raw)) return null
+  if (!spell(raw) && !spell(p)) return null
+  if (w === 'луу' && /(н|тай|тэй|той|х|г|ж|нэг|том|хар)$/.test(p) && !/^(монгол|хот|орон)/.test(p)) return null // цагаан луу, далавчтай луу: амьтан
+  const pure = !BACK_FRONT.test(p), h = pure ? harmony(p) ?? 'front' : null
+  if (dir) {
+    // "ар луу", "дээр" зэрэгт: р-ээр төгссөн үгийн ард л
+    const l = p.endsWith('р') ? 'л' : 'р', v = h ? (h === 'back' ? 'уу' : 'үү') : w.slice(1)
+    return l + v === w ? null : l + v
+  }
+  if (!h || /(ж|ч|аад|ээд|оод|өөд|х|гүй)$/.test(p) && !/^(олон|гурав|дөрөв|тав|хоёр|нэг|зургаа|долоо|найм|ес|арав|эх|сүх|цэцэрлэг|нийгэм)$/.test(p) && !(FREQ.get(p) >= 200 && !VERB_LIKE.test(p))) return null
+  const x = h === 'back' ? 'дахь' : 'дэх'
+  return x === w ? null : x
+}
+const VERB_LIKE = /(ж|ч|аад|ээд|оод|өөд|[аэоө]х)$/
+// хүсч → хүсэж, үүсч → үүсэж: одоогийн журмаар с-ийн ард эгшиг жийрэглэж -ж залгана
+function modernSch(w) {
+  if (!/[аэоөуүи]р?г?м?н?л?сч$/.test(w) || w.length < 3) return null
+  const b = w.slice(0, -1), vs = /[аоуяё]/.test(w) ? 'ао' : 'эө'
+  let best = null, f = -1
+  for (const v of vs) { const n = FREQ.get(b + v + 'ж') ?? 0; if (n > f && spell(b + v + 'ж') && (n || spell(b + v + 'х'))) { f = n; best = b + v + 'ж' } }
+  return best
+}
 function nextFix(w, p, n) {
   for (const [a, b, f, ok] of NEXT_FIX) if (a.test(w) && b.test(n) && (!ok || ok(w, n))) {
     const x = f(w)
     if (x !== w && (FREQ.get(x) ?? 0) >= 100 && (FREQ.get(x) ?? 0) > (FREQ.get(w) ?? 0)) return x
   }
   if (SPLIT_FIX[w] && (w !== 'юмаа' || !n)) return SPLIT_FIX[w] // юмаа аваад явлаа: зөв
+  if (w === 'захиргаан' && n) return 'захиргааны'
+  if (/^харь(ж|сан|на|даг|лаа)$/.test(w) && /^(цонхоор|нүдээр|дурангаар|шилээр)$/.test(p)) return w.replace('ь', '')
   if (w === 'цухал' && !/^(уур|уцаар|бачим|хилэн)$/.test(p)) return 'чухал'
   return null
 }
@@ -918,7 +958,7 @@ const suspectCache = new Map()
 const nameSugs = (lower, sugs) => sugs.filter((s) => !s.includes(' ') && s.length >= 3 && (!spell(s.toLowerCase()) || (s.length >= 5 && strictDist(lower, s.toLowerCase()) <= 0.6)))
 function suspicious(lower) {
   if (lower.length === 3 && !EXTRA.has(lower) && !GRAM_SKIP.has(lower) && (FREQ.get(lower) ?? KNOWN.get(lower) ?? 0) <= 3) for (const v of consonantSwaps(lower)) if ((FREQ.get(v) ?? 0) >= CS_SHORT) return v // хэж → гэж
-  if (lower.length < 4 || EXTRA.has(lower) || GRAM_SKIP.has(lower) || loanWord(lower)) return null
+  if (lower.length < 4 || EXTRA.has(lower) || GRAM_SKIP.has(lower) || RARE_OK.test(lower) || loanWord(lower)) return null
   if (/^(балаа|үүд(ээс|ий|нээс)|луус(ын|т|ыг|аар)|туул(аас|д|ын|ыг)|наад(ад|аас|ах)|хааргүй|хаараа?$|уусан(д|ы)|хийс(нэ|эх|эж|дэг)$)/.test(lower)) return null // үүд, луус, Туул, наад, хийсэх (салхинд): ховор ч зөв үг
   const own = FREQ.get(lower) ?? KNOWN.get(lower) ?? 0
   // дагаварын дүрэм нь хүчтэй нотолгоо тул бага харьцаа хангалттай (малийн→малын)
@@ -964,6 +1004,47 @@ const SUFFIX_WORDS = new Set(['ийн', 'ын', 'ны', 'ний', 'ыг', 'ий�
   'өөр', 'тай', 'тэй', 'той', 'ууд', 'үүд', 'нд', 'ид', 'ад', 'эд', 'од', 'өд', 'аа', 'ээ', 'оо', 'өө', 'ийнх', 'ынх',
   'аад', 'ээд', 'оод', 'өөд', 'дугаар', 'дүгээр', 'дахь', 'дэх', 'ийнхээ', 'ынхаа', 'чид', 'ч',
   'анд', 'энд', 'онд', 'өнд', 'даа', 'дээ', 'доо', 'дөө', 'таа', 'тээ', 'тоо', 'төө'])
+
+// Ховор хэлбэр ч гэсэн түгээмэл үгийн дүрмийн хувилал уу: өлгөнө (өлгөх), мэрэх, бэрийн (бэр), тогтож (тогтох).
+// Буцаах нь үндсийн давтамж; олдохгүй бол 0
+const V_END = /(?:[аэоөи]?(?:ж|ч|в|х|сан|сэн|сон|сөн|даг|дэг|дог|дөг|на|нэ|но|нө|лаа|лээ|лоо|лөө|вал|вэл|вол|вөл|маар|мээр|моор|мөөр|гаад|гээд|гоод|гөөд|хад|хэд|ход|хөд|хаа|хээ|хоо|хөө|хын|хийн|хыг|хийг|саны|сэний|соны|сөний)|аад|ээд|оод|өөд|аарай|ээрэй|оорой|өөрэй|[аэоө]?гтун|(?<=[аэоөлнрмв])н)$/
+const N_END = /(?:ийг|ыг|ийн|ын|ний|ны|[дт]|[аэоө]д|[аэоөи]?нд|аас|ээс|оос|өөс|аар|ээр|оор|өөр|тай|тэй|той|төй|аа|ээ|оо|өө|г|н|ы|ий|ууд|үүд)$/
+const lemCache = new Map()
+function lemmaFreq(w) {
+  let o = lemCache.get(w)
+  if (o) return o
+  o = { v: new Map(), f: 0 }
+  const add = (l) => { if (l.length > 1 && spell(l)) { const f = FREQ.get(l) ?? 0; o.v.set(l, f); if (f > o.f) o.f = f } }
+  add(w)
+  const e = w.match(V_END)
+  if (e) { const st = w.slice(0, e.index); if (st.length > 1) for (const x of ['', 'а', 'э', 'о', 'ө', 'и']) add(st + x + 'х') }
+  for (let i = 1; i <= 4 && i < w.length - 1; i++) if (N_END.test(w.slice(-i)) && w.slice(-i).match(N_END)[0].length === i) {
+    const st = w.slice(0, -i)
+    if (/[аэоөуүиыяеёю]/.test(st)) { add(st); if (/г$/.test(st)) add(st.slice(0, -1)); if (/[^аэоөуүиыйяеёюь]{2}$/.test(st)) for (const x of 'аэоө') add(st.slice(0, -1) + x + st.at(-1)); else add(st + 'н') }
+  }
+  if (lemCache.size > 20000) lemCache.clear()
+  lemCache.set(w, o)
+  return o
+}
+const RI_MIN = 150
+// Хүний их гаргадаг алдаа: эгшгийн урт, ь, ж/ч, о/ө у/ү
+const HUMAN_SLIP = (w, c) => ['v', 'V', 'ь', 'ж', 'ө'].includes(gramAlts(w).get(c))
+// Хоёр хэлбэр өөр өөр үгийнх, эхнийх нь өөрөө хэрэглэгддэг үгийн зөв хувилал: хөрш үгээр л таамаглаж буруу гэж хэлэхгүй
+// Ховор ч зөв үг: хөрш үгээр нь өөр үг гэж таамаглахгүй
+const RARE_OK = /^(дун|ээмэг.*|товш.*|хөсг.*|суулт.*|тэнэ.*|гаар(ах|ч|сан|ахад|на)|сүүмэлз.*|өлг(өнө|өв|өж|өөд|өсөн|өх|өдөг|өе)|мэр(эх|ж|сэн|дэг|нэ|ээд|эхийг)|оргодол.*|бэр(ийн|ийг|тэй|ээс|д|ээ|үүд)|уун|уух|олголт.+|матаж|матах|матсан|дэл(ийг|тэй|ээ|нь)?|хөв|тагш|чаг|хугас|халуу|хана|орги(ж|х|сон|дог|но|од)|харь(ж|сан|на|дог|даг|лаа|ъя|вал|хад)|тун(д|г|даа|гийн|гаа|гаар)|баг(ын|ыг|ад)|боли(х|хыг|од|хгүй|сон)|бүлэн|одонд?|хуйх|мана|түрэх|тавьхан|төсөөл|амьтай|мөхөх|мохох|сургаалт?|сургаалын|дурд|эгж|эхлэгч.*|хуулан|булг(ийг|ийн)|түгээ(д|ж|н|х)|хөрж|дэвж|хадна|шатна|хатна|бүрнэ|ормын|зүдэг|дал|үй|гуй|ууч|вий|би|нямба|хуурс|тулай|авьсан|даарах|даарав|даарч|очин|тээ|харсны|өгсөх|арыг|дуу(нд|г)|гарын|шаарын|талархах?|таларх|аваа|бодлогоо|мини|та|үгний|хотны|усын|уул(ийн|ыг)|даяр|хаагд.*|нийтэл|орой|үүнийх|тэмдэглэ)$/
+// Үйлдэх, үйлдүүлэх хос үйл үг: тогтож/тогтоож, бүтэх/бүтээх, хүртэх/хүртээх, зогсох/зогсоох. Хоёулаа түгээмэл бол аль нь болохыг хөрш үгээр шийдэхгүй
+function voiceTwin(w, c) {
+  if (Math.abs(w.length - c.length) !== 1) return false
+  const [a, b] = w.length < c.length ? [w, c] : [c, w]
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  if (!/[аэоө]/.test(b[i]) || b[i] !== b[i - 1] || i < 3) return false
+  const p = a.slice(0, i)
+  return (FREQ.get(p + 'х') ?? 0) >= 50 && (FREQ.get(p + b[i] + 'х') ?? 0) >= 50
+}
+function realInflection(w) {
+  return lemmaFreq(w).f >= RI_MIN
+}
 
 const suggestCache = new Map()
 // Нөхцөлийн бүлгүүд (алдаатай хувилбартай нь)
@@ -1053,6 +1134,8 @@ function pairOk(w, p, n) {
   return w === 'тээврийг' || w === 'мордоно'
 }
 function joinFix(a, b, hyphen) {
+  if (/^хаалга$/i.test(a) && /^үүд/.test(b)) return null // хаалга үүд: хоршоо үг
+  if (/^хөл$/i.test(a) && /^бөмбөг/.test(b)) return null // хөл бөмбөг: хоёр янзаар бичдэг
   if (b === 'лээ' && /.(на|нэ|но|нө)$/i.test(a)) return null // гэнэ лээ, байна лээ
   const la = a.toLowerCase(), j = a + b, lj = la + b
   if (LOOSE_SUF.has(b) && la.length >= 2) {
@@ -1144,6 +1227,7 @@ function farWords(w) {
   return out
 }
 function suggest(word, fast = false) {
+  if (word.length > MAX_WORD) return []
   let r = suggestCache.get(word) ?? (fast ? suggestCache.get('fast:' + word) : undefined)
   if (r) return r
   const lower = word.toLowerCase()
@@ -1156,6 +1240,10 @@ function suggest(word, fast = false) {
     s += bonus - FREQ_W * Math.log10(1 + (FREQ.get(lc) ?? 0))
     const key = matchCase(word, c)
     if (!cands.has(key) || cands.get(key) > s) cands.set(key, s)
+  }
+  if (fast === 2) {
+    for (const v of edits1(lower)) if (FREQ.has(v)) add(v)
+    return pickSuggestions(cands, lower)
   }
   // й-г и-гээр бичсэн: баи → бай, хии → хий
   if (/[аэоөуүи]и(?![а-яөү]{3})/.test(lower)) { const v = lower.replace(/([аэоөуүи])и/g, '$1й'); if (v !== lower && (FREQ.get(v) ?? 0) >= 50) add(v, -1) }
@@ -1359,6 +1447,12 @@ const bone = (w) => w.toLowerCase().replace(/[аэиоөуүыйьъяеёю]/g,
 // п, ф-тэй нэр томъёо монгол нөхцөлтэй бол монгол үг: programmuudiin, porshyengoor, grafikchid (paypal, coffee биш)
 const LAT_TERM = /^(?!.*(?:[cqwx](?!h)|th|ph|ck|tion))[a-zöü]{4,}(?:uud|uudad|chid|gui|iin|iig|iyn|iyg|iinhan|aas|oos|aar|oor|eer|ees|tai|tei|toi|taa|tee|aa)(?:iin|iig|aa|tai|aas|aar|iinhaa|haa|aaraa)?$/i
 // Монгол хүн монголоор бичсэн байж болох латин үг: гадаад үсэг, нийлбэргүй, эсвэл монгол нөхцөлтэй, е-г ye гэж бичсэн (Pyersid), Bathaalga
+// х-г x-ээр, ц-г c-ээр бичдэг: bexdex, dugancag, shingewterxen, tvwdex → h, ts, v
+const latXC = (word) => {
+  if (!/^[a-z]{5,}$/.test(word) || !/x|c(?!h|k)|w|v(?=[^aeiouy])/.test(word) || EN_WORDS.has(word) || TECH_WORDS.has(word) || isEnglish(word) || /ph|th|ck|cc|xx|ww|q|tion|x[cpt]|^ex/.test(word)) return null
+  const o = word.replace(/x/g, 'h').replace(/c(?!h)/g, 'ts').replace(/w/g, 'v').replace(/(?<=[^aeiouy]|^)v(?=[^aeiouy])/g, 'ü')
+  return /[aeou]h$|[aeou](?:g|n|r|l|s|ts)$|[aeou]h(?:gui|iin|ad|ed|od)$|h[aeou]n?$|gui$|san$|sen$|son$|tai$|tei$|j$/.test(o) && !/[^aeiouyü]{5}/.test(o) ? o : null
+}
 const latPlain = (word) => {
   const lw = word.toLowerCase()
   // в-г w-гээр бичдэг: harwaldan, Yawuutiin (монгол төгсгөлтэй бол; Windows, browser хэвээр)
@@ -1517,6 +1611,10 @@ function latTypo(word, rare) {
 }
 // Object.create(null): 'constructor' зэрэг англи үг прототипийн шинжтэй давхцахгүй
 const LAT_PART = Object.assign(Object.create(null), { l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', uyd: 'үед', uyed: 'үед', uulzii: 'уулзъя', uultai: 'үүлтэй', unthaa: 'унтаж', aval: 'авал', moter: 'мотор', moteer: 'мотор', bvl: 'бол', bval: 'бол', bwl: 'бол', anglihel: 'англи хэл', oroshel: 'орос хэл', mongolhel: 'монгол хэл', hyatadhel: 'хятад хэл', yaponhel: 'япон хэл', solongoshel: 'солонгос хэл', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд',
+  shn: 'сайхан', c: 'ч', bje: 'байжээ', bjee: 'байжээ', ayguu: 'аягүй', ayq: 'аягүй', goi: 'гоё', bee: 'бэ', bhin: 'байхын', chdhgvi: 'чадахгүй', chadq: 'чадахгүй', medq: 'мэдэхгүй', bolq: 'болохгүй', bitii: 'битгий', bwal: 'байвал', bval: 'байвал', saiyan: 'сайхан', ymuu: 'юм уу', thdee: 'тэгэхдээ', snsj: 'сонсож', sht: 'шүү дээ', bhgh: 'байхгүй', bhgu: 'байхгүй', bnshdee: 'байна шүү дээ', wow: 'вов', ntrs: 'нтр',
+  goe: 'гоё', goyo: 'гоё', goye: 'гоё', goj: 'гоё', shu: 'шүү', shv: 'шүү', shvv: 'шүү', tm: 'тийм', tiin: 'тийн', estei: 'ёстой', estoi: 'ёстой', ystei: 'ёстой', stoi: 'ёстой', bumaar: 'баймаар', bmaar: 'баймаар', bnaa: 'байна аа', bnaaa: 'байна аа', bain: 'байна',
+  bhda: 'байхдаа', bhdaa: 'байхдаа', jhn: 'жаахан', ntr: 'нтр', ksh: 'кш', bgd: 'байгаад', ng: 'нэг', brg: 'бараг', shg: 'шиг', mgl: 'монгол', msh: 'маш', mna: 'манай', um: 'юм', tehdee: 'тэгэхдээ', tegehdee: 'тэгэхдээ', bayrlala: 'баярлалаа', bairlala: 'баярлалаа', bayrlalaa: 'баярлалаа', bairlalaa: 'баярлалаа', byrlala: 'баярлалаа', byrlalaa: 'баярлалаа',
+  hvrgie: 'хүргье', hurgie: 'хүргье', hurgeye: 'хүргье', hvrgeye: 'хүргье', husie: 'хүсье', hvsie: 'хүсье', husye: 'хүсье', husiy: 'хүсье', hvsye: 'хүсье', gdg: 'гэдэг', en: 'энэ', wee: 'вэ', vee: 'вэ', ersn: 'ирсэн', xx: 'хаха', dandii: 'данды', bgadaa: 'байгаадаа', mn: 'минь', oo: 'оо',
   sh: 'шүү', shd: 'шүү дээ', shde: 'шүү дээ', shdee: 'шүү дээ', shvvde: 'шүү дээ', shvvdee: 'шүү дээ', bnshd: 'байна шүү дээ', bnshde: 'байна шүү дээ', bnashd: 'байна шүү дээ', bnashde: 'байна шүү дээ', bnashdee: 'байна шүү дээ',
   bizde: 'биз дээ', bizdee: 'биз дээ', bnda: 'байна даа', bndaa: 'байна даа', bnle: 'байна лээ', bnlee: 'байна лээ', ymda: 'юм даа', yumda: 'юм даа', ymaa: 'юм аа', ymbn: 'юм байна', ymbna: 'юм байна', yumbna: 'юм байна',
   gsn: 'гэсэн', surguuli: 'сургууль', surguulid: 'сургуульд', bai: 'бай', uruu: 'өрөө', iish: 'ийш', aih: 'айх', nai: 'най', hoi: 'хой', shii: 'ший', teg: 'тэг', zav: 'зав', tavin: 'тавин', obyekt: 'объект', hariyaalal: 'харьяалал', uglunii: 'өглөөний', olonteigoo: 'олонтойгоо', olontoigoo: 'олонтойгоо', tureeslene: 'түрээслэнэ', tureesleh: 'түрээслэх', tureeslej: 'түрээслэж', huvaari: 'хуваарь', edgereerei: 'эдгээрэй', unguiin: 'өнгийн', ungiin: 'өнгийн', utasdahaar: 'утасдахаар', avya: 'авъя', avyaa: 'авъя', mori: 'морь', bdg: 'байдаг', erul: 'эрүүл', hulslene: 'хөлслөнө', hulsluh: 'хөлслөх', hulslesen: 'хөлсөлсөн', ogooroi: 'өгөөрэй', hiiy: 'хийе', hiiye: 'хийе', untraastai: 'унтраастай', bolhoor: 'болохоор', bolhoos: 'болохоос', gsen: 'гэсэн', gj: 'гэж', gd: 'гээд', maani: 'маань', bsn: 'байсан', bsan: 'байсан', bj: 'байж', bgad: 'байгаад', bgaad: 'байгаад', bdag: 'байдаг', bh: 'байх', yahve: 'яах вэ', medku: 'мэдэхгүй', medkue: 'мэдэхгүй ээ', chdku: 'чадахгүй', uguye: 'өгье', uguyu: 'өгье', ogyo: 'өгье', bku: 'байхгүй', bhku: 'байхгүй', bhgu: 'байхгүй', bhgui: 'байхгүй', tgd: 'тэгээд', tgeed: 'тэгээд', nz: 'найз', koffe: 'кофе' })
@@ -1566,7 +1664,9 @@ const CHAT_ABBR = Object.assign(Object.create(null), {
 const AFTER_SENT_END = /(^|[.!?…:;"«»(\n]\s*)$/
 
 // Нэг хүсэлтэд удаан санал хайх хугацааны хязгаар (мс)
-const BUDGET_MS = 1500
+const BUDGET_MS = 1500, HARD_MS = 2500 // HARD: үүнээс хойш санал нь зөвхөн нэг үсгийн засвар (хэт олон алдаатай урт текст серверийг түгжихгүй)
+const MAX_WORD = 40 // үүнээс урт нь үг биш (зайгүй наалдсан текст): санал хайвал минутаар гацна
+const tooLong = (w) => w.length > MAX_WORD && (w.length > 120 || w.split('-').some((x) => x.length > MAX_WORD))
 
 // Асуух сул үг: м, н, в-ийн ард бэ, бусад үед вэ (хэн бэ, юу вэ);
 // уу/үү үгийн эгшгийг дагана (явах уу, ирэх үү), хос эгшиг/й-ийн ард юу/юү (байгаа юу)
@@ -1672,7 +1772,7 @@ function reflexKnown(w) {
 const LAUGH = /^(?:(?:ха){2,}|(?:хэ){2,}|(?:хи){2,}|(?:хо){2,}|к{2,})[ах]?$/
 
 // Давхарлаж хэрэглэдэг зөв үгс: тус тус, өөр өөр, сая сая
-const REDUP = new Set(['дог', 'тус', 'өөр', 'сая', 'олон', 'янз', 'хэд', 'нэг', 'бага', 'аажим', 'удаа', 'дахин', 'улам', 'ойр', 'зарим', 'хэн', 'юу', 'ямар', 'аль', 'тэр', 'мянга', 'зуу', 'арав', 'хоёр', 'гурав', 'бөөн', 'хааяа', 'сайн', 'тийм', 'за', 'зүгээр', 'ээ', 'хаа', 'хэзээ', 'хаана', 'жижиг', 'том', 'өдөр', 'жил', 'хором', 'алхам', 'шат', 'үе', 'шинэ', 'удаан', 'хурдан', 'төрөл', 'хэсэг', 'урт', 'өндөр', 'сайхан', 'гоё'])
+const REDUP = new Set(['тал', 'бие', 'зэрэг', 'эргэн', 'намхан', 'өндөрхөн', 'чаг', 'түг', 'шив', 'тог', 'пад', 'хар', 'цагаан', 'улаан', 'дуу', 'өнгө', 'бүлэг', 'баг', 'цуврал', 'холын', 'ойрын', 'жаахан', 'бяцхан', 'хүн', 'айл', 'гэр', 'сум', 'аймаг', 'газар', 'улс', 'үг', 'өөд', 'дээш', 'доош', 'цааш', 'нааш', 'өдөр', 'орой', 'өглөө', 'ихэнх', 'олонх', 'төгрөг', 'дог', 'тус', 'өөр', 'сая', 'олон', 'янз', 'хэд', 'нэг', 'бага', 'аажим', 'удаа', 'дахин', 'улам', 'ойр', 'зарим', 'хэн', 'юу', 'ямар', 'аль', 'тэр', 'мянга', 'зуу', 'арав', 'хоёр', 'гурав', 'бөөн', 'хааяа', 'сайн', 'тийм', 'за', 'зүгээр', 'ээ', 'хаа', 'хэзээ', 'хаана', 'жижиг', 'том', 'өдөр', 'жил', 'хором', 'алхам', 'шат', 'үе', 'шинэ', 'удаан', 'хурдан', 'төрөл', 'хэсэг', 'урт', 'өндөр', 'сайхан', 'гоё'])
 
 // Хойт эгшигтэй гадаад нэрийн сүүлийн и: Путиныг, Путины (Путинийг ч хэрэглэгддэг)
 // Монгол хүний нэр ихэвчлэн хоёр хэсгээс бүтнэ: Сэцэн+дорж, Марал+маа, Номин+эрдэнэ
@@ -1824,6 +1924,7 @@ function styleIssues(text, toks, inUrl) {
     if (w.length < 3 || /[А-ЯӨҮЁ]$/.test(w) || (w.length < 4 && /^[А-ЯӨҮЁ]/.test(w)) || ABBR_DOT.has(w.toLowerCase()) || /^\.{2}$/.test(m[2])) continue
     put(m.index + w.length, m.index + m[0].length, m[2] + ' ', 'Өгүүлбэрийн хооронд зай авна')
   }
+  for (const t of toks) if (t[0].endsWith('сч')) { const l = t[0].toLowerCase(), f = modernSch(l); if (f) put(t.index, t.index + l.length, t[0][0] + f.slice(1), 'Одоогийн журмаар ингэж бичнэ') }
   // ( ах ) → (ах)
   for (const m of text.matchAll(/\( +(?=[А-Яа-яӨөҮүЁё0-9])|(?<=[А-Яа-яӨөҮүЁё0-9.!?]) +\)/g)) {
     if (m[0].endsWith(')') && text.lastIndexOf('(', m.index) <= text.lastIndexOf(')', m.index)) continue // байна ) — инээмсэглэл
@@ -1840,7 +1941,7 @@ function styleIssues(text, toks, inUrl) {
     const a = toks[k - 1], gap = text.slice(a ? a.index + a[0].length : 0, t.index)
     if (/^(нь|ба|ч|л|уу|үү|юу|юү|вэ|бэ|төдийгүй|болон|мөн)$/.test(t[0]) && a) continue
     if (a) {
-      if (!/^["»”)]?[.!?]["»”)]?\s+["«“]?$/.test(gap)) continue
+      if (!/^["»”)]?[.!?]\s+["«“]?$/.test(gap)) continue
       if (/^\d/.test(a[0]) || a[0].length < 3 || ABBR_DOT.has(a[0].toLowerCase()) || /^(гэ|хэмээ)/.test(t[0])) continue
     } else if (/[^\s"«“(]/.test(gap)) continue
     if (/^[А-ЯӨҮЁ]/.test(t[0])) cap++
@@ -1865,10 +1966,16 @@ function styleIssues(text, toks, inUrl) {
 // opts.style: true бол зай, цэг таслал, том үсгийн алдааг ч (type: 'style') буцаана
 export function check(text, ignore = [], opts = {}) {
   const t0 = Date.now()
+  const level = () => { const d = Date.now() - t0; return d > HARD_MS ? 2 : d > BUDGET_MS }
   const ignoreSet = new Set(ignore.map((w) => w.toLowerCase()))
   const issues = []
   let prev = null
-  const toks = [...text.matchAll(WORD_RE)]
+  const toks = [...text.matchAll(WORD_RE)].filter((t) => {
+    if (!tooLong(t[0])) return true
+    if (/^[а-яөүё]{41,}$/i.test(t[0]) && !/^(.{1,3})\1+$/i.test(t[0])) issues.push({ start: t.index, end: t.index + t[0].length, word: t[0], type: 'spelling', message: 'Хэт урт үг: зай нь арилсан байж магадгүй', suggestions: [] })
+    return false
+  })
+  const longN = issues.length
   // хөрш үг: нэг мөрөнд, зөвхөн кирилл (вэб текстийг тоолсонтой ижил)
   const nb = (k) => {
     const t = toks[k]
@@ -1914,6 +2021,17 @@ export function check(text, ignore = [], opts = {}) {
     }
     ruMode = ev >= 1
   }
+  const cyrN = toks.reduce((n, t) => n + CYRW.test(t[0]), 0), latN = toks.reduce((n, t) => n + /^[A-Za-zÖöÜü]+$/.test(t[0]), 0)
+  const mostlyCyr = opts.latin !== 'force' && latN > 0 && 2 * cyrN >= latN && cyrN >= 2
+  const latCap = (t) => t && /^(?:[A-Z][A-Za-z]*|\d+)$/.test(t[0])
+  const isForeignName = (k) => {
+    const t = toks[k], a = toks[k - 1], b = toks[k + 1], e = t.index + t[0].length
+    const touch = (x, y) => x && y && /^[ '’&.-]{1,3}$/.test(text.slice(x.index + x[0].length, y.index))
+    if (!/^[A-Z]/.test(t[0])) return touch(a, t) && touch(t, b) && /^[A-Z]/.test(a[0]) && /^[A-Z]/.test(b[0]) // Sobrino de Botin
+    if ((touch(a, t) && latCap(a)) || (touch(t, b) && latCap(b))) return true
+    if (/^ (?:[A-Z]|\d+)(?![A-Za-zА-Яа-яӨөҮүЁё])/.test(text.slice(e)) && t[0].length >= 4) return true
+    return /["“«]$/.test(text.slice(0, t.index)) && /^["”»]/.test(text.slice(e)) && (isEnglish(t[0].toLowerCase()) || (translit(t[0])?.freq ?? 0) < 500)
+  }
   for (let k = 0; k < toks.length; k++) {
     const m = toks[k]
     const word = m[0]
@@ -1921,8 +2039,13 @@ export function check(text, ignore = [], opts = {}) {
     const lower = word.toLowerCase()
 
     if (CYRW.test(word)) latPrev = lower // хагас хөрвүүлсэн бичвэр: кирилл өмнөх үг ч эгшиг зохицолд оролцоно
+    // Кирилл бичвэр доторх гадаад нэр хэвээр: “Sobrino de Botín”, Model S, “Gold” багц
+    if (mostlyCyr && /^[A-Za-zÖöÜü]+$/.test(word)) {
+      if (/^\p{Script=Latin}/u.test(text.slice(end)) || /\p{Script=Latin}$/u.test(text.slice(0, start))) { prev = null; continue }
+      if (isForeignName(k)) { prev = null; continue }
+    }
     // Давхар үг: "байна байна" (тоо биш)
-    if (prev && prev.lower === lower && !REDUP.has(lower) && !/\d/.test(word) && word.length > 1 && /^[ \t]+$/.test(text.slice(prev.end, start))) {
+    if (prev && prev.lower === lower && !REDUP.has(lower) && !(/^[А-ЯӨҮЁA-Z]/.test(word) && /^[А-ЯӨҮЁA-Z]/.test(text.slice(prev.end - word.length))) && !(/(на|нэ|но|нө)$/.test(lower) && /^\s+гэ/.test(text.slice(end))) && !/\d/.test(word) && word.length > 1 && /^[ \t]+$/.test(text.slice(prev.end, start))) {
       issues.push({ start: prev.end, end, word: text.slice(prev.end, end), type: 'repeat', message: 'Үг давхардсан', suggestions: [''] })
     }
     prev = { lower, end }
@@ -1968,6 +2091,10 @@ export function check(text, ignore = [], opts = {}) {
         continue
       }
     }
+    if (k > 0 && !latMode && /^(?:[рл](?:уу|үү)|дахь|дэх|дах)$/.test(lower) && /^ +$/.test(text.slice(toks[k - 1].index + toks[k - 1][0].length, start)) && !inUrl(start)) {
+      const f = caseWordFix(lower, toks[k - 1][0].toLowerCase(), toks[k - 1][0])
+      if (f) { issues.push({ start, end, word, type: 'spelling', message: `“${toks[k - 1][0]}” гэдэг үгийн ард “${f}” гэж бичнэ`, suggestions: [f] }); continue }
+    }
     if (QPART.has(lower) && k > 0) {
       const p = toks[k - 1], pw = p[0].toLowerCase()
       const fix = /^[ \t]+$/.test(text.slice(p.index + p[0].length, start)) && CYRW.test(pw) && particleFix(pw, lower, text.slice(end))
@@ -1979,6 +2106,14 @@ export function check(text, ignore = [], opts = {}) {
       continue
     }
     // 2020-nii, 5-n, 2-dah → 2020-ний, 5-н, 2-дахь: тооны латин нөхцлийг кирилл болгоод эгшиг зохицоог засна
+    const gl = latMode && !inUrl(start) && word.match(/^(\d+)(tai|tei|toi|too|ond|ony|oni|onii|on|jil|jiliin|jild|nas|nasand|nasandaa|nasnii|hn|cag|tsag|udur|sar|sariin|sard|saya|myang|hun|hvn|udaa|n|iin|nii|ni|iig|t|d|r|aas|ees|oos)$/i)
+    if (gl) {
+      const v = gl[2].toLowerCase(), fw = { tai: 'тай', tei: 'тэй', toi: 'той', too: 'тоо', ond: 'онд', ony: 'оны', oni: 'оны', onii: 'оны', hn: 'хан', n: 'н', iin: 'ийн', nii: 'ний', ni: 'ний', iig: 'ийг', t: 'т', d: 'д', r: 'р', aas: 'аас', ees: 'ээс', oos: 'оос' }[v] ?? translit(v)?.words[0]
+      if (fw) { issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [gl[1] + fw] }); continue }
+    }
+    // hamtlag2, 8jil → хамтлаг2, 8 жил биш 8жил (зайг хэвээр)
+    const ld = latMode && !inUrl(start) && opts.latin === 'force' && (word.match(/^()([a-z]{4,})(\d)$/) ?? word.match(/^(\d+)([a-z]{4,})()$/))
+    if (ld && !isEnglish(ld[2]) && !/^(dugaar|dugeer)/.test(ld[2]) && (translit(ld[2])?.freq ?? 0) >= 100) { issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [ld[1] + translit(ld[2]).words[0] + ld[3]] }); continue }
     const nm = latMode && !inUrl(start) && word.match(/^(\d+)[-‑]([a-zöü]{1,6})$/i)
     if (nm) {
       const sl = nm[2].toLowerCase(), sc = { dah: 'дахь', deh: 'дэх', doh: 'дох', duh: 'дөх', dugaar: 'дугаар', r: 'р' }[sl] ?? latLiteral(sl)
@@ -2037,6 +2172,12 @@ export function check(text, ignore = [], opts = {}) {
       if (lit) issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [lit.toUpperCase()[0] + lit.slice(1)] })
       continue
     }
+    // haha, hehe, xaxa, hhe → хаха, хэхэ
+    if (latMode && !inUrl(start) && /^a?(?:[hx]+[ae]){1,}h?$/i.test(word) && word.length >= 3 && !/^(?:ha|he)[hx]?$/i.test(word)) {
+      const n = Math.max(2, (word.match(/[ae]/gi) || []).length - /^a/i.test(word)), w = (/^a/i.test(word) ? 'а' : '') + (/a/i.test(word) ? 'ха' : 'хэ').repeat(n) + (/[ae]h$/i.test(word) ? 'х' : '')
+      issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [word[0] === word[0].toUpperCase() ? w[0].toUpperCase() + w.slice(1) : w] })
+      continue
+    }
     if (latMode && !inUrl(start) && !/^(?:([b-df-hj-np-tv-z])\1{2,}|(?:ha|he|hi|hu|xa|xe|ka|ke){2,}h?)$/i.test(word) && /^[A-Za-zÖöÜü']+$/.test(word) && !TECH_WORDS.has(word.toLowerCase()) && (word.length >= 2 || LAT_PART[word.toLowerCase()] || /^[uvü]$/i.test(word)) && !(word.length <= 5 && word === word.toUpperCase() && !(opts.latin === 'force' && !/[a-zöü]/.test(text)))) {
       let lp = LAT_PART[word.toLowerCase()] // l → л, n → нь, ch → ч
       // sain u, hun uu, chi yu hiij bn v: асуух сул үг өмнөх үгийн (кирилл ч бай) эгшиг зохицлоор уу/үү/юу/юү
@@ -2059,7 +2200,16 @@ export function check(text, ignore = [], opts = {}) {
         else if (nx && (k === 0 || /[.!?\n]\s*$/.test(gap))) lp = o[1]
       }
       if (/^zuun$/i.test(word) && /^(tal|tald|talaas|talruu|talaa|tiish|tiishee|gar|garaa|garaar|gart|huruu|hoid|omno|umnu|urd|aimag|aimgiin|zugt|zug|тал|талд|тийш|тийшээ|гар|аймаг|зүг)$/.test(nx)) lp = 'зүүн'
+      if (/^duu$/i.test(word)) lp = 'дуу'
       if (/^duu$/i.test(word) && /^(ohin|huu|eregtei|emegtei|nar|mini|min|chin|chini|охин|хүү|нар|минь|чинь)$/.test(nx)) lp = 'дүү'
+      if (/^(ba[iy]?rlal|byrlal)$/i.test(word) && (!nx || /^(ta|bi|shuu|shu|shd|chamd|tand|uur|та|шүү|чамд)/.test(nx))) lp = 'баярлалаа'
+      if (/^de+$/i.test(word) && k > 0) lp = 'дээ'
+      if (/^da$/i.test(word) && latPrev && !nx) lp = 'даа'
+      if (/^bu[h]$|^bvh$/i.test(word) && !/^(barild|barildaan|tav|бар)/.test(nx)) lp = 'бүх'
+      if (/^dund$/i.test(word)) lp = 'дунд'
+      // medqu, bolqu, irku → мэдэхгүй, болохгүй, ирэхгүй
+      const qu = word.toLowerCase().match(/^([a-zöü]{2,}?)(?:[eao]?h)?[qk]h?u[iy]?$/)
+      if (qu && !lp) for (const v of ['', 'e', 'a', 'o']) { const q = translit(qu[1] + v + 'hgui'); if (q && q.freq >= 20 && /хгүй$/.test(q.words[0])) { lp = q.words[0]; break } }
       if (/^hol$/i.test(word) && /^(uu|u|bna|bn|baina|bish|yum|bga|bgaa|yavah|yavna|gazar|zam|уу|байна|биш|юм)$/.test(nx)) lp = 'хол'
       if (/^(kh|h|x)uvi$/i.test(word) && /\d\s*$/.test(text.slice(Math.max(0, m.index - 4), m.index))) lp = 'хувь'
       if (/^nogoo$/i.test(word) && /^(huda|avl|avc|avs|avn|avah|av$|tari|ide|id|shol|ur|zar|худа|ав|тари|ид)/.test(nx)) lp = 'ногоо'
@@ -2103,6 +2253,7 @@ export function check(text, ignore = [], opts = {}) {
       if (lp && word === word.toUpperCase() && word.length > 1) lp = lp.toUpperCase()
       if (lp) { latPrev = lp.split(' ').pop(); issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: [lp] }); continue }
       let r = translit(word)
+      if (!r && /([a-z])\1\1/i.test(word)) r = translit(word.replace(/([aeiou])\1{2,}/gi, '$1$1').replace(/([^aeiou])\1+/gi, '$1')) ?? translit(word.replace(/([a-z])\1{2,}/gi, '$1'))
       // Өгүүлбэр дундах том үсэгтэй нэр: үсэг нэмж хассан таамгаар жирийн үг болгохгүй (Alaji → Алж, Estatius → Статус биш)
       const midName = /^[A-ZÖÜ][a-zöü']+$/.test(word) && k > 0 && !AFTER_SENT_END.test(text.slice(Math.max(0, start - 4), start))
       // hiihu → хийх үү, ochihuu → очих уу: асуух сул үгийг наалдуулж бичсэн
@@ -2192,10 +2343,10 @@ export function check(text, ignore = [], opts = {}) {
         const cap = (w) => (word.length > 1 && word === word.toUpperCase() ? w.toUpperCase() : word[0] !== word[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w)
         issues.push({ start, end, word, type: 'latin', message: 'Латинаар бичсэн: кирилл үсгээр бичих үү?', suggestions: ws.map(cap) })
       } else if (!r && opts.latin === 'force' && word.length >= 2 && !EN_WORDS.has(word.toLowerCase()) &&
-        latPlain(word)) { // жижиг үсгээр, гадаад үсэг/нийлбэргүй (iPhone, Google, covid хөндөхгүй)
+        (latPlain(word) || latXC(word))) { // жижиг үсгээр, гадаад үсэг/нийлбэргүй (iPhone, Google, covid хөндөхгүй)
         // Латин горимд үг латинаар үлдэх нь хамгийн муу: толинд олдоогүй ярианы үгийг (aval, unthaa) үсэг үсгээр буулгана.
         // Дараа нь шалгагч тэр кирилл үгийг "алдаатай байж магадгүй" гэж тэмдэглэнэ.
-        let lit = latLiteral(word)?.replace(/^(ф)илм/i, '$1ильм')
+        let lit = latLiteral(latXC(word) ?? word)?.replace(/^(ф)илм/i, '$1ильм')
         // зорчилтой → зөрчилтэй: үсэг үсгээр буулгасныг толины хамгийн ойр үгээр (1–2 үсгийн зөрүү, о/ө у/ү ялгаа) сольно
         if (lit && !spell(lit.toLowerCase()) && !KNOWN.has(lit.toLowerCase())) {
           const near = suggest(lit.toLowerCase(), true).find((s) => !s.includes(' ') && strictDist(s, lit.toLowerCase()) <= (lit.length >= 7 ? 2 : 1) && (!(midName || /[pf]/i.test(word)) || bone(s) === bone(lit)) && (!midName || latFold(s) === latFold(lit) || (s.length > lit.length && latFold(s).slice(0, 4) === latFold(lit).slice(0, 4)))) // п, ф-тэй гадаад үгийн гийгүүлэгчийг солихгүй: filmiig → фильмийг
@@ -2262,7 +2413,7 @@ export function check(text, ignore = [], opts = {}) {
     if (spell(word)) {
       // Толь зөвшөөрдөг ч бодит хэрэглээнд гардаггүй, маш түгээмэл үгтэй ойрхон үг: агарын→агаарын
       const alt = !SURE.has(lower) && parts.length === 1 && (word[0] === lower[0] || (atStart && word.slice(1) === lower.slice(1))) && !impEnd(lower, text.slice(end)) && suspicious(lower)
-      if (alt) { issues.push({ start, end, word, type: 'suspect', message: `“${matchCase(word, alt)}” гэж бичих үү?`, suggestions: [matchCase(word, alt)] }); continue }
+      if (alt && !(realInflection(lower) && !HUMAN_SLIP(lower, alt))) { issues.push({ start, end, word, type: 'suspect', message: `“${matchCase(word, alt)}” гэж бичих үү?`, suggestions: [matchCase(word, alt)] }); continue }
       // орос гарын горимд: хун→хүн, бух→бүх, шуу→шүү (хувилбар нь хамаагүй түгээмэл бол)
       if (ruMode && parts.length === 1 && /[оу]/.test(lower)) {
         const own = FREQ.get(lower) ?? 0
@@ -2299,7 +2450,7 @@ export function check(text, ignore = [], opts = {}) {
       if (spell(cap)) {
         // баатарын (Баатар нэр) → ойрын энгийн үг (баатрын) илүү түгээмэл бол жирийн алдаа
         // энхболдыг: "энхболдын" (жижиг үсгээр бичсэн нэрийн өөр хэлбэр) жинхэнэ үг биш
-        const sugs = suggest(word, Date.now() - t0 > BUDGET_MS).filter((s) => s.toLowerCase() !== lower && spell(s))
+        const sugs = suggest(word, level()).filter((s) => s.toLowerCase() !== lower && spell(s))
         const own = FREQ.get(lower) ?? 0
         const close = sugs.find((s) => !s.includes(' ') && (FREQ.get(s) ?? 0) >= own && (strictDist(lower, s) <= 0.6 || (strictDist(lower, s) <= 0.8 && FREQ.get(s) >= 1000 && FREQ.get(s) >= own * 100))) // олан: олон, Олан биш
         if (close) issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: [...sugs.slice(0, 3), cap] })
@@ -2332,8 +2483,8 @@ export function check(text, ignore = [], opts = {}) {
       }
     }
     const gf = parts.length === 1 && (word === lower || (atStart && !(/^.{1,3}[рл](?:уу|үү)$/.test(lower) && (FREQ.get(lower.slice(0, -3)) ?? 0) < 5000)) || (word.length >= 7 && spell(word.replace(/(?:[рл]уу|[рл]үү)$/, '')))) && !ruMode ? gluedFix(lower) : null
-    if (gf) { issues.push({ start, end, word, type: 'spelling', message: 'Хоёр үг наалдсан', suggestions: [matchCase(word, gf), ...suggest(word, Date.now() - t0 > BUDGET_MS).filter((x) => x.toLowerCase() !== gf && !x.includes(' '))].slice(0, 4) }); continue }
-    let sugs = suggest(word, Date.now() - t0 > BUDGET_MS)
+    if (gf) { issues.push({ start, end, word, type: 'spelling', message: 'Хоёр үг наалдсан', suggestions: [matchCase(word, gf), ...suggest(word, level()).filter((x) => x.toLowerCase() !== gf && !x.includes(' '))].slice(0, 4) }); continue }
+    let sugs = suggest(word, level())
     if (ruMode && /[оу]/.test(lower)) { // орос гарын горимд о→ө, у→ү хувилбарыг түрүүлж: осолт→өсөлт
       const rv = new Set([...ruVariants(lower), ...keyboardSwaps(lower)])
       sugs = [...sugs.filter((x) => rv.has(x.toLowerCase())), ...sugs.filter((x) => !rv.has(x.toLowerCase()))]
@@ -2505,6 +2656,7 @@ export function check(text, ignore = [], opts = {}) {
     }
     issues.sort((a, b) => a.start - b.start)
   }
+  if (longN) issues.sort((a, b) => a.start - b.start)
   return issues.filter((i) => {
     if (i.type !== 'name' || i.word.includes(' ')) return true
     const w = i.word.toLowerCase(), sg = (i.suggestions[0] ?? '').toLowerCase()
@@ -2619,6 +2771,7 @@ function msLookup(piece) {
   return (m.get(k) ?? []).filter((w) => okWord(w) || CAPS.has(w)).sort((a, b) => okWord(b) - okWord(a) || (FREQ.get(b) ?? 0) - (FREQ.get(a) ?? 0))
 }
 function msRepair(piece, to, rule) {
+  if (to.length > MAX_WORD) return []
   const key = piece + '|' + to
   if (msFixCache.has(key)) return msFixCache.get(key)
   const k = _ms.mkey(piece), low = to.toLowerCase()

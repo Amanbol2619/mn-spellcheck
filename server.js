@@ -1,4 +1,5 @@
 // Вэб сервер: Node-ийн http (нэмэлт сан хэрэггүй, npm сангийн хамаарлыг цөөн байлгана)
+import './limits.js'
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -80,6 +81,18 @@ function readJson(req) {
   })
 }
 
+// Хүнд ажлыг нэг нэгээр нь хийж, хооронд нь бусад хүсэлтэд (health) хариулна. Хэт олон хүлээгдвэл татгалзана
+const MAX_QUEUE = 400000 // хүлээгдэж буй нийт тэмдэгт
+let queue = Promise.resolve(), waiting = 0
+function heavy(text, fn) {
+  const n = text.length + 500
+  if (waiting && waiting + n > MAX_QUEUE) return Promise.reject(Object.assign(new Error('busy'), { status: 503 }))
+  waiting += n
+  const r = queue.then(() => new Promise((ok) => setImmediate(ok))).then(fn)
+  queue = r.catch(() => {}).then(() => { waiting -= n })
+  return r
+}
+
 const cleanIgnore = (ignore) => (Array.isArray(ignore) ? ignore.slice(0, 5000).filter((w) => typeof w === 'string') : [])
 
 async function api(req, res, url) {
@@ -98,7 +111,7 @@ async function api(req, res, url) {
     if (text.length > 50000) return send(res, 413, { error: 'Текст хэт урт (50,000 тэмдэгтээс ихгүй)' }, h)
     const t = Date.now()
     // latin: 'auto' (анхдагч), 'force' (латинаар бичсэнийг заавал кирилл болгох санал), 'off'
-    const issues = check(text, cleanIgnore(ignore), { latin: ['force', 'off'].includes(latin) ? latin : 'auto', style: style === true })
+    const issues = await heavy(text, () => check(text, cleanIgnore(ignore), { latin: ['force', 'off'].includes(latin) ? latin : 'auto', style: style === true }))
     // Манай вэб хуудаснаас уу, гаднаас API-аар уу
     const ref = req.headers.referer ?? ''
     const src = req.headers['x-client'] === 'zuv-bichig-ext' ? 'ext' : ref && new URL(ref, 'http://x').host === req.headers.host ? 'web' : 'api'
@@ -111,7 +124,7 @@ async function api(req, res, url) {
     if (typeof text !== 'string') return send(res, 400, { error: 'text шаардлагатай' }, h)
     if (text.length > 50000) return send(res, 413, { error: 'Текст хэт урт (50,000 тэмдэгтээс ихгүй)' }, h)
     const t = Date.now()
-    const r = toCyrillic(text, { details: true, auto: auto === true })
+    const r = await heavy(text, () => toCyrillic(text, { details: true, auto: auto === true }))
     if (!isBot(req)) count('api', ip, text.length)
     return send(res, 200, { ...r, ms: Date.now() - t }, h)
   }
@@ -122,7 +135,7 @@ async function api(req, res, url) {
     if (text.length > 50000) return send(res, 413, { error: 'Текст хэт урт (50,000 тэмдэгтээс ихгүй)' }, h)
     const t = Date.now()
     const dir = to === 'cyrillic' || (to == null && /[\u1820-\u1842]/.test(text) && !/[а-яөү]/i.test(text)) ? 'cyrillic' : 'mongol'
-    const r = dir === 'cyrillic' ? fromMongolScript(text, { details: true }) : toMongolScript(text, { details: true })
+    const r = await heavy(text, () => dir === 'cyrillic' ? fromMongolScript(text, { details: true }) : toMongolScript(text, { details: true }))
     if (!isBot(req)) count('api', ip, text.length)
     return send(res, 200, { ...r, to: dir, ms: Date.now() - t }, h)
   }
@@ -130,7 +143,7 @@ async function api(req, res, url) {
   if (req.method === 'GET' && p === '/api/v1/suggest') {
     const word = (url.searchParams.get('word') ?? '').trim()
     if (!word || word.length > 40 || /\s/.test(word)) return send(res, 400, { error: 'word: нэг үг (40 тэмдэгтээс богино)' }, h)
-    const issue = check(word)[0]
+    const issue = (await heavy(word, () => check(word)))[0]
     if (!isBot(req)) count('suggest', ip)
     return send(res, 200, { word, correct: !issue, type: issue?.type ?? null, suggestions: issue ? issue.suggestions : [] }, h)
   }
@@ -176,10 +189,14 @@ function serveStatic(req, res, url) {
   let file = path.join(PUBLIC, path.normalize(rel))
   if (!file.startsWith(PUBLIC)) return send(res, 403, 'Forbidden')
   if (!path.extname(file) && fs.existsSync(file + '.html')) file += '.html' // /api-docs → api-docs.html
-  fs.readFile(file, (err, data) => {
+  // Монгол бичгийн фонт: 375 КБ → 105 КБ (шахсан хувилбар), жилээр хадгална
+  const font = file.endsWith('.ttf'), br = font && /\bbr\b/.test(req.headers['accept-encoding'] ?? '') && fs.existsSync(file + '.br')
+  if (font) res.setHeader('Vary', 'Accept-Encoding')
+  if (br) res.setHeader('Content-Encoding', 'br')
+  fs.readFile(br ? file + '.br' : file, (err, data) => {
     if (err) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' })
     if (req.method === 'GET' && file.endsWith('.html') && !isBot(req)) count('pages', clientIp(req))
-    send(res, 200, data, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' })
+    send(res, 200, data, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': font ? 'public, max-age=31536000' : 'no-cache' })
   })
 }
 
@@ -190,7 +207,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) await api(req, res, url)
     else serveStatic(req, res, url)
   } catch (e) {
-    if (!res.headersSent) send(res, e.status ?? 500, { error: e.status ? 'Буруу хүсэлт' : 'Серверийн алдаа' }, { 'Access-Control-Allow-Origin': '*' })
+    if (!res.headersSent) send(res, e.status ?? 500, { error: e.status === 503 ? 'Сервер ачаалалтай байна. Түр хүлээгээд дахин оролдоно уу.' : e.status ? 'Буруу хүсэлт' : 'Серверийн алдаа' }, { 'Access-Control-Allow-Origin': '*' })
     if (!e.status) console.error(e)
   }
 })

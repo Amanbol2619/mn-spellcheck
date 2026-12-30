@@ -18,7 +18,16 @@ export function harmony(w) {
     if (c === 'э' || c === 'ү') return 'э'
     if (c === 'е') return v[i - 1] === 'ө' ? 'ө' : 'э' // үе, өвөе
   }
-  return 'э' // бичиг, жил: зөвхөн и
+  return /ю/.test(w) ? 'а' : 'э' // юм → юмаар; бичиг, жил: зөвхөн и
+}
+// Харь үгийн бүтэц: к, п, ф, щ; гийгүүлэгчийн дараах е; а ба о, эр ба эм эгшиг хольсон
+export const foreign = (w) => /[кпфщ]|[бвгджзлмнрстхцчш]е|а[^аэоөуүи]*о(?!о)|о[^аэоөуү]*а(?!а)/.test(w) || (/[ао]/.test(w) && /[эөү]/.test(w))
+// Нэр үгийн нөхцөлийн эгшиг: харь үгэнд эр эгшиг байвал тэр нь давамгайлна (концертоор, агентаас, автобусоор)
+export function nounHarmony(w) {
+  if (force) return force
+  if (w === 'ес') return 'ө'
+  if (/[кпфщ]|[бвгджзлмнрстхцчш]е|а[^аэоөуүи]*о(?!о)|о[^аэоөуү]*а(?!а)/.test(w) && !/[эөү]/.test(w)) { const m = w.match(/[ао]/g); if (m) return m.at(-1) }
+  return harmony(w)
 }
 const back = (h) => h === 'а' || h === 'о'
 const A = (s, h) => s.replace(/A/g, h).replace(/U/g, back(h) ? 'у' : 'ү')
@@ -31,12 +40,14 @@ export function dropFleeting(w) {
   const m = /^(.*)([бвгджзклмнпрстхцчшфщ])([аэоөи])([бвгджзлмнрстхцчш])$/.exec(w)
   if (!m || !/[аэиоуөүяеёюы]/.test(m[1])) return w
   const [, a, c, v, d] = m
+  if (d === 'х' || foreign(w)) return w // гарахаас, автоматаас
+  if (/рхад$/.test(w)) return w // дархадаас; харин алдагсдаар, дамчдаас, нөхдөд
   if (v === 'и' && !/[жчш]/.test(c)) return w
   if (!FREE.test(c) && !isV(a.at(-1))) return w
   if (c === 'г' && (v === 'а' || v === 'о')) return w // §30 ялгах эгшиг: дуган→дуганууд, хаган→хаганы
   if (c === 'н') return w // чанар→чанарын; ангилал→ангиллын
   if (v === 'и' && d === 'н' && c !== 'ч') return w // машин→машины, харин малчин→малчны
-  if (FREE.test(c) && FREE.test(a.at(-1) ?? '') && !/хт[аэоө]н$/.test(w)) return w // хөгжсөн→хөгжсөнөөр, нөхцөл→нөхцөлийг
+  if (FREE.test(c) && FREE.test(a.at(-1) ?? '') && !(/[тч]/.test(c) && /[сх]$/.test(a)) && !/хт[аэоө]н$/.test(w)) return w // хөгжсөн→хөгжсөнөөр, нөхцөл→нөхцөлийг
   return a + c + d
 }
 // Эгшгээр эхэлсэн нөхцөл (Aас, Aар, AA)
@@ -85,8 +96,8 @@ export function cases(w, opt = {}) {
   light = opt.light ?? ol
   try { return cases0(w, opt) } finally { keep = old; light = ol }
 }
-function cases0(w, { n = false, g = false, seen } = {}) {
-  const h = harmony(w), o = [], put = (...x) => o.push(...x), y = back(h)
+function cases0(w, { n = false, g = false, d = n, a = n, seen } = {}) {
+  const h = nounHarmony(w), o = [], put = (...x) => o.push(...x), y = back(h)
   const self = (f) => { // хамаатуулах
     if (/(ын|ийн|ы|ий|йн)$/.test(f)) return f.replace(/(ы|ий)$/, '$1н') + 'х' + h + h
     return null
@@ -109,13 +120,13 @@ function cases0(w, { n = false, g = false, seen } = {}) {
   if (g && /н$/.test(w)) ac.push(w + 'г')
   for (const x of ac) put(x, /[ыи]й?г$/.test(x) ? x.slice(0, -1) + (y ? '' : '') + 'г' + h + h : x + h + h)
   const ds = dat(w, h, seen)
-  if (hid) ds.push((/ь$/.test(w) ? w.slice(0, -1) + 'и' : /[аэоөиуүйяеё]$/.test(w) ? w : dropFleeting(w) + h) + 'нд')
+  if (d && !/н$/.test(w)) ds.push((/ь$/.test(w) ? w.slice(0, -1) + 'и' : /[аэоөиуүйяеё]$/.test(w) ? w : dropFleeting(w) + h) + 'нд')
   if (/[аэоө]д$/.test(ds.at(-1)) || /[дтзсцхжчш]$/.test(w)) put(w + 'д' + h + h, w + 'т' + h + h)
   for (const x of ds) put(x, x + h + h, x + h + 'х', x.replace(/[дт]$/, '') + (/т$/.test(x) ? 'т' : 'д') + (h === 'э' ? 'эх' : h + 'х'))
   if (/[жчш]$/.test(w)) put(w + 'инд', w + 'ин') // зуушинд, бүрхэвчинд
   if (/уу$|үү$/.test(w)) put(w + 'нд', w + 'н' + (y ? 'ы' : 'ий'), w + 'н') // чинжүүнд, нуруун
   const ab = hid && only ? [] : [addV(w, 'AAс', h)]
-  if (hid) ab.push((/ь$/.test(w) ? w.slice(0, -1) + 'и' : dropVowelFor(w)) + A('нAAс', h))
+  if (a && !/н$/.test(w)) ab.push((/ь$/.test(w) ? w.slice(0, -1) + 'и' : dropVowelFor(w)) + A('нAAс', h))
   if (g && /н$/.test(w)) ab.push(w + A('гAAс', h))
   for (const x of ab) put(x, x + h + h)
   const ins = [addV(w, 'AAр', h)]
@@ -143,7 +154,7 @@ export function plurals(w, opt = {}) {
 }
 function plurals0(w, { n = false, g = false, pl = true } = {}) {
   if (!pl) return []
-  const h = harmony(w), u = back(h) ? 'ууд' : 'үүд', o = []
+  const h = nounHarmony(w), u = back(h) ? 'ууд' : 'үүд', o = []
   if (LONG.test(w) || /й$/.test(w)) o.push(w + 'н' + u)
   else if (/[ьи]$/.test(w)) o.push(w.slice(0, -1) + 'и' + u.slice(1), w.replace(/ь$/, 'и') + 'н' + u)
   else if (/[яеё]$/.test(w)) o.push(w + u.slice(1), w + 'н' + u) // §13 үеүд, биеүд
@@ -255,12 +266,13 @@ export function verbForms(inf, { seen, depth = 0 } = {}) {
   for (const x of [short('лт'), short('гс' + h + 'д')]) if (/с.д$/.test(x) || inf.length > 5 ? depth < 1 : seen && [x, x + (back(h) ? 'ын' : 'ийн'), x + (back(h) ? 'ыг' : 'ийг'), x + h + 'д'].some((y) => seen(y))) put(x, ...cases(x, { light: true }))
   put(...C('мAAр'), ...C('мAгц'), ...C('тAл'), ...C('мAгцAA'), short('хAA').replace('A', h).replace('A', h), short('хгүй'), short('лгүй'), short('нгAA').replace(/A/g, h), short('нгUUт').replace(/U/g, back(h) ? 'у' : 'ү'), short('лт' + 'ай').replace(/ай$/, h === 'ө' ? 'эй' : h + 'й'))
   put(...cases(short('хгүй'), { light: true }), short('хгүйгээр'))
+  if (/чих[аэоө]х$/.test(inf)) for (const y of ['д', 'рай', 'сай', 'ч', 'гүй']) put(inf.slice(0, -4) + 'х' + h + h + y.replace('ай', h === 'ө' ? 'эй' : h + 'й')) // явчихах → явчхаад
   put(short(back(h) ? 'нгуут' : 'нгүүт') + h + h) // тавингуутаа
   // Захиран хүсэх: явъя, хийе, ярья; яв, хий
   if (v.t === 'Y') put(v.s + (h === 'а' ? 'я' : h === 'о' ? 'ё' : 'е'))
   else if (v.t === 'L') put(v.s.replace(/й$/, '') + (h === 'а' ? 'я' : h === 'о' ? 'ё' : 'е'), v.s + (h === 'а' ? 'я' : h === 'о' ? 'ё' : 'е'))
   else for (const b of v.t === 'S' ? [v.s] : preC(v, h, 'сAн', seen)) put(b + (isV(b.at(-1)) ? '' : v.t !== 'S' && back(h) ? 'ъ' : 'ь') + (h === 'а' ? 'я' : h === 'о' ? 'ё' : 'е')) // явъя, ярья, хүргэе
-  put(...(v.t === 'L' || v.t === 'Y' ? [v.s] : v.t === 'S' ? [v.s + 'ь'] : isV(v.s.at(-2)) || FREE.test(v.s.at(-1)) ? [v.s] : preC(v, h, 'сAн', seen)))
+  put(...(v.t === 'L' || v.t === 'Y' ? [v.s] : v.t === 'S' ? [v.s + 'ь'] : isV(v.s.at(-2)) ? [v.s] : preC(v, h, 'сAн', seen)))
   put(...C('тUгAй').map((x) => x.replace(/өй$/, 'эй')), short('гт' + (back(h) ? 'ун' : 'үн')), short('г'))
   if (depth < 2) { // хэв, байдал: явуулах, хийгдэх, ярилцах, явчих, явцгаах
     const X = back(h) ? 'а' : 'э', next = []
@@ -286,11 +298,13 @@ export function verbForms(inf, { seen, depth = 0 } = {}) {
 // Үг бүтээх дагавар (§38, §39, §41, §42): нэрээс, үйл үгээс
 export function derive(w) {
   const h = harmony(w), o = [], X = back(h) ? 'а' : 'э', y = back(h), g = w.replace(/ь$/, 'и')
-  if (!/х$/.test(w) || !isV(w.at(-2))) {
+  if (!/х$/.test(w) || !isV(w.at(-2)) || w.length < 4) {
     o.push([g + 'л' + h + 'х', 'v']) // хаяглах, ханилах, тоолох
     if (/с$/.test(w)) o.push([w + 'т' + h + 'х', 'v'], [w + 'т', 'n']) // хөөстөх, сэвст
     else o.push([(/[аэоө]$/.test(w) ? w : dropFleeting(w)) + (isV(w.at(-1)) ? 'т' + h + 'х' : 'д' + h + 'х'), 'v'], [w + 'т', 'x'])
     for (const e of ['ч', 'чин', 'л' + h + 'г', 'рх' + h + 'г', 'х' + h + 'н', 'т' + h + 'н', 'вт' + h + 'р', 'с' + h + 'г', 'нц' + h + 'р', 'чл' + h + 'л']) o.push([w + e, 'n'])
+    if (/н$/.test(w)) o.push([w.slice(0, -1) + 'д' + h + 'х', 'v'], [w.slice(0, -1) + 'с' + h + 'х', 'v']) // өргөн → өргөдөх, нарийн → нарийсах
+    o.push([w + 'жих', 'v'], [dropFleeting(w) + h + 'рх' + h + 'х', 'v'], [dropFleeting(w) + h + 'рх' + (y ? 'уу' : 'үү'), 'n'], [w === 'хоёр' ? 'хоёул' : (/[аэоө]$/.test(w) ? w.slice(0, -1) : dropFleeting(w)) + (y ? 'уул' : 'үүл'), 'n']) // бэхжих, аймгархах, омгорхуу, хоёул
     o.push([w + 'гүйдэх', 'v'], [w + 'гүйдэл', 'n']) // нойргүйдэл, замбараагүйдэл
     if (/ь$/.test(w)) o.push([g + 'у', 'n'])
     return o
@@ -301,7 +315,7 @@ export function derive(w) {
   if (v.t === 'C') for (const k of preC(v, h, 'сAн')) o.push([k + 'л' + h + 'г' + h, 'n'], [k + 'лт', 'n']) // бодлого, зарлага
   else o.push([b + 'лг' + h, 'n']) // буулга, зорилго
   const q = v.t === 'C' ? v.s + e : b
-  o.push([q + 'лт', 'n'], [q + 'л', 'n'], [q + 'мж', 'n'], [q + 'м' + h + 'л', 'n'], [q + 'лц', 'n'], [q + 'с', 'n'], [q + 'г', 'n'], [q + 'м', 'x'], [q + 'нги', 'n'], [q + 'мх' + h + 'й', 'n'])
+  o.push([q + 'мт', 'x'], [q + 'мтгай'.replace(/а/, X), 'n'], [q + 'лт', 'n'], [q + 'л', 'n'], [q + 'мж', 'n'], [q + 'м' + h + 'л', 'n'], [q + 'лц', 'n'], [q + 'с', 'n'], [q + 'г', 'n'], [q + 'м', 'x'], [q + 'нги', 'n'], [q + 'мх' + h + 'й', 'n'])
   o.push([v.t === 'C' ? v.s + (y ? 'уур' : 'үүр') : v.t === 'S' ? v.s + (y ? 'иур' : 'иүр') : b + (y ? 'ур' : 'үр'), 'n'])
   for (const k of v.t === 'C' ? preC(v, h, 'вAр') : [q]) o.push([k + 'в' + h + 'р', 'n'], [k + 'д' + h + 'л', 'n'])
   return o

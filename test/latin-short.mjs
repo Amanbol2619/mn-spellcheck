@@ -4,7 +4,7 @@ const cases = [
   ['sn bnu', 'сайн байна уу'], ['sn uu', 'сайн уу'], ['bi', 'би'], ['zaa zaa', 'за за'],
   ['yu hiij bn', 'юу хийж байна'], ['www.ikon.mn deer bga', 'www.ikon.mn дээр байгаа'],
   ['email@gmail.com ruu yavuulaarai', 'email@gmail.com руу явуулаарай'], ['covid 19 iin daraa', 'covid 19 ийн дараа'],
-  ['naiz mini', 'найз минь'], ['kkk za', 'kkk за'], ['hehe za', 'hehe за'], ['ee tiim', 'ээ тийм'],
+  ['naiz mini', 'найз минь'], ['kkk za', 'kkk за'], ['hehe za', 'хэхэ за'], ['goe duu shu', 'гоё дуу шүү'], ['haha tiim', 'хаха тийм'], ['bi medqu', 'би мэдэхгүй'], ['28tai hun', '28тай хүн'], ['estei shuu', 'ёстой шүү'], ['bi bolqu', 'би болохгүй'], ['ee tiim', 'ээ тийм'],
   ['ochno sn uu', 'очно сайн уу'], ['Hello how are you', 'Hello how are you'], ['zvgeer', 'зүгээр'],
   ['сайн u', 'сайн уу'], ['sain u', 'сайн уу'], ['hun u', 'хүн үү'], ['margaash ireh u', 'маргааш ирэх үү'], ['tsai uu', 'цай юу'], ['сайн уу u', 'сайн уу u'], ['sain bainuu', 'сайн байна уу'],
   ['bair turees', 'байр түрээс'], ['kino filmiig uzsen', 'кино фильмийг үзсэн'], ['programmuudiin', 'программуудын'], ['paypaliig', 'paypal-ийг'],
