@@ -636,8 +636,8 @@ function loanVerb(lw) {
 function extraWord(lw) {
   if (EXTRA.has(lw) || loanWord(lw) || loanVerb(lw)) return true
   // мартчихуузай, өвдчихүүзэй
-  const uz = lw.match(/^(.{2,}чих)(уузай|үүзэй)$/)
-  if (uz && hs.spell(uz[1] + (uz[2] === 'уузай' ? 'сан' : 'сэн'))) return true
+  const uz = lw.match(/^(.{2,}?)(чих)?(уузай|үүзэй)$/)
+  if (uz && (uz[3] === 'уузай' ? ['а', 'о'] : ['э', 'ө']).some((v) => hs.spell(uz[1] + (uz[2] ? 'чихс' + v + 'н' : v + v + 'д')))) return true
   const pp = lw.search(/ч(уу|үү)д/)
   if (pp > 3 && LOAN.has(lw.slice(0, pp)) && PEOPLE.test(lw.slice(pp)) && sufFits(lw.slice(0, pp), lw[pp + 1] === 'ү' ? 'ээр' : 'аар')) return true
   // толгойноос, могойноос, гахайнаас: үл мэдэгдэх н
@@ -881,6 +881,7 @@ function keyboardSwaps(w) {
 // (очизно, хуудууд, Маргаг) харуулахгүй: бодит текстэд гардаг үгийг л санал болгоно
 const CHEAP_MIN = +(process.env.CHEAP_MIN ?? 100)
 const NEAR = process.env.NEAR === '1'
+const E_GEN = 0.9, E_TAI = 0.6
 const E_TAIL = 0.3, E_VOL = 0.5, CP_SHOW = 0.5
 const poolCache = new Map() // үг → [[санал, оноо]]: хөрш үгээр дахин эрэмбэлэхэд
 const CP_MAX = 2, CP_L = 0.1, CP_F = 0.2, CP_V = 0.3, CP_D = 0.3, CP_G = 0.2, CP_P = 0.1, CP_C = 6
@@ -922,6 +923,19 @@ function vowelOrSwapEdits(w) {
     if (EV.includes(w[i])) for (const c of EV) if (c !== w[i]) out.add(w.slice(0, i) + c + w.slice(i + 1))
   }
   return out
+}
+// -ийг/-ийн андуурал: дараагийн үг нь аль нэгийг нь л авдаг (номыг тухай → номын тухай, асуудлын шийдвэрлэх → асуудлыг). Жинхэнэ бичвэрээс тоолсон
+const GEN_NEXT = new Set('тухай тухайд тулд хувьд талаар талаарх үед турш хүрээнд улмаас ачаар дагуу төлөө төлөөх эсрэг оронд үеэр'.split(' '))
+const ACC_NEXT = new Set('хамгаалах дэмжих хангах нэмэгдүүлэх хориглоно бууруулах сайжруулах хэрэгжүүлэх ашиглах харж хараад тооцно хэлнэ уриалж өөрчлөх урьж арилгах хэмжинэ олно хөгжүүлэх шалгана хүсвэл дэмжиж яагаад батлах бэхжүүлэх тогтооно хангаж бүрдүүлэх тогтоож нэмэгдүүлж тогтоох хүсч илрүүлэх зөвлөж бүрдүүлж сонгож судлах харуулж устгах дээшлүүлэх шалгаж тодорхойлно ажиглаарай сайжруулж хязгаарлах нягталж үргэлж хараарай зогсоох хэрэгжүүлэхэд хэрэглэх танилцуулж олох бууруулахад сайжруулахад авах дагаад бууруулж эзэлж уншаарай үнэлж тайлбарлана хүргэж хангахад ойлгоход харуулах хүсэхгүй бүрдүүлнэ хөгжүүлж хамгаалахад үзвэл үзнэ сонсоод шаардаж сонгоно харуулна дарна ялгаж таних баталгаажуулах багасгах хичээж хайрлаж үзээрэй мэдээд өөрчлөхөд харна илэрхийлнэ тайлбарлаж шийдэж хязгаарлаж хадгалж бэхжүүлэхэд сэргээх оношилно мэдэрч ингэж хэмжих эмчлэх илэрхийлэх хянах шийднэ нэмэгдүүлэхэд тогтоожээ ялгана хичээгээрэй хүсжээ баримтална нэгтгэж байгуулж шинэчлэх тайлбарлах хольж арилгаж шийдвэрлэхэд тодруулах дэмжихэд харахад онцолж уншаад өгнө гаргана санаж ойлгоно үүсгэж баталж хэрэгжүүлнэ хөгжүүлэхэд олгох хангахын ангилж анхаараарай үгүйсгэхгүй арилгана хамгаалахын сэргээж тооцоод дагах устгаж засах ажиллуулж хөдөлгөж багасгаж тайлж барих эхлүүлж хааж эрчимжүүлэх хариуцна илтгэх бүтээжээ давахад асууж гүйцэтгэнэ сольж уншина хаах илрүүлнэ илтгэнэ зогсоож бэхжүүлж бэлтгэж сурч нэмэгдүүлнэ орлох тодорхойлоход эхлүүлэх баримталж байгуулах олохын ажиглаж олоход хүсэх санаарай нотлох нэрлэж ажиглаад анхаарна цогцлоох нээх хөндөж төлөөлж сааруулах хасах харьцуулж харьцуулна мөрдөнө холбоно чадавхжуулах үгүйсгэх олжээ алах туршиж чирээд илрүүлэхэд сонгоод шалгаарай устгана өөрчилнө төлөөлөх асуух зөрчих батална аваад ажиглана унтраах тойрч судална баталгаажуулж биелүүлэх хүндэлж хэрэглэхэд шалгахад солих шилжүүлэх эрчимжүүлж тэмдэглэж томилох зөрчиж ажиглах шийдэхэд хамарч үнэлнэ эсэргүүцэж'.split(' '))
+// асуудлын шийдвэрлэх хэрэгтэй → асуудлыг: тусах үйл үг нэр үггүйгээр
+function verbObj(n, rest) {
+  return /.{2}х$/.test(n) && !/(?:гд|лд|лц|р|с|ш)[аэоөи]?х$|^(?:ир|яв|оч|суу|унт|үх|төр|зогс|хүр|хамаар|тэмц|нийц|өвд|ядар|үүс|буу|хэвт|үлд)[аэоө]?х$/.test(n) && /^\s*(?:хэрэгтэй|шаардлагатай|боломжтой)(?![а-яөүё])/.test(rest) && (FREQ.get(n) ?? 0) >= 20
+}
+function caseFix(w, n, rest) {
+  if (w.length < 5 || !n || /^(?:харин|хэдийн|.*үеийн|өөрийн|дахин)$/.test(w) || (n === 'тухай' && /^\s*бүр/.test(rest)) || (/х$/.test(n) && w.endsWith('н') && !/^\s*(?:хэрэгтэй|ёстой|нь|гэж|гэсэн|боломж|шаардлаг|чухал|юм|болно|бол|зорилго|[.?!]|$)/.test(rest)) || !/(?:[ыи]й?)[гн]$/.test(w)) return null
+  if (w.endsWith('г') ? !GEN_NEXT.has(n) : !ACC_NEXT.has(n) && !verbObj(n, rest)) return null
+  const x = /^(?:үүн|түүн|хэн|эдн|тэдн)ийг$/.test(w) ? w.slice(0, -2) + 'й' : /^(?:үүн|түүн|хэн)ий$/.test(w) ? null : w.slice(0, -1) + (w.endsWith('г') ? 'н' : 'г')
+  return x && (FREQ.get(x) ?? 0) >= 5 && spell(x) && spell(w) ? x : null
 }
 // Дараагийн (эсвэл өмнөх) үгээр нь эргэлзээгүй алдаа: хэр бүл → гэр бүл, эх зүйн → эрх зүйн, яваг хэрэгтэй → явах хэрэгтэй
 const NEXT_FIX = [[/^хэр$/, /^бүл/, () => 'гэр'], [/^эх$/, /^зүй(н|д|г|тэй|гээр|нхээ)?$/, () => 'эрх'], [/^бүг$/, /^(найрамдах|сайд)/, () => 'бүгд'],
@@ -1447,7 +1461,11 @@ function suggest(word, fast = false) {
   if (/[^аэиоөуүыйь][аэоө]$/.test(lower)) for (const c of 'нгхрлт') { const v = lower + c, f = FREQ.get(v) ?? 0; if (f >= 100) add(v, -(/с[аэоө]$/.test(lower) && c === 'н' ? 0.6 : 0.4)) }
   // Тийн ялгал, нөхцөлийн сүүлийн үсэг дутуу: хувий → хувийг/хувийн, зорилгы → зорилгыг, унши → уншиж
   const tail = /ы$|ий$/.test(lower) ? 'гн' : /[^аэиоөуүыйь]и$/.test(lower) ? 'жхнлг' : ''
-  for (const c of tail) { const v = lower + c; if ((FREQ.get(v) ?? 0) >= 20) add(v, -E_TAIL) }
+  for (const c of tail) { const v = lower + c; if ((FREQ.get(v) ?? 0) >= 20) add(v, -(tail === 'гн' ? (c === 'н' ? E_GEN + 0.05 : E_GEN) : E_TAIL)) }
+  // иргэнэй → иргэнтэй
+  const tm = lower.match(/^(.+)([аэо]й)$/)
+  if (tm && (FREQ.get(tm[1] + 'т' + tm[2]) ?? 0) >= 20) add(tm[1] + 'т' + tm[2], -E_TAI)
+
   // явъ → явъя, өгь → өгье
   if (/[ъь]$/.test(lower)) for (const c of 'яеё') { const v = lower + c; if ((FREQ.get(v) ?? 0) >= 20) add(v, -E_VOL) }
   if (/[^аэиоөуүыйь][аэоө]гүй$/.test(lower)) { const v = lower.replace(/гүй$/, 'хгүй'); if ((FREQ.get(v) ?? 0) >= 20) add(v, -0.4) }
@@ -2444,6 +2462,13 @@ export function check(text, ignore = [], opts = {}) {
       // solichihloo → сольчихлоо
       const ic = !(r && /ь/.test(r.words[0])) && word.match(/^(.*[aeiouöü][^aeiouyöü])i(chih.*)$/i), iw = ic && translit(ic[1] + 'ih')?.words.find((x) => /их$/.test(x))
       if (iw) r = { words: [iw.slice(0, -2) + 'ь' + latLiteral(ic[2])], freq: 100 }
+      // uvdchihuuzei → өвдчихүүзэй: үндсийг -чихсөн хэлбэрээр нь олно
+      const wm = word.match(/^(.{2,}ch[iy]?h)(?:uu|vv|üü|u|v|ü)z(ai|ei|ay|ey)$/i)
+      if (wm) {
+        const front = /^e/i.test(wm[2]), t = translit(wm[1] + (front ? (/[uoöüv]/i.test(wm[1]) ? 'sun' : 'sen') : /o/i.test(wm[1]) ? 'son' : 'san'))?.words[0]
+        const x = t && /чихс[аэоө]н$/.test(t) && t.slice(0, -3) + (/[ао]н$/.test(t) ? 'уузай' : 'үүзэй')
+        if (x && spell(x)) r = { words: [x], freq: 100 }
+      }
       // ajiliin → ажлын: гээгдэх эгшгийг үлдээж бичсэн
       if (!r && !midName && word.length >= 6) for (let j = 2; j < word.length - 2; j++) {
         if (!/[aeiouöü]/i.test(word[j]) || /[aeiouyöü]/i.test(word[j - 1] + word[j + 1])) continue
@@ -2549,6 +2574,8 @@ export function check(text, ignore = [], opts = {}) {
         continue
       }
     }
+    const cf = !nf && !ruMode && (word === lower || word.slice(1) === lower.slice(1)) && /^[а-яөүё]+$/.test(nw) && !/^\s*[А-ЯӨҮЁ]/.test(text.slice(end)) ? caseFix(lower, nw, text.slice(toks[k + 1].index + nw.length)) : null
+    if (cf && !(k > 0 && word !== lower && !AFTER_SENT_END.test(text.slice(Math.max(0, start - 4), start)))) { issues.push({ start, end, word, type: 'suspect', message: `Энд “${matchCase(word, cf)}” гэх үү?`, suggestions: [matchCase(word, cf)] }); continue }
     const jf = !nf && !ruMode && (word === lower || (word.slice(1) === lower.slice(1) && AFTER_SENT_END.test(text.slice(Math.max(0, start - 4), start)))) && joinedFix(lower, k > 0 ? toks[k - 1][0].toLowerCase() : '', last)
     if (jf) { issues.push({ start, end, word, type: 'spelling', message: jf.includes(' ') ? 'Хоёр үг наалдсан' : 'Үсгийн алдаатай байж магадгүй', suggestions: [matchCase(word, jf), ...(spell(word) ? [] : suggest(word, level()).filter((x) => x.toLowerCase() !== jf))].slice(0, 4) }); continue }
     if (nf) { issues.push({ start, end, word, type: 'suspect', message: `Энд “${matchCase(word, nf)}” байх уу?`, suggestions: [matchCase(word, nf)] }); continue }
