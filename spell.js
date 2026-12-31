@@ -258,7 +258,8 @@ function pickScores(w, text, start, end) {
 }
 const PK_A = 0.5, PK_C = 4
 // Дангаараа шийдэх босго: дүйсэн үсэг найдвартай, дутуу/илүү үсэг (олон, олонх) хоёулаа зөв нөхцөл байх нь элбэг
-const PK_T = 3.5, PK_D = 6, PK_H = 7, PK_J = 4
+const PK_T = 3, PK_D = 6, PK_H = 7, PK_J = 4, PK_V = 6.5
+const RT_F = 60, RT_R = 100, RT_C = 12
 // гар- ↔ хар-: юмыг хардаг, юмнаас гардаг. Жинхэнэ бичвэрт «-ийг гар-» 18, «-ийг хар-» 855 удаа тааралдсан
 const GH_V = /^([гх])(ар(?:аад|сан|на|лаа|ав|ах|ч|даг|саар|чээ|аарай|саны|санд|мааргүй|маар|ахгүй|аагүй|дагүй|вал|ахад|чихсан|чихлаа))$/
 const GAR_P = new Set('ургац нар шийдвэр худалдаанд төрөн тэтгэвэрт тэтгэвэртээ дэлгэцнээ эрхэнд хэвлэгдэн нэрд урган бослого өөрчлөлт тохиолдол орхин хувьсгал зугтан дүрвэн дэвшил зардал осол замд үүдэн ахиц тодрон тууралт гадагш аялалд маргаан оргилд түймэр хүндрэл дайран тойрон замдаа гэмтэл аянд халдлага цус'.split(' '))
@@ -273,19 +274,37 @@ function gramAlt(w, p, n, pick, p2) {
   const gh = garHar(w, p2 && /^(?:сайн|их|маш|муу|сайхан|арай|одоо|хурдан|чимээгүй|эрт|дөнгөж)$/.test(p) ? p2 : p) // ургац сайн харсан
   if (gh) return gh
 
+  if (!PAIR_H) loadPairs()
   const c = gramAlt0(w, p, n, pick)
-  if (c || !pick || RARE_OK.test(w) || LOAN.has(w)) return c
+  if (c || RARE_OK.test(w) || /^(?:бий|руу|зорчоогүй|дур)$/.test(w) || /^(?:чухалд үз|хад(?:а|уул))/.test(w + ' ' + n)) return c // чухалд үзэх
   let b = null, bs = 0
-  for (const [x, z0] of pick) {
+  for (const [x, z0] of pick ?? []) {
     const k = gramAlts(w).get(x) ?? '-', r = gramAlts(x).get(w)
     if (k === 'й' && w.endsWith('н')) continue // газрын хэрэгжүүлж байгаа: өгүүлэгдэхүүн нь -ын авдаг
-    if (k === 'V' || r === 'V' || (k === 'д' && w === 'байна')) continue
-    const z = z0 - (k === 'й' ? PK_J : k === 'н' || r === 'н' ? PK_H : k === 'д' || k === '-' ? PK_D : PK_T)
+    if (k === 'д' && w === 'байна') continue
+    // хоёулаа зөв хэлбэр байх нь элбэг хос (арга/аргаа, зогсох/зогсоох), харь үгэнд маш итгэлтэй үед л
+    const hard = k === 'V' || r === 'V' || LOAN.has(w) || voiceTwin(w, x) || (pairCount(p + ' ' + w) > 3 && pairCount(w + ' ' + n) > 3)
+    const z = z0 - (hard ? PK_V : k === 'й' ? PK_J : k === 'н' || r === 'н' ? PK_H : k === 'д' || k === '-' ? PK_D : PK_T)
     if (z > bs && spell(x)) { bs = z; b = x }
   }
-  if (/^(?:чухалд үз|хад(?:а|уул))/.test(w + ' ' + n)) return null // чухалд үзэх
-  if (b && pairCount(p + ' ' + w) > 3 && pairCount(w + ' ' + n) > 3) return null
-  return b && !voiceTwin(w, b) ? b : null
+  return b ?? rareTwin(w, p, n)
+}
+// Ховор үг нь хэдэн зуу дахин түгээмэл үгийн яг дүр (болог → болох), түгээмэл нь энэ хөршүүдтэйгээ олон таардаг, ховор нь огт үгүй
+function rareTwin(w, p, n) {
+  const f = FREQ.get(w) ?? 0
+  if (w.length < 3 || f > RT_F || LOAN.has(w) || GRAM_SKIP.has(w)) return null
+  if (!PAIR_H) loadPairs()
+  const P = /^[а-яөүё]/.test(p) ? p : null, N = /^[а-яөүё]/.test(n) ? n : null
+  if (!P && !N) return null
+  const c = (x) => [P ? pairCount(P + ' ' + x) : 0, N ? pairCount(x + ' ' + N) : 0], o = c(w)
+  if (o[0] || o[1]) return null
+  let b = null, bs = RT_C
+  for (const [x, k] of gramAlts(w)) {
+    if (!'гэтөьvшж'.includes(k) || (FREQ.get(x) ?? 0) < Math.max(500, f * RT_R) || voiceTwin(w, x)) continue
+    const [i, j] = c(x), t = i + j + (i && j ? RT_C : 0)
+    if (t >= bs) { bs = t; b = x }
+  }
+  return b
 }
 function gramAlt0(w, p, n, pick) {
   if (w === 'хамгийн' || /^хад(?:а|уул)[а-яөү]*$/.test(w) || (w === 'хорь' && /^(?:хүр|гар)/.test(n))) return null

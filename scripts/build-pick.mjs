@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import zlib from 'node:zlib'
 import { pickFeats, pickSents, caseSwap, gramAlts, FREQ } from '../spell.js'
-const KINDS = 'vVьөгтэшждн', MINC = 25, KEEP = +(process.env.KEEP || 60)
+const KINDS = 'vVьөгтэшждн', MINC = +(process.env.MINC || 40), KEEP = +(process.env.KEEP || 60)
 const [mode, ...av] = process.argv.slice(2)
 if (mode === 'train') {
   const [sh, ns] = av.slice(0, 2).map(Number), out = av[2], all = [], uni = new Map()
@@ -18,7 +18,7 @@ if (mode === 'train') {
   let sd = 12345
   const rnd = () => { sd ^= sd << 13; sd ^= sd >>> 17; sd ^= sd << 5; return (sd >>> 0) / 4294967296 }
   for (const [t, k] of all) for (let i = 0; i < t.length; i++) for (const w of !sh && caseSwap(t[i]) && FREQ.has(caseSwap(t[i])) ? [t[i], '-' + t[i].slice(-1)] : [t[i]]) {
-    const o = occ.get(w), CAP = w[0] === '-' ? 40000 : 1500
+    const o = occ.get(w), CAP = w[0] === '-' ? 40000 : +(process.env.CAP || 1500)
     if (!o) continue
     const c = (seen.get(w) ?? 0) + 1
     seen.set(w, c)
