@@ -208,7 +208,87 @@ function isImp(w) {
   }
   return r
 }
-function gramAlt(w, p, n) {
+// data/pick.bin.br (scripts/build-pick.mjs): андуурагддаг хос үг бүрийг өгүүлбэрийн ±7 үгээр ялгах загвар
+let PICK = null
+export { gramAlts, FREQ }
+export const pickSents = (l) => l.toLowerCase().split(/[.!?;:()"«»“”]+/).map((s) => (s.match(/[а-яөүё]+|\d+|,/g) ?? []).map((w) => (/^\d/.test(w) ? '0' : w)))
+export function pickFeats(T, i) {
+  const p = T[i - 1], n = T[i + 1], p2 = T[i - 2], n2 = T[i + 2]
+  const end = (w, k) => (!w ? '^' : w === '0' || w === ',' ? w : '~' + w.replace(/[эоө]/g, 'а').replace(/ү/g, 'у').slice(-k)), st = (w) => (w && w !== ',' && w !== '0' ? topicStem(w) : '')
+  const o = ['p' + (p ?? '^'), 'n' + (n ?? '$'), 'P' + end(p, 3), 'N' + end(n, 3), 'Q' + end(p, 2), 'M' + end(n, 2), 'r' + (p2 ?? '^'), 'm' + (n2 ?? '$'), 'R' + end(p2, 3), 'O' + end(n2, 3), 'B' + end(p, 2) + end(n, 2)]
+  if (st(n)) o.push('k' + st(n))
+  if (st(p)) o.push('j' + st(p))
+  const t = new Set()
+  for (let j = Math.max(0, i - 7); j < Math.min(T.length, i + 8); j++) if (j !== i && st(T[j])) t.add('t' + st(T[j]))
+  return [...o, ...t]
+}
+function loadPick() {
+  PICK = { w: new Map(), f: new Map() }
+  const f = new URL('./data/pick.bin.br', import.meta.url)
+  if (!fs.existsSync(f)) return
+  const b = zlib.brotliDecompressSync(fs.readFileSync(f)), [nt, nh, nw, nl] = [0, 4, 8, 12].map((i) => b.readUInt32LE(i))
+  const [ps, fs_] = b.toString('utf8', 16, 16 + nt).split('\t'), hd = b.subarray(16 + nt, 16 + nt + nh), wt = b.subarray(16 + nt + nh, 16 + nt + nh + nw), lo = b.subarray(b.length - nl)
+  fs_.split('\n').forEach((x, i) => PICK.f.set(x, i))
+  const ix = new Uint16Array(nw)
+  let i = 0, at = 0
+  ps.split('\n').forEach((l, k) => {
+    const [a, x] = l.split(' '), len = hd[k * 5] | (hd[k * 5 + 1] << 8), to = at + len
+    const m = { at, to, b: (hd[k * 5 + 2] - 128) / 8 }
+    for (let q = 0; at < to; at++) { let v = 0, h = 0; while (lo[i] > 127) { v |= (lo[i++] & 127) << h; h += 7 } q += v | (lo[i++] << h); ix[at] = q }
+    for (const [u, v, s, d] of [[a, x, 1, hd[k * 5 + 3]], [x, a, -1, hd[k * 5 + 4]]]) { if (!PICK.w.has(u)) PICK.w.set(u, []); PICK.w.get(u).push({ x: v, s, d: d / 16, m }) }
+  })
+  PICK.i = ix; PICK.v = wt
+}
+// аймгийг ↔ аймгийн: нэг загвар бүх үгэнд ('-г', '-н')
+export const caseSwap = (w) => (w.length >= 5 && /[а-яөүё]{2}(?:ы|ий)[гн]$/.test(w) && !/^(?:харин|хэдийн|өөрийн|дахин|үүн|түүн|хэн|миний|чиний)/.test(w) && !/үеийн$/.test(w) ? w.slice(0, -1) + (w.endsWith('г') ? 'н' : 'г') : null)
+// Өгүүлбэрт w-гийн оронд хувилбар бүр хэр илүү таарах оноо (эерэг: солих нь дээр)
+function pickScores(w, text, start, end) {
+  if (!PICK) loadPick()
+  const tw = caseSwap(w), c = [...(PICK.w.get(w) ?? []), ...(tw && (FREQ.get(tw) ?? 0) >= 5 ? (PICK.w.get(w.endsWith('г') ? '-г' : '-н') ?? []).map((m) => ({ ...m, x: tw })) : [])]
+  if (!c.length) return null
+  const BR = /[.!?;:()"«»“”\n]+/, L = pickSents(text.slice(Math.max(0, start - 160), start).split(BR).pop())[0], R = pickSents(text.slice(end, end + 160).split(BR)[0])[0]
+  if (L.length + R.length < 2) return null
+  const F = new Set(pickFeats([...L, w, ...R], L.length).map((f) => PICK.f.get(f))), o = new Map()
+  for (const { x, s, d, m } of c) {
+    let z = m.b
+    for (let j = m.at; j < m.to; j++) if (F.has(PICK.i[j])) z += (PICK.v[j] - 128) / 8
+    o.set(x, z * s - d)
+  }
+  return o
+}
+const PK_A = 0.5, PK_C = 4
+// Дангаараа шийдэх босго: дүйсэн үсэг найдвартай, дутуу/илүү үсэг (олон, олонх) хоёулаа зөв нөхцөл байх нь элбэг
+const PK_T = 3.5, PK_D = 6, PK_H = 7, PK_J = 4
+// гар- ↔ хар-: юмыг хардаг, юмнаас гардаг. Жинхэнэ бичвэрт «-ийг гар-» 18, «-ийг хар-» 855 удаа тааралдсан
+const GH_V = /^([гх])(ар(?:аад|сан|на|лаа|ав|ах|ч|даг|саар|чээ|аарай|саны|санд|мааргүй|маар|ахгүй|аагүй|дагүй|вал|ахад|чихсан|чихлаа))$/
+const GAR_P = new Set('ургац нар шийдвэр худалдаанд төрөн тэтгэвэрт тэтгэвэртээ дэлгэцнээ эрхэнд хэвлэгдэн нэрд урган бослого өөрчлөлт тохиолдол орхин хувьсгал зугтан дүрвэн дэвшил зардал осол замд үүдэн ахиц тодрон тууралт гадагш аялалд маргаан оргилд түймэр хүндрэл дайран тойрон замдаа гэмтэл аянд халдлага цус'.split(' '))
+const GAR_FROM = /^(?:гэр|сургууль|сургуул|ажл|ажил|хот|эмнэлг|байр|хаалг|машин|анги|улс|шорон|оффис|дэлгүүр|хашаа|зах|хил|орц|усан|өрөөн|өрөө|нутг|цэрг|тоглолт|хурл|автобус|онгоц|галт)[аэоөи]?н?[гн]?(?:аас|ээс|оос|өөс)(?:аа|ээ|оо|өө)?$/
+function garHar(w, p) {
+  const m = w.match(GH_V)
+  if (!m || !p) return null
+  if (m[1] === 'г') return /.{3}(?:ыг|ийг)$/.test(p) && !/^(?:түүн|тэдн|тан|бидн|хэн|үүн)/.test(p) && spell(p) ? 'х' + m[2] : null // түүнийг гарах үед
+  return GAR_P.has(p) || (GAR_FROM.test(p) && !/^(?:вал|ахад)$/.test(m[2].slice(2))) ? 'г' + m[2] : null
+}
+function gramAlt(w, p, n, pick, p2) {
+  const gh = garHar(w, p2 && /^(?:сайн|их|маш|муу|сайхан|арай|одоо|хурдан|чимээгүй|эрт|дөнгөж)$/.test(p) ? p2 : p) // ургац сайн харсан
+  if (gh) return gh
+
+  const c = gramAlt0(w, p, n, pick)
+  if (c || !pick || RARE_OK.test(w) || LOAN.has(w)) return c
+  let b = null, bs = 0
+  for (const [x, z0] of pick) {
+    const k = gramAlts(w).get(x) ?? '-', r = gramAlts(x).get(w)
+    if (k === 'й' && w.endsWith('н')) continue // газрын хэрэгжүүлж байгаа: өгүүлэгдэхүүн нь -ын авдаг
+    if (k === 'V' || r === 'V' || (k === 'д' && w === 'байна')) continue
+    const z = z0 - (k === 'й' ? PK_J : k === 'н' || r === 'н' ? PK_H : k === 'д' || k === '-' ? PK_D : PK_T)
+    if (z > bs && spell(x)) { bs = z; b = x }
+  }
+  if (/^(?:чухалд үз|хад(?:а|уул))/.test(w + ' ' + n)) return null // чухалд үзэх
+  if (b && pairCount(p + ' ' + w) > 3 && pairCount(w + ' ' + n) > 3) return null
+  return b && !voiceTwin(w, b) ? b : null
+}
+function gramAlt0(w, p, n, pick) {
+  if (w === 'хамгийн' || /^хад(?:а|уул)[а-яөү]*$/.test(w) || (w === 'хорь' && /^(?:хүр|гар)/.test(n))) return null
   if (GRAM_SKIP.has(w) || LOAN.has(w) || RARE_OK.test(w) || (p[0] === '<' && (n[0] === '<' || n === '?'))) return null
   const alts = gramAlts(w)
   if (!alts.size) return null
@@ -223,6 +303,8 @@ function gramAlt(w, p, n) {
     const z = gaFeats(x, p, n, cp, cn)
     let s = own + GA_K[k] + (GA_ADD[k] ?? 0) + W[4] * (z[4] - o[4]) + W[6] * (z[5] > 0) + W[7] * (z[6] > 0) + W[10] * (z[5] > 8) + W[11] * (z[6] > 8) + W[14] * (z[5] > 0 && z[6] > 0)
     for (let i = 0; i < 4; i++) s += W[i] * (z[i] - o[i])
+    const pk = pick?.get(x)
+    if (pk !== undefined) s += PK_A * Math.max(-PK_C, Math.min(k === 'V' || (k === 'й' && w.endsWith('н')) ? 0 : PK_C, pk))
     if (k === 'д' || k === 'н') {
       let i = 0
       while (i < w.length && w[i] === x[i]) i++
@@ -2627,7 +2709,7 @@ export function check(text, ignore = [], opts = {}) {
         const num = (t) => (/^\d/.test(t[0]) ? '0' : null) // 2005 унд → онд
         const gp = a ? gapMark(text.slice(a.index + a[0].length, start), '<s>', nb(k - 1) ?? num(a)) : '<s>'
         const gn = b ? gapMark(text.slice(end, b.index), '</s>', nb(k + 1) ?? num(b)) : /^\s*[.!?\n]/.test(text.slice(end)) ? '</s>' : '?'
-        const c = gp && gn && !pairOk(lower, a?.[0].toLowerCase() ?? '', b?.[0].toLowerCase() ?? '') && gramAlt(lower, gp, gn)
+        const c = gp && gn && !pairOk(lower, a?.[0].toLowerCase() ?? '', b?.[0].toLowerCase() ?? '') && gramAlt(lower, gp, gn, pickScores(lower, text, start, end), k > 1 && /^\s+$/.test(text.slice(toks[k - 2].index + toks[k - 2][0].length, a.index)) ? toks[k - 2][0].toLowerCase() : null)
         if (c && !caseTwin(lower, c)) issues.push({ start, end, word, type: 'suspect', message: `Энд “${c}” гэх үү?`, suggestions: [c] })
       }
       continue

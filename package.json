@@ -35,6 +35,7 @@
     "data/loans.txt",
     "data/english.tsv.br",
     "data/pairs.bin.br",
+    "data/pick.bin.br",
     "mongol-bichig.js",
     "data/mongol-codec.js",
     "data/mongol-lexicon.js",
