@@ -206,8 +206,11 @@ console.log('Википедиагийн үндэс', c, all.size)
 for (const w of 'контент апп аппликейшн профайл стартап аудио виртуал фэйсбүүк шоу ковид ноутбук подкаст селфи тикток ютуб лайк пост линк импульс эллипс объект субъект процесс проект функц амплитуд протон интеграл регресс секунд фитнес онлайн офлайн веб вэбсайт блог блогер чат имэйл инфлюэнсер ипотек'.split(' ')) put(w, 'k')
 for (const w of 'авьяас бодитой жендэр авлига тойм төвшин хуяг хямдрал асаргаа талт эерэг сөрөг тоймч хэлэлцүүлэг хариулт сануулга ажилгүйдэл санаа тансаг'.split(' ')) { trust.add(w); put(w, 'n') }
 // Гараар нэмсэн үндсүүд
+// V, N: лавлахад байхгүй ч зөв нь тодорхой үг тул шүүлтээр хасахгүй
+const HAND = new Set()
 for (const l of fs.readFileSync(new URL('./own-words.txt', import.meta.url), 'utf8').split(/\r?\n/)) {
-  const [t, ...ws] = l.split(' ')
+  const [t0, ...ws] = l.split(' '), t = t0.toLowerCase()
+  if (/^[NV]$/.test(t0)) for (const w of ws) HAND.add(w + '|' + t)
   if (/^[knvx]$/.test(t)) for (const w of ws) if (w) { FRAG.delete(w); trust.add(w); if (t !== 'x') st.delete(w + '|x'); put(w, t) }
 }
 // Нэр үгээс үүссэн үйл үг: хувцаслах, хаягжих, программчлах. Хоёроос дээш хэлбэр нь тааралдсан бол
@@ -309,7 +312,7 @@ const lives = (w, t) => {
   return [/(?:ын|ийн|ы|ий|йн)$/, /[ыи]?й?г$/, /[аэоө]{2}с$/, /[аэоө]{2}р$/, /т[аэо]й$/, /[дт]$/].filter((k) => F.some((x) => x !== w && k.test(x) && x.length <= w.length + 4 && REAL(x))).length >= 3
 }
 let dem = 0
-for (const [k, [w, t]] of [...st]) if ((t === 'n' || t === 'v') && !lives(w, t)) { st.delete(k); if (!st.has(w + '|n') && !st.has(w + '|v') && REAL(w)) st.set(w + '|x', [w, 'x']); dem++ }
+for (const [k, [w, t]] of [...st]) if ((t === 'n' || t === 'v') && !HAND.has(k) && !lives(w, t)) { st.delete(k); if (!st.has(w + '|n') && !st.has(w + '|v') && REAL(w)) st.set(w + '|x', [w, 'x']); dem++ }
 console.log('хувилдаггүй тул дан болгосон', dem)
 const doubt = [...st.values()].filter(([w, t]) => !ok(w) && !trust.has(w) && ((!MB.has(w) && (W.get(w)?.[0] ?? 0) < (t === 'x' ? 100 : 40)) || offRule(w)))
 const kept = [...st.values()], D = new Set(doubt.map((x) => x.join('|')))

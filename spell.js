@@ -192,6 +192,22 @@ function gaFeats(x, p, n, cp, cn) {
     cp ? clip(Math.log((a + PAIR_K) / ((u * cp) / PAIR_TOTAL + PAIR_K)), 6) : 0, cn ? clip(Math.log((b + PAIR_K) / ((u * cn) / PAIR_TOTAL + PAIR_K)), 6) : 0,
     Math.log((FREQ.get(x) ?? 0) + 1), a, b]
 }
+// Захирах хэлбэр (оруул, болго, нураг) өгүүлбэрийн дунд, дараа нь өөр үгтэй бараг гардаггүй: оруул байна → оруулж байна
+const MID_IMP = 2, impCache = new Map()
+function isImp(w) {
+  let r = impCache.get(w)
+  if (r === undefined) {
+    const f = (x) => FREQ.get(x) ?? 0, own = f(w)
+    if (/^төлөг$|д[аэоө]г$/.test(w)) r = false
+    else if (/[аэоө]г$/.test(w)) r = f(w.slice(0, -1) + 'х') >= 20 && f(w.slice(0, -1) + 'х') > own * 20
+    else {
+      const h = /[аяу]/.test(w) ? 'а' : /[оё]/.test(w) ? 'о' : /ө/.test(w) ? 'ө' : 'э', inf = /[аэоөийь]$/.test(w) ? w.replace(/ь$/, 'и') + 'х' : w + h + 'х'
+      r = w.length > 2 && f(inf) >= 50 && f(inf) > own && !['ын', 'ийн', 'ыг', 'ийг', 'тай', 'тэй', 'той', 'н', 'г'].some((x) => f(w + x) >= 5)
+    }
+    impCache.set(w, r)
+  }
+  return r
+}
 function gramAlt(w, p, n) {
   if (GRAM_SKIP.has(w) || LOAN.has(w) || RARE_OK.test(w) || (p[0] === '<' && (n[0] === '<' || n === '?'))) return null
   const alts = gramAlts(w)
@@ -201,7 +217,8 @@ function gramAlt(w, p, n) {
   const cp = p === '?' ? 0 : pairCount(p), cn = n === '?' ? 0 : pairCount(n), o = gaFeats(w, p, n, cp, cn), W = GA_W
   const own = GA_B + W[5] * o[4] + W[8] * (o[5] > 0) + W[9] * (o[6] > 0) + W[12] * (o[5] > 3) + W[13] * (o[6] > 3) + W[15] * (o[5] > 0 && o[6] > 0) +
     W[16] * (w.length <= 3) + W[17] * (w.length >= 7) + W[18] * Math.min(o[2], 0) + W[19] * Math.min(o[3], 0)
-  let best = null, bs = 0, bk = ''
+  const mid = /^[а-яөүё]{2,}$/.test(n) && !/^(?:гэ|хий|л$|даа$|дээ$|доо$|дөө$|уу$|үү$|чи$|та$|шүү$|нар$|битгий$)/.test(n) && isImp(w) ? MID_IMP : 0
+  let best = null, bs = -mid, bk = ''
   for (const [x, k] of alts) {
     const z = gaFeats(x, p, n, cp, cn)
     let s = own + GA_K[k] + (GA_ADD[k] ?? 0) + W[4] * (z[4] - o[4]) + W[6] * (z[5] > 0) + W[7] * (z[6] > 0) + W[10] * (z[5] > 8) + W[11] * (z[6] > 8) + W[14] * (z[5] > 0 && z[6] > 0)
@@ -214,7 +231,7 @@ function gramAlt(w, p, n) {
     if (s > bs) { bs = s; best = x; bk = k }
   }
   // Түгээмэл үгийн зөв хувилалд (өлгөнө, мэрэх, бэрийн) илүү хүчтэй нотолгоо шаардана
-  if (best && (voiceTwin(w, best) || bs < ('vVьжөсы'.includes(bk) ? GA_R1 : GA_R2) && realInflection(w))) return null
+  if (best && (voiceTwin(w, best) || bs < ('vVьжөсы'.includes(bk) ? GA_R1 : GA_R2) - mid * 2 && realInflection(w))) return null
   return best
 }
 const GA_R1 = 1, GA_R2 = 4
@@ -905,7 +922,7 @@ function vowelOrSwapEdits(w) {
 const NEXT_FIX = [[/^хэр$/, /^бүл/, () => 'гэр'], [/^эх$/, /^зүй(н|д|г|тэй|гээр|нхээ)?$/, () => 'эрх'], [/^бүг$/, /^(найрамдах|сайд)/, () => 'бүгд'],
   [/[аэоөуүи]г$/, /^(хэрэгтэй|хэрэггүй|ёстой|ёсгүй|боломжтой|боломжгүй|гэж|дуртай|дургүй|тусам|үед|шаардлагатай|талаар)$/, (w) => w.slice(0, -1) + 'х', (w, n) => n !== 'гэж' && n !== 'үед' && n !== 'талаар'],
   [/^байхаа$/, /^(юу|уу|юм|ч|бол|хүн|хүмүүс|хүний|газар|байх|шүү|даа|тул|учраас|гэж|гэсэн)$/, () => 'байгаа']]
-const SPLIT_FIX = Object.assign(Object.create(null), { тиймээ: 'тийм ээ', юмаа: 'юм аа', одооч: 'одоо ч', чил: 'чи л' })
+const SPLIT_FIX = Object.assign(Object.create(null), { тиймээ: 'тийм ээ', юмаа: 'юм аа', одооч: 'одоо ч', чил: 'чи л', ягаад: 'яагаад' })
 // зүг үү явсан → зүг рүү, хот уу явсан → хот руу: хөдөлгөөний үйл үгийн өмнө асуух сул үг ордоггүй (сүү уу-: уух)
 function dirFix(w, p, n) {
   if (!/^[уү]{2}$/.test(w) || !/^(яв|оч|ор[жсон]|ир[жсэ]|харь?[жсав]|харив|нүү|нис|гүй|буц|илгээ|яваг?уул|давш|чигл|дайр|хөдөл|зугт|алх|шилж|татагд|хандс|утасд|залг|зүтг|тэмүүл)/.test(n)) return null
@@ -940,6 +957,15 @@ function modernSch(w) {
   return best
 }
 function nextFix(w, p, n) {
+  // унш байна → уншиж байна, хий байсан → хийж байсан
+  if (p !== 'битгий' && !/^(ор|өр|хүр|хүч)$/.test(w) && /^бай(на|сан|гаа|х|даг|гаад|лаа|в|жээ|хад|хдаа)$/.test(n) && spell(w)) {
+    if (!PAIR_H) loadPairs()
+    const near = (x) => pairCount(x + ' байна') + pairCount(x + ' байсан') + (/^байс?[нс]а/.test(n) ? 0 : pairCount(x + ' ' + n))
+    const fw = FREQ.get(w) ?? 0, st = w.replace(/[иь]$/, '')
+    let best = null, bf = 99
+    if (!near(w) && (w !== 'хий' || n !== 'байх')) for (const x of [w + 'ж', w + 'ч', w + 'аж', w + 'эж', w + 'ож', w + 'өж', w + 'иж', st + 'ьж', st + 'иж']) { const f = FREQ.get(x) ?? 0; if (f > bf && f >= fw * 8 && near(x) >= 4 && spell(x)) { best = x; bf = f } }
+    if (best) return best
+  }
   for (const [a, b, f, ok] of NEXT_FIX) if (a.test(w) && b.test(n) && (!ok || ok(w, n))) {
     const x = f(w)
     if (x !== w && (FREQ.get(x) ?? 0) >= 100 && (FREQ.get(x) ?? 0) > (FREQ.get(w) ?? 0)) return x
@@ -962,6 +988,7 @@ function consonantSwaps(w) {
   return out
 }
 const CS_MIN = 300, CS_RATIO = 300, CS_SHORT = 5000
+const INS_MIN = 1000
 const suspectCache = new Map()
 // Өгүүлбэрийн дундах нэрд энгийн үг санал болгохгүй: Ким → Км, Тоня → Тон, Эстатиус → Статус
 const nameSugs = (lower, sugs) => sugs.filter((s) => !s.includes(' ') && s.length >= 3 && (!spell(s.toLowerCase()) || (s.length >= 5 && strictDist(lower, s.toLowerCase()) <= 0.6)))
@@ -1002,6 +1029,12 @@ function suspicious(lower) {
     if (m.index + 2 === lower.length) continue
     const v = lower.slice(0, m.index) + lower.slice(m.index + 1), f = FREQ.get(v)
     if (f >= Math.max(EDIT_MIN, own * EDIT_RATIO) && f > bestF) { bestW = v; bestF = f }
+  }
+  // Нэг үсэг дутсан: ягаад → яагаад
+  if (!bestW && own <= 3) for (let i = 1; i < lower.length; i++) for (const c of 'аэиоөуүйбвгджзлмнрстхцчшь') {
+    if (c === 'с' && /^[аэоө]н$/.test(lower.slice(i))) continue // хамгаалагдан: зөв нөхцөл
+    const v = lower.slice(0, i) + c + lower.slice(i), f = FREQ.get(v)
+    if (f >= INS_MIN && f > bestF) { bestW = v; bestF = f }
   }
   if (suspectCache.size > 50000) suspectCache.clear()
   suspectCache.set(lower, bestW)
@@ -1123,11 +1156,11 @@ const JOIN_R = 500
 // Хөрш үгээрээ зөв нь илэрхий: бичихээ боль, оруулахаа больж, тэр үеэ бодвол, зүүн шуу хэсэгт
 const caseTwin = (w, c) => (/[ыи]й?г$/.test(w) && c === w.slice(0, -1) + 'н') || (/(аа|ээ|оо|өө)$/.test(w) && c === w + 'р') // спортыг/спортын, даргаа/даргаар: хоёулаа зөв байх нь олон
 // "Дөрвөн үгийг бүлэглэ.", "тохиргоонд тавь:" — захирах хэлбэр өгүүлбэрийн төгсгөлд
-const impEnd = (w, rest) => /^\s*(?:[.!:,]|$)/.test(rest) && w.length >= 3 && (/[аэоөь]$/.test(w) ? w.length >= 4 && (FREQ.get(w.replace(/ь$/, 'и') + 'х') ?? 0) >= 5 : /[лрсдтг]$/.test(w) && w !== 'бол' && ['ах', 'эх', 'ох', 'өх'].some((v) => (FREQ.get(w + v) ?? 0) >= 20))
+const impEnd = (w, rest) => /^\s*(?:[.!:,–—]|$)/.test(rest) && w.length >= 3 && (/[аэоөь]$/.test(w) ? w.length >= 4 && (FREQ.get(w.replace(/ь$/, 'и') + 'х') ?? 0) >= 5 : /[лрсдтг]$/.test(w) && w !== 'бол' && ['ах', 'эх', 'ох', 'өх'].some((v) => (FREQ.get(w + v) ?? 0) >= 20))
 // Зөв хэрнээ ховор тул түгээмэл үгтэй андуурагддаг: ханад (хана), дусах, далан, экватор
 const SURE = new Set('ханад дусах дусаж дусна гарз гарзыг гарзын ханалт ханалтын мэдрүүлэг спор спорын спороор экватор экваторын далан далангийн бархан хийлэх хийлж өөрчлөл шин шинийг хурдац болтухай болорын болорыг уургийг уургийн уургаас уургаар өлгөх өлгөхөөр өлгөж тэвэр уриал'.split(' '))
 function pairOk(w, p, n) {
-  if (SURE.has(w)) return true
+  if (SURE.has(w) || (p === 'битгий' && isImp(w))) return true
   if (/^харь(сан|саны|санд|лаа)$/.test(w) && /^(гэр|нутаг|нутг|орон|буц|эрт|хот|[рл][уү]{2})/.test(p)) return true // гэртээ харьсан, цонхоор харсан
   if (w === 'хариуцлагаа' || w === 'сунах') return true
   if (w === 'ер') return /гүй$|^(нь|бусын|бус|ердийн)$/.test(n)
@@ -1403,6 +1436,19 @@ function suggest(word, fast = false) {
       if (sc > bs) { bs = sc; top = a + ' ' + b }
     }
     if (top) add(top, -0.6)
+  }
+  // Салгасан хоёр үг нь хөрш болж хэзээ ч гардаггүй, харин нэг үсэг нэмэхэд бодит үг гарч байвал түүнийг түрүүлнэ:
+  // санхүүжилийг → санхүүжилтийг, "санхүү жилийг" биш
+  if (lower.length >= 6 && lower.length <= 24) {
+    const sp = [...cands].filter(([c]) => c.includes(' ')), lone = Math.min(9, ...[...cands].filter(([c]) => !c.includes(' ')).map((c) => c[1]))
+    if (sp.length && Math.min(...sp.map((c) => c[1])) <= lone) {
+      if (!PAIR_H) loadPairs()
+      const low = sp.filter(([c]) => { const w = c.toLowerCase().split(' '); return w.length === 2 && w[1].length > 2 && !SUFFIX_WORDS.has(w[1]) && !pairCount(w.join(' ')) })
+      if (low.length === sp.length) {
+        const min = Math.min(...sp.map((c) => c[1]))
+        for (let i = 1; i <= lower.length; i++) for (const c of 'бвгджзлмнрстхцчшаэоөиуүйь') { const v = lower.slice(0, i) + c + lower.slice(i); if ((FREQ.get(v) ?? 0) >= 20) { add(v); const k = matchCase(word, v); if (cands.has(k)) cands.set(k, Math.min(cands.get(k), min - 0.1)) } }
+      }
+    }
   }
   r = pickSuggestions(cands, lower)
   const tt = TYPO_TOP[lower] && matchCase(word, TYPO_TOP[lower])
