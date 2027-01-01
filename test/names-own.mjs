@@ -4,6 +4,7 @@ const ok = 'Сэлэнгээс Сэлэнгээр Дарханаас Дархн�
 const no = 'Дарханоос Сэлэнгоос Хэнтийаас Булгантэй Москваоос Орхонаас Дорноговьоос Токиоаас Туяаас сөөтлаа санатлоо улаанбаатарт хэнтийд москвад байгал'.split(' ')
 const a = ok.filter((w) => !spell(w)), b = no.filter((w) => spell(w))
 const c = toCyrillic('bi ulaanbaatart amidardag') === 'би Улаанбаатарт амьдардаг' && check('Тэр улаанбаатарт амьдардаг.')[0]?.suggestions[0] === 'Улаанбаатарт'
+const e = [['юмхүй', 'юмгүй'], ['болгохүй', 'болгохгүй'], ['байхүй', 'байхгүй']].every(([x, y]) => check(`Тэр ${x} байна.`)[0]?.suggestions[0] === y)
 const d = (() => { try { check('Айл гэр дутах юмхүй ч амар тайван биш байж болох юм.'); return true } catch { return false } })()
-console.log(a.length || b.length || !c || !d ? `✗ дутуу: ${a.join(' ')} | илүү: ${b.join(' ')} | том үсэг ${c} | гацаагүй ${d}` : `✓ ${ok.length + no.length} хэлбэр`)
-if (a.length || b.length || !c || !d) process.exitCode = 1
+console.log(a.length || b.length || !c || !d || !e ? `✗ дутуу: ${a.join(' ')} | илүү: ${b.join(' ')} | том үсэг ${c} | гацаагүй ${d} | -гүй ${e}` : `✓ ${ok.length + no.length} хэлбэр`)
+if (a.length || b.length || !c || !d || !e) process.exitCode = 1

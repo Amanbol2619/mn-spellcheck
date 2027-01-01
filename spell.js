@@ -3086,10 +3086,11 @@ export function check(text, ignore = [], opts = {}) {
     if (gf) { issues.push({ start, end, word, type: 'spelling', message: 'Хоёр үг наалдсан', suggestions: [matchCase(word, gf), ...suggest(word, level()).filter((x) => x.toLowerCase() !== gf && !x.includes(' '))].slice(0, 4) }); continue }
     const ty = parts.length === 1 && /^(.{2,}(?:тай|тэй|той))г(аар|ээр|оор)$/.exec(lower) // төлбөртэйгээр, амжилттайгаар
     if (ty && spell(ty[1]) && { а: 'аар', э: 'ээр', о: 'оор' }[ty[1].at(-2)] === ty[2]) continue
-    const ef = parts.length === 1 && endFix(lower)
+    const nef = parts.length === 1 && /..хүй$/.test(lower) && lower.slice(0, -2) + 'гүй' // болгохүй → болгохгүй
+    const ef = nef && (FREQ.get(nef) ?? 0) >= 30 ? nef : parts.length === 1 && endFix(lower)
     if (ef) { issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: [matchCase(word, ef)] }); continue }
     if (/.{3}м[уү]й$/.test(lower) && [...'аэоө'].some((v) => spell(lower.slice(0, -3) + v + 'х') || spell(lower.slice(0, -3) + 'х'))) continue // хуучин бичгийн хэлбэр: дэлдмүй
-    let sugs = suggest(word, level()).filter((x) => !/мгүй$/.test(x))
+    let sugs = suggest(word, level()).filter((x) => !/мгүй$/.test(x) || (FREQ.get(x.toLowerCase()) ?? 0) >= 50)
     const hf = parts.length === 1 && harmFix(lower), sf = parts.length === 1 && /и[дт]$/.test(lower) && lower.slice(0, -2) + 'ь' + lower.slice(-1)
     if (hf || (sf && (FREQ.get(sf) ?? 0) >= 50 && spell(sf))) pinned.add(start)
     if (hf) sugs = [matchCase(word, hf), ...sugs.filter((x) => x.toLowerCase() !== hf && !x.includes(' '))]
