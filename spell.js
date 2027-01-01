@@ -297,7 +297,7 @@ function gramAlt(w, p, n, pick, p2) {
 
   if (!PAIR_H) loadPairs()
   const c = gramAlt0(w, p, n, pick)
-  if (c || RARE_OK.test(w) || /^(?:бий|руу|зорчоогүй|дур)$/.test(w) || /^(?:чухалд үз|хад(?:а|уул))/.test(w + ' ' + n)) return c // чухалд үзэх
+  if (c || RARE_OK.test(w) || SL_OK.test(w) || /^(?:бий|руу|зорчоогүй|дур)$/.test(w) || /^(?:чухалд үз|хад(?:а|уул))/.test(w + ' ' + n)) return c // чухалд үзэх
   let b = null, bs = 0
   for (const [x, z0] of pick ?? []) {
     if (z0 <= PK_T) continue
@@ -309,11 +309,68 @@ function gramAlt(w, p, n, pick, p2) {
     const z = z0 - (k === '-' && !r ? Math.max(PK_S, hard ? PK_V : 0) : hard ? PK_V : k === 'й' ? PK_J : k === 'н' || r === 'н' ? PK_H : k === 'д' || k === '-' ? PK_D : PK_T)
     if (z > bs && spell(x)) { bs = z; b = x }
   }
-  return b ?? rareTwin(w, p, n, pick)
+  return b ?? rareTwin(w, p, n, pick) ?? slip(w, p, n, pick)
+}
+// Дүрмээр боломжтой ч хүн бараг бичдэггүй хэлбэр (сайрхан, хийссэн, өнөдөөр) нэг үсгээр зөрөх түгээмэл үгийн алдаа юу?
+// Нэр дэвшигч бүрийг давтамж, язгуур, хөршөөр нь логистик регрессээр үнэлнэ (scripts/build-slip.mjs)
+const SL_F = 60, SL_T = 2, SL_KIND = ['near', 'far', 'dup', 'del', 'swap', 'v', 'ь', 'ж', 'ө', 'г', 'т', 'э', 'н', 'д', 'с', 'и', 'ы', 'й', 'ш', 'V']
+const SL_W = [-2.324, -0.997, 2.487, 0.845, -0.041, 0.566, 0.215, 0.182, 0.252, -1.699, 0.02, 0.193, 0.302, 0.482, 0.372, 0.459, -0.208, 0.057, 0.03, -0.35, -1.54, 0.941, 0.332, -1.194, -0.016, 0.115, 0.046, -0.381, 0.017, 0.011, 0.049, -0.016, 0.405, -0.663, 1.394, 0.174, 0.189, -1.533, 0.041, -2.295, 0.287, 0.302, -0.564, -0.729, -1.797, -0.361, -0.696, -1.418, 0.361, 0.107, 0.011, 0.398, 0.272, 1.354, -1.892, -0.861]
+export const slipTrace = { f: null }
+const slipCache = new Map()
+function slipCands(w) {
+  let o = slipCache.get(w)
+  if (o) return o
+  o = new Map()
+  const min = Math.max(50, (FREQ.get(w) ?? 0) * 10)
+  const add = (x, k) => { if (x !== w && !o.has(x) && (FREQ.get(x) ?? 0) >= min && spell(x)) o.set(x, k) }
+  for (const [x, k] of gramAlts(w)) add(x, k)
+  for (const x of subAlts(w)) { const i = [...w].findIndex((c, j) => c !== x[j]); add(x, KEY_NEAR.has(w[i] + x[i]) ? 'near' : 'far') }
+  for (let i = 0; i < w.length; i++) {
+    add(w.slice(0, i) + w.slice(i + 1), w[i] === w[i - 1] || w[i] === w[i + 1] ? 'dup' : 'del')
+    if (i) add(w.slice(0, i - 1) + w[i] + w[i - 1] + w.slice(i + 1), 'swap')
+  }
+  if (slipCache.size > 20000) slipCache.clear()
+  slipCache.set(w, o)
+  return o
+}
+// Үгийн эхлэл (хэдэн удаа тааралддаг) ба гурван үсгийн дараалал хэр элбэг вэ
+let SL_PRE, SL_TRI
+function loadSlip() {
+  SL_PRE = new Map(); SL_TRI = new Map()
+  for (const [w, f] of FREQ) {
+    for (let i = 3; i <= Math.min(w.length, 7); i++) { const q = w.slice(0, i); SL_PRE.set(q, (SL_PRE.get(q) ?? 0) + f) }
+    const t = '^' + w + '$', l = Math.log1p(f)
+    for (let i = 0; i + 3 <= t.length; i++) { const q = t.slice(i, i + 3); SL_TRI.set(q, (SL_TRI.get(q) ?? 0) + l) }
+  }
+}
+const triOf = (w) => { const t = '^' + w + '$'; let a = 99, b = 0; for (let i = 0; i + 3 <= t.length; i++) { const v = Math.log1p(SL_TRI.get(t.slice(i, i + 3)) ?? 0); b += v; if (v < a) a = v } return [a, b / (t.length - 2)] }
+export function slipFeats(w, x, k, p, n, pick) {
+  const lg = (v) => Math.log1p(v), f = FREQ.get(w) ?? 0, v = FREQ.get(x), P = /^[а-яөүё]/.test(p), N = /^[а-яөүё]/.test(n)
+  const i = P ? pairCount(p + ' ' + x) : 0, j = N ? pairCount(x + ' ' + n) : 0, o = (P ? pairCount(p + ' ' + w) : 0) + (N ? pairCount(w + ' ' + n) : 0)
+  const a = triOf(w), b = triOf(x), pre = (l) => lg(Math.max(0, (SL_PRE.get(w.slice(0, l)) ?? 0) - (x.startsWith(w.slice(0, l)) ? v : 0)))
+  let st = 0; while (st < x.length && w[st] === x[st]) st++
+  const lx = lemmaFreq(w), own = Math.max(0, ...[...lx.v].filter(([l]) => l !== x).map(([, q]) => q)), z = pick?.get(x), g = gaFeats(x, p, n, P ? pairCount(p) : 0, N ? pairCount(n) : 0), h = gaFeats(w, p, n, 0, 0)
+  return [1, lg(f), f ? 0 : 1, lg(v), lg(own), own ? 0 : 1, lg(i), lg(j), i && j ? 1 : 0, lg(o), P ? 1 : 0, N ? 1 : 0, g[0] - h[0], g[1] - h[1], g[2], g[3], lg(w.length), w.length <= 4 ? 1 : 0,
+    st ? 0 : 1, st >= Math.min(w.length, x.length) - 1 ? 1 : 0, lx.v.has(x) ? 1 : 0, z ?? 0, z === undefined ? 1 : 0, LOAN.has(w) ? 1 : 0, a[0], a[1], b[0], b[1], pre(3), pre(4), pre(5), pre(6), f && f <= 2 ? 1 : 0, voiceTwin(w, x) ? 1 : 0, x === caseSwap(w) ? 1 : 0, realInflection(w) ? 1 : 0, ...SL_KIND.map((q) => (q === k ? 1 : 0))]
+}
+// жинхэнэ ховор үгс: гэзэг, хүрз, сэлэх, илэх, самбар, гадар, эвлэх, халат, баавгай…
+const SL_OK = /^(?:гэзг|хүрз|ил(?:ж|эх|сэн)|сэл(?:ж|эх|сэн|дэг|э)|самбар|гад(?:ар|р)|ай[хсж]|отоод|умс|арва$|замт$|дагаа$|эвлэ|есөө$|халат|баавгай|босн|холбоо|алс|сөө[хжгс]|баз[нжах]|цорой|давна|аралт|ганг$|өрц|ингээг|ингэ|өрлөө|насаж|хивн|цараа|шатад$|хөнгөн|асг|чадамг|мээтэй|зэрэглэ|хуйл|урьд|шанд|урс|заал|лад|осго|нийг|сахар|сахр|хийсн|үдсэн|үдэж|алдарч|уулс|хэц|хяр|жив|хосы|хосу|тууль|туули|элд|дарла|эхлэлд|тайлаар|тараанг|гэсг|дэмбээ|цуваг|овон|гөлөр|зүсв|шилл|шилэх|хасг|сумт|мөрөг|эвээр|илээ|сараал|үлээ|ихс|мандл|христиан|цугийн|лус|жиш|суллаач|уушин|бодлогч|охинынх|тослогч|таримал|нарий|булг|тахь|тахи|хулан|шавах|чанах|уралц|үнсэ|орцн|мянгын|базс|тавим|оноот|муудс|нээхээ|эгүүл)/
+// тавигдан ↔ тавигдсан, засгийнх ↔ засгийн, консулыг ↔ консулын: хоёулаа зөв хэлбэр
+const slipForm = (w, x, k) => k === 'й' || x === caseSwap(w) || (/[ын]х$/.test(w) && w.slice(0, -1) === x) || (/[аэоөи]н$/.test(w) && x.startsWith(w.slice(0, -2)) && /(?:с[аэоө]н|х|ж|ч|в|н[аэоө])$/.test(x))
+function slip(w, p, n, pick) {
+  if (w.length < 3 || (FREQ.get(w) ?? 0) > SL_F || LOAN.has(w) || GRAM_SKIP.has(w) || SUB_OK.test(w) || SL_OK.test(w)) return null
+  if (!GRAM) loadGram()
+  if (!SL_PRE) loadSlip()
+  const c = slipCands(w)
+  if (!c.size) return null
+  if (slipTrace.f) slipTrace.f(w, [...c].map(([x, k]) => [x, slipFeats(w, x, k, p, n, pick)]))
+  let b = null, bs = SL_T
+  if (SL_W.length) for (const [x, k] of c) { const q = slipFeats(w, x, k, p, n, pick); let z = 0; for (let i = 0; i < q.length; i++) z += q[i] * SL_W[i]; if (z > bs && !slipForm(w, x, k)) { bs = z; b = x } }
+  return b
 }
 // Ховор үг нь хэдэн зуу дахин түгээмэл үгийн яг дүр (болог → болох), түгээмэл нь энэ хөршүүдтэйгээ олон таардаг, ховор нь огт үгүй
 // ховор ч жинхэнэ үгс: хайх, миль, тас шувуу, өвчих, цолд хүрэх
-const SUB_OK = /^(?:хай[хжгсн]|мил(?:ь|ий)|тас$|өвч|сүйд|майд$|зан(?:г|тай)|цол|үрд$|золг|ядах|хая[хнжс]|хони|эдгэ|санан$|ичс|гийс|босох|жарга|ханга|гол(?:оод|но$|дог)|шанаа|товло|цайс|хэсд|хэссэн|ачуул|ширд|дайх|дайд|там(?:ыг|ын)|даар|жир|жиг$|хараах|элг|бэлхий|тэсээд|зууг|цамаан|ахуйч|үгсс|орныхон|яар|согт|боро|шургал|мэтээ|занах|товлол|сүх|нэрэн$)/
+const SUB_OK = /^(?:хай[хжгсн]|мил(?:ь|ий)|тас$|өвч|сүйд|майд$|зан(?:г|тай)|цол|үрд$|золг|ядах|хая[хнжс]|хони|эдгэ|санан$|ичс|гийс|босох|жарга|ханга|гол(?:оод|но$|дог)|шанаа|товло|цайс|хэсд|хэссэн|ачуул|ширд|дайх|дайд|там(?:ыг|ын)|даар|жир|жиг$|хараах|элг|бэлхий|тэсээд|зууг|цамаан|ахуйч|үгсс|орныхон|осго|урсв|шанд|яар|согт|боро|шургал|мэтээ|занах|товлол|сүх|нэрэн$)/
 function rareTwin(w, p, n, pick) {
   const f = FREQ.get(w) ?? 0
   if (w.length < 3 || f > RT_F || LOAN.has(w) || GRAM_SKIP.has(w)) return null

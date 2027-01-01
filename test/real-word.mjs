@@ -10,11 +10,11 @@ const near = {}
 const AB = [...'абвгдезийклмнопөрстуүхцчшыьэюя'], put = (w, i, n, s) => w.slice(0, i) + s + w.slice(i + n)
 // [алдаа үүсгэх, анзаарах ёстой доод хувь]
 const KIND = {
-  'хөрш товч': [(w) => [...w].flatMap((c, i) => (near[c] ?? []).map((d) => put(w, i, 1, d))), 25],
-  'өөр үсэг': [(w) => [...w].flatMap((c, i) => AB.filter((d) => d !== c && !near[c]?.includes(d)).map((d) => put(w, i, 1, d))), 22],
-  'дутуу үсэг': [(w) => [...w].map((c, i) => put(w, i, 1, '')), 24],
-  'илүү үсэг': [(w) => [...w].flatMap((c, i) => [c, ...(near[c] ?? [])].map((d) => put(w, i, 0, d))), 24],
-  'байр солигдсон': [(w) => [...w].slice(1).map((c, i) => put(w, i, 2, c + w[i])), 22],
+  'хөрш товч': [(w) => [...w].flatMap((c, i) => (near[c] ?? []).map((d) => put(w, i, 1, d))), 42],
+  'өөр үсэг': [(w) => [...w].flatMap((c, i) => AB.filter((d) => d !== c && !near[c]?.includes(d)).map((d) => put(w, i, 1, d))), 38],
+  'дутуу үсэг': [(w) => [...w].map((c, i) => put(w, i, 1, '')), 34],
+  'илүү үсэг': [(w) => [...w].flatMap((c, i) => [c, ...(near[c] ?? [])].map((d) => put(w, i, 0, d))), 50],
+  'байр солигдсон': [(w) => [...w].slice(1).map((c, i) => put(w, i, 2, c + w[i])), 42],
 }
 const K = Object.keys(KIND), R = Object.fromEntries(K.map((k) => [k, [0, 0, 0]]))
 let bad = 0, words = 0, flags = 0

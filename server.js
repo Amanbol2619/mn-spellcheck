@@ -214,7 +214,7 @@ const server = http.createServer(async (req, res) => {
 
 const port = process.env.PORT || process.argv[2] || 3000
 // Эхний хэрэглэгч удаан, хялбаршуулсан хариу авахгүйн тулд тооллын жагсаалт, хайлтыг урьдчилан ачаална
-check('Монгол Улсын ерөгхийлгч хэлжээ. Тэр маш яглатай байна.')
+check('Монгол Улсын ерөгхийлгч хэлжээ. Тэр маш яглатай байна. Маш сайрхан өдөр байлаа.')
 toCyrillic('sain baina uu, minii egch margaasj irne')
 // Монгол бичгийн индексийг ажиллаж эхэлснийхээ дараа жижиг хэсгээр бэлдэнэ: хүсэлтүүд хооронд нь үйлчлүүлнэ
 const warm = () => warmMongol() ? fromMongolScript('ᠴᠣᠴᠢᠷᠳᠠᠭᠤᠯᠠᠨ ᠬᠣᠲᠠ') : setTimeout(warm, 5)
