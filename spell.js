@@ -108,8 +108,22 @@ export function pairHash(s) {
 }
 function loadPairs() {
   PAIR_H = new Uint32Array(0)
-  const f = new URL('./data/pairs.bin.br', import.meta.url)
-  if (!fs.existsSync(f)) return
+  const t = readPairs('./data/pairs.bin.br')
+  if (t) [PAIR_H, PAIR_N] = t
+}
+// data/stems.bin.br: хөрш үгийн язгуур + үг (scripts/build-stem-pairs.mjs), утга нь санамсаргүйгээс хэд дахин олон таардаг
+let STEM_H = null, STEM_N, NB2 = ['', ''] // NB2: нэг үг алгассан хөршүүд
+export const nbStem = (w) => (w === '0' || w === ',' ? w : topicStem(w) || w)
+export const slipNames = (w) => [...slipCands(w).keys()]
+function stemScore(k, q, w) {
+  if (!STEM_H) [STEM_H, STEM_N] = readPairs('./data/stems.bin.br') ?? [new Uint32Array(0)]
+  if (!/^[а-яөүё0,]/.test(q ?? '')) return 0
+  const i = findHash(STEM_H, pairHash(k + nbStem(q) + ' ' + w))
+  return i < 0 ? 0 : STEM_N[i] / 2
+}
+function readPairs(name) {
+  const f = new URL(name, import.meta.url)
+  if (!fs.existsSync(f)) return null
   const b = zlib.brotliDecompressSync(fs.readFileSync(f)), n = b.readUInt32LE(0)
   const hs = new Uint32Array(n)
   let i = 4, h = 0
@@ -119,18 +133,20 @@ function loadPairs() {
     h += x + b[i++] * m
     hs[k] = h
   }
-  PAIR_N = Uint8Array.from(b.subarray(i, i + n))
-  PAIR_H = hs
+  return [hs, Uint8Array.from(b.subarray(i, i + n))]
 }
-function pairCount(key) {
-  const h = pairHash(key)
-  let lo = 0, hi = PAIR_H.length - 1
+function findHash(H, h) {
+  let lo = 0, hi = H.length - 1
   while (lo <= hi) {
-    const m = (lo + hi) >> 1, v = PAIR_H[m]
-    if (v === h) return 2 ** (PAIR_N[m] / 2)
+    const m = (lo + hi) >> 1, v = H[m]
+    if (v === h) return m
     if (v < h) lo = m + 1; else hi = m - 1
   }
-  return 0
+  return -1
+}
+function pairCount(key) {
+  const i = findHash(PAIR_H, pairHash(key))
+  return i < 0 ? 0 : 2 ** (PAIR_N[i] / 2)
 }
 const PAIR_K = 0.5, PAIR_TOTAL = 8e6
 function pairScore(x, p, n) {
@@ -295,6 +311,7 @@ function gramAlt(w, p, n, pick, p2) {
   if (gh) return gh
   if (p === 'таслан' && /^зогсо[хж]/.test(w)) return w.replace('зогсо', 'зогсоо') // таслан зогсох → зогсоох
 
+  if (n === '</s>' && w.length > 3 && /(?:[аоуүэө][яеё]|ъ[яё]|ье|[аэоө]{2}р[аэоө]й)$/.test(w) && spell(w)) return null // Хамт сууя. Биеэ сайн даагаарай.
   if (!PAIR_H) loadPairs()
   const c = gramAlt0(w, p, n, pick)
   if (c) return c
@@ -317,13 +334,29 @@ function gramAlt(w, p, n, pick, p2) {
 // Нэр дэвшигч бүрийг давтамж, язгуур, хөршөөр нь логистик регрессээр үнэлнэ (scripts/build-slip.mjs)
 const SL_F = 60, SL_T = 1.5, SL_KIND = ['near', 'far', 'dup', 'del', 'swap', 'v', 'ь', 'ж', 'ө', 'г', 'т', 'э', 'н', 'д', 'с', 'и', 'ы', 'й', 'ш', 'V']
 const SL_W = [-2.324, -0.997, 2.487, 0.845, -0.041, 0.566, 0.215, 0.182, 0.252, -1.699, 0.02, 0.193, 0.302, 0.482, 0.372, 0.459, -0.208, 0.057, 0.03, -0.35, -1.54, 0.941, 0.332, -1.194, -0.016, 0.115, 0.046, -0.381, 0.017, 0.011, 0.049, -0.016, 0.405, -0.663, 1.394, 0.174, 0.189, -1.533, 0.041, -2.295, 0.287, 0.302, -0.564, -0.729, -1.797, -0.361, -0.696, -1.418, 0.361, 0.107, 0.011, 0.398, 0.272, 1.354, -1.892, -0.861]
-export const slipTrace = { f: null }
+export const slipTrace = { f: null, g: null, r: null }
+// Түгээмэл үг өөр түгээмэл үг болсон уу (бага → баг, олон → олно): ижил онцлог, өөр жин
+const CM_R = 0.2, CM_T = 2.3
+// data/slipnet.json.br: нэг далд давхаргатай жижиг сүлжээ (scripts/build-slip.mjs COMMON=1 → scripts/fit-net.mjs)
+let NET
+function loadNet() {
+  const f = new URL('./data/slipnet.json.br', import.meta.url)
+  NET = fs.existsSync(f) ? JSON.parse(zlib.brotliDecompressSync(fs.readFileSync(f))) : null
+  if (NET) for (const k of ['mu', 'sd', 'W']) NET[k] = Float64Array.from(NET[k])
+}
+function netScore(q) {
+  const { m, H, mu, sd, W } = NET, F = (NET.x ??= new Float64Array(m)), oB = m * H, oV = oB + H, oS = oV + H
+  let z = W[oS + m]
+  for (let j = 0; j < m; j++) { const v = (q[j] - mu[j]) / sd[j]; F[j] = v > 6 ? 6 : v < -6 ? -6 : v; z += W[oS + j] * F[j] }
+  for (let h = 0; h < H; h++) { let v = W[oB + h]; const o = h * m; for (let j = 0; j < m; j++) v += W[o + j] * F[j]; if (v > 0) z += v * W[oV + h] }
+  return z
+}
 const slipCache = new Map()
 function slipCands(w) {
   let o = slipCache.get(w)
   if (o) return o
   o = new Map()
-  const min = Math.max(50, (FREQ.get(w) ?? 0) * 10)
+  const f0 = FREQ.get(w) ?? 0, min = f0 > SL_F ? Math.max(100, f0 * CM_R) : Math.max(50, f0 * 10)
   const add = (x, k) => { if (x !== w && !o.has(x) && (FREQ.get(x) ?? 0) >= min && spell(x)) o.set(x, k) }
   for (const [x, k] of gramAlts(w)) add(x, k)
   for (const x of subAlts(w)) { const i = [...w].findIndex((c, j) => c !== x[j]); add(x, KEY_NEAR.has(w[i] + x[i]) ? 'near' : 'far') }
@@ -363,11 +396,33 @@ const SL_OK = /^(?:гэзг|хүрз|ил(?:ж|эх|сэн)|сэл(?:ж|эх|с�
 const slipForm = (w, x, k) => k === 'й' || x === caseSwap(w) || (/[ын]х$/.test(w) && w.slice(0, -1) === x) || (/[аэоөи]н$/.test(w) && x.startsWith(w.slice(0, -2)) && /(?:с[аэоө]н|х|ж|ч|в|н[аэоө])$/.test(x))
 const SL_L = SL_T, SL_H = 5
 function loneSlip(w, p, n, pick) {
-  if ((FREQ.get(w) ?? 0) > SL_F) return null
   if (!PAIR_H) loadPairs()
   return slip(w, p, n, pick(), RARE_OK.test(w) || SL_OK.test(w) ? SL_H : SL_L)
 }
+// өгүүлбэр бүрд таарч болох богино, зөв үгс
+const CM_OK = /^(?:ай(?:х|сан|ж|даг|н|на)|ахин|ядах|дар(?:ах|ж|сан)|автах|хүүр.*|лүн|зайнд|тусл(?:ав|ах)|лам(?:ыг|ын|д)|нээгдэх|бүртгэгдэн|зээл(?:сэн|ж|эх)|ханы)$/
+function commonSlip(w, p, n, pick) {
+  if (w.length < 2 || CM_OK.test(w) || LOAN.has(w)) return null
+  if (NET === undefined) loadNet()
+  if (!NET && !slipTrace.g) return null
+  if (!GRAM) loadGram()
+  if (!SL_PRE) loadSlip()
+  const c = slipCands(w)
+  if (!c.size) return null
+  if (slipTrace.g) { slipTrace.g(w, [...c].map(([x, k]) => [x, commonFeats(w, x, k, p, n, pick)])); return null }
+  let b = null, bs = CM_T
+  const P = /^[а-яөүё]/.test(p), N = /^[а-яөүё]/.test(n), ev = (x) => (pick?.get(x) ?? -1) > 0 || (P && pairCount(p + ' ' + x)) || (N && pairCount(x + ' ' + n)) || stemScore('L', p, x) || stemScore('R', n, x) || stemScore('K', NB2[0], x) || stemScore('M', NB2[1], x)
+  for (const [x, k] of c) { if (!ev(x)) continue; const z = netScore(commonFeats(w, x, k, p, n, pick)); if (z > bs && !slipForm(w, x, k)) { bs = z; b = x } }
+  return b
+}
+function commonFeats(w, x, k, p, n, pick) {
+  const q = slipFeats(w, x, k, p, n, pick), P = /^[а-яөүё]/.test(p), N = /^[а-яөүё]/.test(n), cp = P ? pairCount(p) : 0, cn = N ? pairCount(n) : 0, h = gaFeats(w, p, n, cp, cn), g = gaFeats(x, p, n, cp, cn), lg = Math.log1p, z = pick?.get(x) ?? 0
+  const a = lg(h[5]), b = lg(h[6]), c = lg(g[5]), d = lg(g[6])
+  const S = (v) => [stemScore('L', p, v), stemScore('R', n, v), stemScore('K', NB2[0], v), stemScore('M', NB2[1], v)], sx = S(x), sw = S(w), sum = (v) => v[0] + v[1] + v[2] + v[3]
+  return [...q, ...sx, ...sw, sum(sw) ? 1 : 0, sum(sx) > 3 && !sum(sw) ? 1 : 0, Math.max(0, sum(sx) - sum(sw)), a && b ? 1 : 0, a, b, h[2], h[3], g[2] - h[2], g[3] - h[3], !a && !b ? 1 : 0, !a && c > 2 ? 1 : 0, !b && d > 2 ? 1 : 0, !a && c > 4 ? 1 : 0, !b && d > 4 ? 1 : 0, Math.max(z, 0), z > 3 ? 1 : 0, z < -3 ? 1 : 0, Math.min(lg(FREQ.get(w) ?? 0), 7), n === '</s>' ? 1 : 0, n === '</s>' ? g[1] - h[1] : 0, p === '<s>' ? 1 : 0, w.length === 2 ? 1 : 0, w.length === 3 ? 1 : 0, w.length === 4 ? 1 : 0]
+}
 function slip(w, p, n, pick, T = SL_T) {
+  if ((FREQ.get(w) ?? 0) > SL_F) return commonSlip(w, p, n, pick)
   if (w.length < 3 || (FREQ.get(w) ?? 0) > SL_F || LOAN.has(w) || SL_NO.test(w)) return null
   if (T < SL_H && realInflection(w)) T += 0.7 // нүүхэд, хөвөнгийн: танигдсан язгуурын хэлбэр
   if (GRAM_SKIP.has(w) || SUB_OK.test(w)) T = Math.max(T, SL_H)
@@ -375,6 +430,7 @@ function slip(w, p, n, pick, T = SL_T) {
   if (!SL_PRE) loadSlip()
   const c = slipCands(w)
   if (!c.size) return null
+  if (slipTrace.r) { slipTrace.r(w, [...c].map(([x, k]) => [x, commonFeats(w, x, k, p, n, pick)])); return null }
   if (slipTrace.f) slipTrace.f(w, [...c].map(([x, k]) => [x, slipFeats(w, x, k, p, n, pick)]))
   let b = null, bs = T
   if (SL_W.length) for (const [x, k] of c) { const q = slipFeats(w, x, k, p, n, pick); let z = 0; for (let i = 0; i < q.length; i++) z += q[i] * SL_W[i]; if (z > bs && !slipForm(w, x, k)) { bs = z; b = x } }
@@ -1424,6 +1480,8 @@ function pairOk(w, p, n) {
   if (w === 'хариуцлагаа' || w === 'сунах') return true
   if (w === 'ер') return /гүй$|^(нь|бусын|бус|ердийн)$/.test(n)
   if (w === 'яахаар') return true
+  if (/^(?:ор|сур)$/.test(w) && /^бай/.test(n) && (/^(?:энд|тэнд|манай|миний|түүний|нэг|шинэ)$/.test(p))) return true // энд ор байна, манай сур байна: нэр үг
+  if (/^(?:туслав|нээгдэх|бүртгэгдэн)$/.test(w)) return true
   if (w === 'бүл') return true
   if (w === 'айх') return /^(ёстой|хэрэг|юм|зүйл|шалтгаан)/.test(n)
   if (w === 'зах') return n === 'ч' || n === 'нь'
@@ -2035,6 +2093,11 @@ function whFix(ws, part) {
 }
 // -аар/-гээр дагаврын эгшиг үндэстэйгээ зохицоогүй: мэдээгаар → мэдээгээр, аашээр → аашаар, солилцахаасаа → солилцохоосоо
 function harmFix(w) {
+  const ty = w.match(/^(.{2,})т[аэо]й$/) // нэртай → нэртэй
+  if (ty && spell(ty[1])) {
+    const v = ty[1].match(/[аэоөуүяёею]/g)?.at(-1), x = ty[1] + 'т' + ('аяую'.includes(v) ? 'а' : 'оё'.includes(v) ? 'о' : 'э') + 'й'
+    return x !== w && spell(x) ? x : null
+  }
   if (!/([аэоө])\1/.test(w.slice(2))) return null
   for (let i = w.length - 2; i >= 2; i--) for (const c of 'аэоө') {
     const x = w.slice(0, i) + w.slice(i).replace(/[аэоө]/g, c)
@@ -2856,7 +2919,7 @@ export function check(text, ignore = [], opts = {}) {
         if (rv) { issues.push({ start, end, word, type: 'suspect', message: `Орос гараар бичсэн үү? “${matchCase(word, rv)}”`, suggestions: [matchCase(word, rv)] }); continue }
       }
       const rest = text.slice(end, end + 60)
-      const fx = lower === 'хана' && /^ (?:байна|байгаа|байдаг|байсан|байх|вэ|очих|явж|амьдар|суу|ажил)[а-яөү]*[^.!?\n]{0,25}?(?: [вб]э|\?)/.test(rest) ? 'хаана' : lower === 'болон' && /^\s*[.!]/.test(rest) && !/^\s*\.\./.test(rest) && k > 0 ? 'болно' : lower === 'тэгий' ? 'тэгье' : lower === 'уулийн' && !/^ (?:дуу|өд|нүд|үүр)/.test(rest) ? 'уулын' : null
+      const fx = lower === 'хана' && /^ (?:байна|байгаа|байдаг|байсан|байх|вэ|очих|явж|амьдар|суу|ажил)[а-яөү]*[^.!?\n]{0,25}?(?: [вб]э|\?)/.test(rest) ? 'хаана' : lower === 'болон' && /^\s*[.!]/.test(rest) && !/^\s*\.\./.test(rest) && k > 0 ? 'болно' : lower === 'тэгий' ? 'тэгье' : k > 0 && /^(?:онд|сард|өдөр|жил)$/.test(toks[k - 1][0].toLowerCase()) && /.{3}гд[аэоө]н$/.test(lower) && /^\s*\.(?!\.)/.test(rest) && spell(lower.slice(0, -2) + 'с' + lower.slice(-2)) ? lower.slice(0, -2) + 'с' + lower.slice(-2) : lower === 'уулийн' && !/^ (?:дуу|өд|нүд|үүр)/.test(rest) ? 'уулын' : null
       if (fx) { issues.push({ start, end, word, type: 'suspect', message: `Энд “${matchCase(word, fx)}” гэх үү?`, suggestions: [matchCase(word, fx)] }); continue }
       const imp = impEnd(lower, text.slice(end))
       if (PAIRS.has(lower) && parts.length === 1 && !imp && !pairOk(lower, toks[k - 1]?.[0].toLowerCase() ?? '', toks[k + 1]?.[0].toLowerCase() ?? '')) {
@@ -2871,6 +2934,7 @@ export function check(text, ignore = [], opts = {}) {
         const num = (t) => (/^\d/.test(t[0]) ? '0' : null) // 2005 унд → онд
         const gp = a ? gapMark(text.slice(a.index + a[0].length, start), '<s>', nb(k - 1) ?? num(a)) : '<s>'
         const gn = b ? gapMark(text.slice(end, b.index), '</s>', nb(k + 1) ?? num(b)) : /^\s*[.!?\n]/.test(text.slice(end)) ? '</s>' : '?'
+        NB2 = [k > 1 && gp && /^\s+$/.test(text.slice(toks[k - 2].index + toks[k - 2][0].length, a.index)) ? toks[k - 2][0].toLowerCase() : '', k + 2 < toks.length && gn && /^\s+$/.test(text.slice(b.index + b[0].length, toks[k + 2].index)) ? toks[k + 2][0].toLowerCase() : '']
         const c = gp && gn && !pairOk(lower, a?.[0].toLowerCase() ?? '', b?.[0].toLowerCase() ?? '') && gramAlt(lower, gp, gn, pickScores(lower, text, start, end), k > 1 && /^\s+$/.test(text.slice(toks[k - 2].index + toks[k - 2][0].length, a.index)) ? toks[k - 2][0].toLowerCase() : null)
         // Хажууд нь нэр, тоо, хаалт байвал (Улаанбаатар хотны, «…» эгж) нөгөө талаар нь, эсвэл зөвхөн үгээр нь шийднэ
         const c2 = c || (gp && gn) ? c : loneSlip(lower, gp || '?', gn || '?', () => pickScores(lower, text, start, end))

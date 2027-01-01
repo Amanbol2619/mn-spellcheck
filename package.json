@@ -36,6 +36,8 @@
     "data/english.tsv.br",
     "data/pairs.bin.br",
     "data/pick.bin.br",
+    "data/stems.bin.br",
+    "data/slipnet.json.br",
     "mongol-bichig.js",
     "data/mongol-codec.js",
     "data/mongol-lexicon.js",

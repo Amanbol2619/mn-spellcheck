@@ -3,14 +3,14 @@
 // Зөвхөн андуурагдах хувилбартай үг орсон хослолыг хадгална
 import fs from 'node:fs'
 import zlib from 'node:zlib'
-import { confusable, pairHash } from '../spell.js'
+import { confusable, pairHash, slipNames } from '../spell.js'
 const [src, MIN = 3, out = 'data/pairs.bin.br'] = process.argv.slice(2)
 const lines = fs.readFileSync(src, 'utf8').toLowerCase().split('\n')
 const toks = (l) => l.split(/[.!?;:()"«»“”]+/).map((s) => (s.match(/[а-яөүё]+|\d+|,/g) ?? []).map((w) => (/^\d/.test(w) ? '0' : w))).filter((t) => t.length > 1)
 const uni = new Map()
 for (const l of lines) for (const t of toks(l)) for (const w of t) uni.set(w, (uni.get(w) ?? 0) + 1)
 const conf = new Set()
-for (const [w, n] of uni) if (n >= MIN && w.length > 1) { const a = confusable(w); if (a.length) { conf.add(w); for (const x of a) conf.add(x) } }
+for (const [w, n] of uni) if (n >= MIN && w.length > 1) { const a = [...confusable(w), ...slipNames(w)]; if (a.length) { conf.add(w); for (const x of a) conf.add(x) } }
 const bi = new Map()
 let toksN = 0
 for (const l of lines) for (const t of toks(l)) { toksN++; for (let i = 0; i <= t.length; i++) {

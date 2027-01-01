@@ -1,10 +1,11 @@
 // Ховор хэлбэр алдаа мөн эсэхийг үнэлэх жижиг загвар (spell.js SL_W). Зөв бичвэрт нэг үсгийн алдаа санамсаргүй хийж сургана.
 // node scripts/build-slip.mjs collect <i> <n> <хавтас> <бичвэр.txt>...   дараа нь: node scripts/build-slip.mjs fit <n> <хавтас>
 import fs from 'node:fs'
+// COMMON=1: түгээмэл үг (давтамж > 60) өөр түгээмэл үг болсон алдаа (CM_W)
 import { check, spell, FREQ, slipTrace } from '../spell.js'
 const [cmd, ...A] = process.argv.slice(2)
 if (cmd === 'collect') {
-  const [i, n, dir, ...files] = A, MAX = +(process.env.MAX || 9000)
+  const [i, n, dir, ...files] = A, CM = !!process.env.COMMON, H = CM ? 'g' : process.env.RARE ? 'r' : 'f', MAX = +(process.env.MAX || 9000)
   const L = files.flatMap((f) => fs.readFileSync(f, 'utf8').split('\n')).filter((s) => s.length > 25 && s.length < 220).filter((_, k) => k % +n === +i)
   let sd = 77 + +i * 131
   const rnd = (m) => { sd ^= sd << 13; sd ^= sd >>> 17; sd ^= sd << 5; return (sd >>> 0) % m }
@@ -16,14 +17,14 @@ if (cmd === 'collect') {
   for (let q = 0, st = Math.max(1, Math.floor(L.length / MAX)); q < L.length; q += st) {
     const s = L[q]
     words += s.split(/\s+/).length
-    slipTrace.f = (w, c) => rows.push([0, w, c.map((x) => x[0]), c.map((x) => x[1].map((v) => +v.toFixed(3)))])
+    slipTrace[H] = (w, c) => rows.push([0, w, c.map((x) => x[0]), c.map((x) => x[1].map((v) => +v.toFixed(3)))])
     check(s)
     const T = [...s.matchAll(/(?<=[ ,])[а-яөүё]{3,}(?=[ ,.])/g)]
     for (let a = 0; a < 6 && T.length; a++) {
-      const t = T[rnd(T.length)], w = t[0], c = [...new Set(G[rnd(5)](w))].filter((x) => x !== w && x.length > 2 && spell(x) && (FREQ.get(x) ?? 0) <= 60)
+      const t = T[rnd(T.length)], w = t[0], c = [...new Set(G[rnd(5)](w))].filter((x) => x !== w && x.length > 1 && spell(x) && ((FREQ.get(x) ?? 0) > 60) === CM)
       if (!c.length) continue
       const b = c[rnd(c.length)]
-      slipTrace.f = (v, d) => { if (v === b && d.some((x) => x[0] === w)) rows.push([1 + d.findIndex((x) => x[0] === w), b, d.map((x) => x[0]), d.map((x) => x[1].map((y) => +y.toFixed(3)))]) }
+      slipTrace[H] = (v, d) => { if (v === b && d.some((x) => x[0] === w)) rows.push([1 + d.findIndex((x) => x[0] === w), b, d.map((x) => x[0]), d.map((x) => x[1].map((y) => +y.toFixed(3)))]) }
       check(put(s, t.index, w.length, b))
       break
     }
@@ -42,7 +43,7 @@ if (cmd === 'collect') {
     for (let i = 0; i < m; i++) { const d = G[i] + 1e-5 * W[i]; g2[i] += d * d; W[i] -= (+(process.env.LR || 0.3) * d) / Math.sqrt(g2[i]) }
   }
   const P = te.filter((r) => r[0]), N = te.filter((r) => !r[0]), best = (r) => { const z = r[3].map(dot), k = z.indexOf(Math.max(...z)); return [z[k], k] }
-  for (const T of [0, 1, 1.5, 2, 2.5, 3]) console.log('босго', T, 'барьсан', ((100 * P.filter((r) => best(r)[0] > T).length) / P.length).toFixed(1) + '%', 'зөв', ((100 * P.filter((r) => { const [z, k] = best(r); return z > T && k === r[0] - 1 }).length) / P.length).toFixed(1) + '%', 'худал/10к үг', ((1e4 * N.filter((r) => best(r)[0] > T).length) / D[0].words).toFixed(2))
+  for (const T of [0, 1, 1.5, 2, 2.5, 3, 4, 5, 6]) console.log('босго', T, 'барьсан', ((100 * P.filter((r) => best(r)[0] > T).length) / P.length).toFixed(1) + '%', 'зөв', ((100 * P.filter((r) => { const [z, k] = best(r); return z > T && k === r[0] - 1 }).length) / P.length).toFixed(1) + '%', 'худал/10к үг', ((1e4 * N.filter((r) => best(r)[0] > T).length) / D[0].words).toFixed(2))
   console.log('const SL_W = [' + [...W].map((v) => +v.toFixed(3)).join(', ') + ']')
   if (process.env.SHOW) console.log(N.map((r) => [...best(r), r]).filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, +process.env.SHOW).map(([z, k, r]) => `${r[1]}→${r[2][k]} ${z.toFixed(1)}`).join(', '))
 }
