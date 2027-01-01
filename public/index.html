@@ -479,6 +479,7 @@ async function runCheck() {
   const text = ta.value, id = ++reqId
   localStorage.setItem(TEXT_KEY, text)
   if (!text.trim()) { issues = []; render(); return }
+  if (text.length > 50000) return checkFailed(`Текст хэт урт байна (${text.length.toLocaleString('en')} тэмдэгт). 50,000 тэмдэгтээс ихгүйгээр хувааж шалгана уу.`)
   try {
     const [r, data] = await post('/api/v1/check', { text, ignore: userDict, latin: latinMode ? 'force' : 'auto', style: true })
     if (id !== reqId || text !== ta.value) return // хуучирсан хариу

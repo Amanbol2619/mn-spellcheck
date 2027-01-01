@@ -72,7 +72,9 @@ function readJson(req) {
     const chunks = []
     req.on('data', (c) => {
       size += c.length
-      if (size > MAX_BODY) { reject(Object.assign(new Error('too large'), { status: 413 })); req.destroy() } else chunks.push(c)
+      // Бага зэрэг хэтэрсэн биеийг уншиж хаяна: шууд тасалбал хөтөч 413 хариуг биш «холбогдсонгүй» гэж үзнэ
+      if (size > MAX_BODY * 20) req.destroy()
+      else if (size > MAX_BODY) { chunks.length = 0; reject(Object.assign(new Error('too large'), { status: 413 })) } else chunks.push(c)
     })
     req.on('end', () => {
       try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}) } catch { reject(Object.assign(new Error('bad json'), { status: 400 })) }
@@ -207,7 +209,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) await api(req, res, url)
     else serveStatic(req, res, url)
   } catch (e) {
-    if (!res.headersSent) send(res, e.status ?? 500, { error: e.status === 503 ? 'Сервер ачаалалтай байна. Түр хүлээгээд дахин оролдоно уу.' : e.status ? 'Буруу хүсэлт' : 'Серверийн алдаа' }, { 'Access-Control-Allow-Origin': '*' })
+    if (!res.headersSent) send(res, e.status ?? 500, { error: e.status === 413 ? 'Текст хэт урт (50,000 тэмдэгтээс ихгүй)' : e.status === 503 ? 'Сервер ачаалалтай байна. Түр хүлээгээд дахин оролдоно уу.' : e.status ? 'Буруу хүсэлт' : 'Серверийн алдаа' }, { 'Access-Control-Allow-Origin': '*' })
     if (!e.status) console.error(e)
   }
 })

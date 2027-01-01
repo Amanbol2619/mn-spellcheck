@@ -297,7 +297,9 @@ function gramAlt(w, p, n, pick, p2) {
 
   if (!PAIR_H) loadPairs()
   const c = gramAlt0(w, p, n, pick)
-  if (c || RARE_OK.test(w) || SL_OK.test(w) || /^(?:бий|руу|зорчоогүй|дур)$/.test(w) || /^(?:чухалд үз|хад(?:а|уул))/.test(w + ' ' + n)) return c // чухалд үзэх
+  if (c) return c
+  if (RARE_OK.test(w) || SL_OK.test(w)) return slip(w, p, n, pick, SL_H)
+  if (/^(?:бий|руу|зорчоогүй|дур)$/.test(w) || /^(?:чухалд үз|хад(?:а|уул))/.test(w + ' ' + n)) return c // чухалд үзэх
   let b = null, bs = 0
   for (const [x, z0] of pick ?? []) {
     if (z0 <= PK_T) continue
@@ -313,7 +315,7 @@ function gramAlt(w, p, n, pick, p2) {
 }
 // Дүрмээр боломжтой ч хүн бараг бичдэггүй хэлбэр (сайрхан, хийссэн, өнөдөөр) нэг үсгээр зөрөх түгээмэл үгийн алдаа юу?
 // Нэр дэвшигч бүрийг давтамж, язгуур, хөршөөр нь логистик регрессээр үнэлнэ (scripts/build-slip.mjs)
-const SL_F = 60, SL_T = 2, SL_KIND = ['near', 'far', 'dup', 'del', 'swap', 'v', 'ь', 'ж', 'ө', 'г', 'т', 'э', 'н', 'д', 'с', 'и', 'ы', 'й', 'ш', 'V']
+const SL_F = 60, SL_T = 1.5, SL_KIND = ['near', 'far', 'dup', 'del', 'swap', 'v', 'ь', 'ж', 'ө', 'г', 'т', 'э', 'н', 'д', 'с', 'и', 'ы', 'й', 'ш', 'V']
 const SL_W = [-2.324, -0.997, 2.487, 0.845, -0.041, 0.566, 0.215, 0.182, 0.252, -1.699, 0.02, 0.193, 0.302, 0.482, 0.372, 0.459, -0.208, 0.057, 0.03, -0.35, -1.54, 0.941, 0.332, -1.194, -0.016, 0.115, 0.046, -0.381, 0.017, 0.011, 0.049, -0.016, 0.405, -0.663, 1.394, 0.174, 0.189, -1.533, 0.041, -2.295, 0.287, 0.302, -0.564, -0.729, -1.797, -0.361, -0.696, -1.418, 0.361, 0.107, 0.011, 0.398, 0.272, 1.354, -1.892, -0.861]
 export const slipTrace = { f: null }
 const slipCache = new Map()
@@ -354,17 +356,27 @@ export function slipFeats(w, x, k, p, n, pick) {
     st ? 0 : 1, st >= Math.min(w.length, x.length) - 1 ? 1 : 0, lx.v.has(x) ? 1 : 0, z ?? 0, z === undefined ? 1 : 0, LOAN.has(w) ? 1 : 0, a[0], a[1], b[0], b[1], pre(3), pre(4), pre(5), pre(6), f && f <= 2 ? 1 : 0, voiceTwin(w, x) ? 1 : 0, x === caseSwap(w) ? 1 : 0, realInflection(w) ? 1 : 0, ...SL_KIND.map((q) => (q === k ? 1 : 0))]
 }
 // жинхэнэ ховор үгс: гэзэг, хүрз, сэлэх, илэх, самбар, гадар, эвлэх, халат, баавгай…
+// хөршөөсөө үл хамааран зөв байдаг ховор үгс
+const SL_NO = /^(?:адалт|мана(?:х|ж|сан|даг)|түмтн.*|хадуун|тулаант|ойц.*|тамтай|осгон|үдсэн|хэлтн.*|алдарч|салаар|зарсны|соч(?:ин|иж|их|ив|сон)|туш(?:иж|их|сан)|зэл|байцааг?|шишээ|амтад|хүнийх|хаз(?:ах|аж|ахад|сан)|барсын|борго.*|хүлэх.*|ороон|хүдэн|дага|амьсгалан|арчин|адгуу|олс|дун|ээмэг.*|хөсг.*|тун(?:д|г|даа)|бэр(?:ийн|ийг|тэй|ээс|д|ээ|үүд)|дэл(?:ийг|тэй|ээ|нь)?|хөв|майд|давна|зангилан|ингээг|нөл|ололц.*|болио|тоногч|гатла.*|үд(?:лэх|эх|эхэд|ээд)|нөөж|иог.*|ухаанч|залхан|засвал|лайм.*|амтаар|бүт|эрэгтээ|бүүр.*|ойролцуул.*|ор(?:ом|мын|мыг)|өвр(?:ийн|ийг)|өврийг|тамхин|зайлан|аал(?:ь|ийг|тай)|хатга.*|тарснаас|улн(?:аас|ын)|шинжиллээ|тааснаас|өгсс.*|цайх.*|адлах|тамла.*|гам|шарвал|логт|цэгц.*|амуу.*|явцаа|хүргэд|тооч.*|урван|шуугина|багачуул.*|сугал.*|урла|дээлийн|мэндэл|чий|яаш|боосон|тарваг.*|түүхэд|асахаас)$/
 const SL_OK = /^(?:гэзг|хүрз|ил(?:ж|эх|сэн)|сэл(?:ж|эх|сэн|дэг|э)|самбар|гад(?:ар|р)|ай[хсж]|отоод|умс|арва$|замт$|дагаа$|эвлэ|есөө$|халат|баавгай|босн|холбоо|алс|сөө[хжгс]|баз[нжах]|цорой|давна|аралт|ганг$|өрц|ингээг|ингэ|өрлөө|насаж|хивн|цараа|шатад$|хөнгөн|асг|чадамг|мээтэй|зэрэглэ|хуйл|урьд|шанд|урс|заал|лад|осго|нийг|сахар|сахр|хийсн|үдсэн|үдэж|алдарч|уулс|хэц|хяр|жив|хосы|хосу|тууль|туули|элд|дарла|эхлэлд|тайлаар|тараанг|гэсг|дэмбээ|цуваг|овон|гөлөр|зүсв|шилл|шилэх|хасг|сумт|мөрөг|эвээр|илээ|сараал|үлээ|ихс|мандл|христиан|цугийн|лус|жиш|суллаач|уушин|бодлогч|охинынх|тослогч|таримал|нарий|булг|тахь|тахи|хулан|шавах|чанах|уралц|үнсэ|орцн|мянгын|базс|тавим|оноот|муудс|нээхээ|эгүүл)/
 // тавигдан ↔ тавигдсан, засгийнх ↔ засгийн, консулыг ↔ консулын: хоёулаа зөв хэлбэр
 const slipForm = (w, x, k) => k === 'й' || x === caseSwap(w) || (/[ын]х$/.test(w) && w.slice(0, -1) === x) || (/[аэоөи]н$/.test(w) && x.startsWith(w.slice(0, -2)) && /(?:с[аэоө]н|х|ж|ч|в|н[аэоө])$/.test(x))
-function slip(w, p, n, pick) {
-  if (w.length < 3 || (FREQ.get(w) ?? 0) > SL_F || LOAN.has(w) || GRAM_SKIP.has(w) || SUB_OK.test(w) || SL_OK.test(w)) return null
+const SL_L = SL_T, SL_H = 5
+function loneSlip(w, p, n, pick) {
+  if ((FREQ.get(w) ?? 0) > SL_F) return null
+  if (!PAIR_H) loadPairs()
+  return slip(w, p, n, pick(), RARE_OK.test(w) || SL_OK.test(w) ? SL_H : SL_L)
+}
+function slip(w, p, n, pick, T = SL_T) {
+  if (w.length < 3 || (FREQ.get(w) ?? 0) > SL_F || LOAN.has(w) || SL_NO.test(w)) return null
+  if (T < SL_H && realInflection(w)) T += 0.7 // нүүхэд, хөвөнгийн: танигдсан язгуурын хэлбэр
+  if (GRAM_SKIP.has(w) || SUB_OK.test(w)) T = Math.max(T, SL_H)
   if (!GRAM) loadGram()
   if (!SL_PRE) loadSlip()
   const c = slipCands(w)
   if (!c.size) return null
   if (slipTrace.f) slipTrace.f(w, [...c].map(([x, k]) => [x, slipFeats(w, x, k, p, n, pick)]))
-  let b = null, bs = SL_T
+  let b = null, bs = T
   if (SL_W.length) for (const [x, k] of c) { const q = slipFeats(w, x, k, p, n, pick); let z = 0; for (let i = 0; i < q.length; i++) z += q[i] * SL_W[i]; if (z > bs && !slipForm(w, x, k)) { bs = z; b = x } }
   return b
 }
@@ -2739,6 +2751,9 @@ export function check(text, ignore = [], opts = {}) {
           const fx = (/[рл]$/.test(latPrev) && !/л$/.test(latPrev) ? 'л' : 'р') + (h === 'back' ? 'уу' : 'үү')
           if (FREQ.has(fx)) ws = [fx, ...ws.filter((x) => x !== fx)]
         }
+        // surug honi → сүрэг хонь; duu n, duu mini → дүү нь, дүү минь: дуу, сөрөг гэсэн түгээмэл утгаас хөршөөр нь ялгана
+        const nl = (nx ?? '').toLowerCase(), am = ws[0] === 'сөрөг' && /^(?:honi?|khoni?|aduu|ykher|uher|yamaa|mal|temee|chono)/.test(nl) ? 'сүрэг' : ws[0] === 'дуу' && /^(?:mini|mine|chini|min|chin|ah|egch|okhin|ohin|huu)$/.test(nl) ? 'дүү' : ''
+        if (am) pinned.add(start), ws = [am, ...ws.filter((x) => x !== am)]
         latPrev = ws[0].toLowerCase()
         if (r.typo) latTy.set(start, r.typo)
         const cap = (w) => (word.length > 1 && word === word.toUpperCase() ? w.toUpperCase() : word[0] !== word[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w)
@@ -2857,7 +2872,9 @@ export function check(text, ignore = [], opts = {}) {
         const gp = a ? gapMark(text.slice(a.index + a[0].length, start), '<s>', nb(k - 1) ?? num(a)) : '<s>'
         const gn = b ? gapMark(text.slice(end, b.index), '</s>', nb(k + 1) ?? num(b)) : /^\s*[.!?\n]/.test(text.slice(end)) ? '</s>' : '?'
         const c = gp && gn && !pairOk(lower, a?.[0].toLowerCase() ?? '', b?.[0].toLowerCase() ?? '') && gramAlt(lower, gp, gn, pickScores(lower, text, start, end), k > 1 && /^\s+$/.test(text.slice(toks[k - 2].index + toks[k - 2][0].length, a.index)) ? toks[k - 2][0].toLowerCase() : null)
-        if (c && !caseTwin(lower, c)) issues.push({ start, end, word, type: 'suspect', message: `Энд “${c}” гэх үү?`, suggestions: [c] })
+        // Хажууд нь нэр, тоо, хаалт байвал (Улаанбаатар хотны, «…» эгж) нөгөө талаар нь, эсвэл зөвхөн үгээр нь шийднэ
+        const c2 = c || (gp && gn) ? c : loneSlip(lower, gp || '?', gn || '?', () => pickScores(lower, text, start, end))
+        if (c2 && !caseTwin(lower, c2)) issues.push({ start, end, word, type: 'suspect', message: `Энд “${c2}” гэх үү?`, suggestions: [c2] })
       }
       continue
     }
@@ -3033,6 +3050,7 @@ export function check(text, ignore = [], opts = {}) {
         const n = k + 1 < toks.length && !gap0(t, toks[k + 1]) ? form(toks[k + 1]) : '</s>'
         // асуух сул үгийг эгшиг зохицлоор аль хэдийн сонгосон
         if (QPART.has(cands[0].toLowerCase())) return
+        if (pinned.has(li.start)) return // хонь, адуугаар нь шийдсэн
         const sc = cands.map((c) => latCtxScore(c.toLowerCase(), p, n))
         let b = 0
         if (sc[0]) for (let j = 1; j < sc.length; j++) if (sc[j] && sc[j].e >= 2 && sc[j].s >= sc[0].s + Math.log(3) && sc[j].s > sc[b].s) b = j
