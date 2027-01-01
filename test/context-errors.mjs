@@ -37,7 +37,7 @@ for (const [name, [min, f]] of Object.entries(KINDS)) {
   if (p < min) process.exitCode = 1
 }
 // эх бичвэрт нь үнэхээр алдаатай бичсэн үгс: зөв дохио
-const REAL = new Set(['байнам→байна', 'хангалтай→хангалттай', 'хардагдаж→харагдаж'])
+const REAL = new Set(['байнам→байна', 'хангалтай→хангалттай', 'хардагдаж→харагдаж', 'шардагдана→шаардагдана'])
 for (const [name, l, max] of [['Википедиагийн зөв өгүүлбэр', wiki, 12], ['чатын зөв өгүүлбэр', chat, 0]]) {
   const o = l.flatMap((s) => check(s).filter((i) => i.type === 'suspect' && i.message.startsWith('Энд')).map((i) => i.word + '→' + i.suggestions[0])).filter((x) => !REAL.has(x))
   console.log(`${o.length <= max ? '✓' : '✗'} ${name}: ${l.length}, дохио ${o.length} ${o.join(' ')}`)
