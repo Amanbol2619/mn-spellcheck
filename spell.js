@@ -449,7 +449,7 @@ export function slipFeats(w, x, k, p, n, pick) {
 }
 // жинхэнэ ховор үгс: гэзэг, хүрз, сэлэх, илэх, самбар, гадар, эвлэх, халат, баавгай…
 // хөршөөсөө үл хамааран зөв байдаг ховор үгс
-const SL_NO = /^(?:адалт|мана(?:х|ж|сан|даг)|түмтн.*|хадуун|тулаант|ойц.*|тамтай|осгон|үдсэн|хэлтн.*|алдарч|салаар|зарсны|соч(?:ин|иж|их|ив|сон)|туш(?:иж|их|сан)|зэл|байцааг?|шишээ|амтад|хүнийх|хаз(?:ах|аж|ахад|сан)|барсын|борго.*|хүлэх.*|ороон|хүдэн|дага|амьсгалан|арчин|адгуу|олс|дун|ээмэг.*|хөсг.*|тун(?:д|г|даа)|бэр(?:ийн|ийг|тэй|ээс|д|ээ|үүд)|дэл(?:ийг|тэй|ээ|нь)?|хөв|майд|давна|зангилан|ингээг|нөл|ололц.*|болио|тоногч|гатла.*|үд(?:лэх|эх|эхэд|ээд)|нөөж|иог.*|ухаанч|залхан|засвал|лайм.*|амтаар|бүт|эрэгтээ|бүүр.*|ойролцуул.*|ор(?:ом|мын|мыг)|өвр(?:ийн|ийг)|өврийг|тамхин|зайлан|аал(?:ь|ийг|тай)|хатга.*|тарснаас|улн(?:аас|ын)|шинжиллээ|тааснаас|өгсс.*|цайх.*|адлах|тамла.*|гам|шарвал|логт|цэгц.*|амуу.*|явцаа|хүргэд|тооч.*|урван|шуугина|багачуул.*|сугал.*|урла|дээлийн|мэндэл|чий|яаш|боосон|тарваг.*|түүхэд|асахаас)$/
+const SL_NO = /^(?:мордох|тос|судалтай|гажд[а-яөү]*|төөр(?:сөн|үүлсэн|өх)|зорчоогүй|үхүүл[а-яөү]*|нөөх|тэвд|түрх|гардах|найрлуул[а-яөү]*|хүндэр|эшлэлд|адалт|мана(?:х|ж|сан|даг)|түмтн.*|хадуун|тулаант|ойц.*|тамтай|осгон|үдсэн|хэлтн.*|алдарч|салаар|зарсны|соч(?:ин|иж|их|ив|сон)|туш(?:иж|их|сан)|зэл|байцааг?|шишээ|амтад|хүнийх|хаз(?:ах|аж|ахад|сан)|барсын|борго.*|хүлэх.*|ороон|хүдэн|дага|амьсгалан|арчин|адгуу|олс|дун|ээмэг.*|хөсг.*|тун(?:д|г|даа)|бэр(?:ийн|ийг|тэй|ээс|д|ээ|үүд)|дэл(?:ийг|тэй|ээ|нь)?|хөв|майд|давна|зангилан|ингээг|нөл|ололц.*|болио|тоногч|гатла.*|үд(?:лэх|эх|эхэд|ээд)|нөөж|иог.*|ухаанч|залхан|засвал|лайм.*|амтаар|бүт|эрэгтээ|бүүр.*|ойролцуул.*|ор(?:ом|мын|мыг)|өвр(?:ийн|ийг)|өврийг|тамхин|зайлан|аал(?:ь|ийг|тай)|хатга.*|тарснаас|улн(?:аас|ын)|шинжиллээ|тааснаас|өгсс.*|цайх.*|адлах|тамла.*|гам|шарвал|логт|цэгц.*|амуу.*|явцаа|хүргэд|тооч.*|урван|шуугина|багачуул.*|сугал.*|урла|дээлийн|мэндэл|чий|яаш|боосон|тарваг.*|түүхэд|асахаас)$/
 const SL_OK = /^(?:гэзг|хүрз|ил(?:ж|эх|сэн)|сэл(?:ж|эх|сэн|дэг|э)|самбар|гад(?:ар|р)|ай[хсж]|отоод|умс|арва$|замт$|дагаа$|эвлэ|есөө$|халат|баавгай|босн|холбоо|алс|сөө[хжгс]|баз[нжах]|цорой|давна|аралт|ганг$|өрц|ингээг|ингэ|өрлөө|насаж|хивн|цараа|шатад$|хөнгөн|асг|чадамг|мээтэй|зэрэглэ|хуйл|урьд|шанд|урс|заал|лад|осго|нийг|сахар|сахр|хийсн|үдсэн|үдэж|алдарч|уулс|хэц|хяр|жив|хосы|хосу|тууль|туули|элд|дарла|эхлэлд|тайлаар|тараанг|гэсг|дэмбээ|цуваг|овон|гөлөр|зүсв|шилл|шилэх|хасг|сумт|мөрөг|эвээр|илээ|сараал|үлээ|ихс|мандл|христиан|цугийн|лус|жиш|суллаач|уушин|бодлогч|охинынх|тослогч|таримал|нарий|булг|тахь|тахи|хулан|шавах|чанах|уралц|үнсэ|орцн|мянгын|базс|тавим|оноот|муудс|нээхээ|эгүүл)/
 // тавигдан ↔ тавигдсан, засгийнх ↔ засгийн, консулыг ↔ консулын: хоёулаа зөв хэлбэр
 const slipForm = (w, x, k) => k === 'й' || x === caseSwap(w) || (/[ын]х$/.test(w) && w.slice(0, -1) === x) || (/[аэоөи]н$/.test(w) && x.startsWith(w.slice(0, -2)) && /(?:с[аэоө]н|х|ж|ч|в|н[аэоө])$/.test(x))
@@ -459,7 +459,7 @@ function loneSlip(w, p, n, pick) {
   return slip(w, p, n, pick(), RARE_OK.test(w) || SL_OK.test(w) ? SL_H : SL_L)
 }
 // өгүүлбэр бүрд таарч болох богино, зөв үгс
-const CM_OK = /^(?:ид(?:сэн|эж|эх)|боо(?:ж|х|сон)|ай(?:х|сан|ж|даг|н|на)|ахин|ядах|дар(?:ах|ж|сан)|автах|хүүр.*|лүн|зайнд|тусл(?:ав|ах)|лам(?:ыг|ын|д)|нээгдэх|бүртгэгдэн|зээл(?:сэн|ж|эх)|ханы)$/
+const CM_OK = /^(?:мордох|тос|судалтай|гажд[а-яөү]*|төөр(?:сөн|үүлсэн|өх)|зорчоогүй|үхүүл[а-яөү]*|нөөх|тэвд|түрх|гардах|найрлуул[а-яөү]*|хүндэр|эшлэлд|ид(?:сэн|эж|эх)|боо(?:ж|х|сон)|ай(?:х|сан|ж|даг|н|на)|ахин|ядах|дар(?:ах|ж|сан)|автах|хүүр.*|лүн|зайнд|тусл(?:ав|ах)|лам(?:ыг|ын|д)|нээгдэх|бүртгэгдэн|зээл(?:сэн|ж|эх)|ханы)$/
 function commonSlip(w, p, n, pick) {
   if (w.length < 2 || CM_OK.test(w) || LOAN.has(w)) return null
   if (NET === undefined) loadNet()
@@ -2068,7 +2068,7 @@ function latTypo(word, rare) {
   return o
 }
 // Object.create(null): 'constructor' зэрэг англи үг прототипийн шинжтэй давхцахгүй
-const LAT_PART = Object.assign(Object.create(null), { tuslaj: 'тусалж', tuslaach: 'туслаач', bgaan: 'байгаан', bayrllaa: 'баярлалаа', bayarllaa: 'баярлалаа', bairllaa: 'баярлалаа', bayrlaa: 'баярлалаа', ochnoo: 'очноо', teguul: 'тэгвэл', uuyaa: 'ууя', uuya: 'ууя', email: 'имэйл', emaileer: 'имэйлээр', mdhgui: 'мэдэхгүй', mdhgvi: 'мэдэхгүй', surlag: 'сурлага', boh: 'бүх', l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', uyd: 'үед', uyed: 'үед', uulzii: 'уулзъя', uultai: 'үүлтэй', unthaa: 'унтаж', aval: 'авал', moter: 'мотор', moteer: 'мотор', bvl: 'бол', bval: 'бол', bwl: 'бол', anglihel: 'англи хэл', oroshel: 'орос хэл', mongolhel: 'монгол хэл', hyatadhel: 'хятад хэл', yaponhel: 'япон хэл', solongoshel: 'солонгос хэл', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд',
+const LAT_PART = Object.assign(Object.create(null), { msj: 'мсж', bgan: 'байгаан', bgch: 'байгаач', uulziy: 'уулзъя', uulziya: 'уулзъя', huitrah: 'хүйтрэх', yvuulchdaa: 'явуулчихдаа', yvuulchih: 'явуулчих', tuslaj: 'тусалж', tuslaach: 'туслаач', bgaan: 'байгаан', bayrllaa: 'баярлалаа', bayarllaa: 'баярлалаа', bairllaa: 'баярлалаа', bayrlaa: 'баярлалаа', ochnoo: 'очноо', teguul: 'тэгвэл', uuyaa: 'ууя', uuya: 'ууя', email: 'имэйл', emaileer: 'имэйлээр', mdhgui: 'мэдэхгүй', mdhgvi: 'мэдэхгүй', surlag: 'сурлага', boh: 'бүх', l: 'л', n: 'нь', ch: 'ч', bn: 'байна', bna: 'байна', bnuu: 'байна уу', bnu: 'байна уу', bga: 'байгаа', ymu: 'юм уу', mini: 'минь', bainuu: 'байна уу', bainu: 'байна уу', zaa: 'за', chini: 'чинь', iin: 'ийн', iig: 'ийг', ym: 'юм', ni: 'нь', yuch: 'юу ч', uyd: 'үед', uyed: 'үед', uulzii: 'уулзъя', uultai: 'үүлтэй', unthaa: 'унтаж', aval: 'авал', moter: 'мотор', moteer: 'мотор', bvl: 'бол', bval: 'бол', bwl: 'бол', anglihel: 'англи хэл', oroshel: 'орос хэл', mongolhel: 'монгол хэл', hyatadhel: 'хятад хэл', yaponhel: 'япон хэл', solongoshel: 'солонгос хэл', eniig: 'үүнийг', unig: 'үүнийг', gd: 'гээд',
   shn: 'сайхан', c: 'ч', bje: 'байжээ', bjee: 'байжээ', ayguu: 'аягүй', ayq: 'аягүй', goi: 'гоё', bee: 'бэ', bhin: 'байхын', chdhgvi: 'чадахгүй', chadq: 'чадахгүй', medq: 'мэдэхгүй', bolq: 'болохгүй', bitii: 'битгий', bwal: 'байвал', bval: 'байвал', saiyan: 'сайхан', ymuu: 'юм уу', thdee: 'тэгэхдээ', snsj: 'сонсож', sht: 'шүү дээ', bhgh: 'байхгүй', bhgu: 'байхгүй', bnshdee: 'байна шүү дээ', wow: 'вов', ntrs: 'нтр',
   goe: 'гоё', goyo: 'гоё', goye: 'гоё', goj: 'гоё', shu: 'шүү', shv: 'шүү', shvv: 'шүү', tm: 'тийм', tiin: 'тийн', estei: 'ёстой', estoi: 'ёстой', ystei: 'ёстой', stoi: 'ёстой', bumaar: 'баймаар', bmaar: 'баймаар', bnaa: 'байна аа', bnaaa: 'байна аа', bain: 'байна',
   bhda: 'байхдаа', bhdaa: 'байхдаа', jhn: 'жаахан', ntr: 'нтр', ksh: 'кш', bgd: 'байгаад', ng: 'нэг', brg: 'бараг', shg: 'шиг', mgl: 'монгол', msh: 'маш', mna: 'манай', um: 'юм', tehdee: 'тэгэхдээ', tegehdee: 'тэгэхдээ', bayrlala: 'баярлалаа', bairlala: 'баярлалаа', bayrlalaa: 'баярлалаа', bairlalaa: 'баярлалаа', byrlala: 'баярлалаа', byrlalaa: 'баярлалаа',
@@ -2461,7 +2461,27 @@ function styleIssues(text, toks, inUrl) {
 }
 
 // opts.style: true бол зай, цэг таслал, том үсгийн алдааг ч (type: 'style') буцаана
+// Хуучин гар, фонтоор бичсэн ө/ү: Тєрийн, хїн, ѳдөр, хvн, Yлсын → өөрөөр кодлогдсон адилхан үсгийг сольж шалгана (урт нь өөрчлөгдөхгүй)
+const LOOK = { є: 'ө', Є: 'Ө', ѳ: 'ө', Ѳ: 'Ө', ɵ: 'ө', Ɵ: 'Ө', ї: 'ү', Ї: 'Ү', ѵ: 'ү', Ѵ: 'Ү', γ: 'ү', ұ: 'ү', Ұ: 'Ү', v: 'ү', V: 'Ү', Y: 'Ү' }
+const LOOK_RE = /[А-Яа-яЁёӨөҮүєЄѳѲɵƟїЇѵѴγұҰvVY]*[єЄѳѲɵƟїЇѵѴγұҰvVY][А-Яа-яЁёӨөҮүєЄѳѲɵƟїЇѵѴγұҰvVY]*/g
+function fixLook(text) {
+  if (!/[єЄѳѲɵƟїЇѵѴγұҰvVY]/.test(text) || !/[а-яё]/i.test(text) || /[іґқңғәһўђћљњџ]/i.test(text)) return text // украин, казах, беларусь, серб текст
+  return text.replace(LOOK_RE, (w, i) => {
+    if (!/[А-Яа-яЁёӨөҮү]/.test(w) || /[A-Za-zÖöÜü0-9]/.test((text[i - 1] ?? '') + (text[i + w.length] ?? ''))) return w
+    if (/[vVY]/.test(w) && !/[а-яё]/.test(w) && w.length < 4) return w
+    return w.replace(/[^А-Яа-яЁёӨөҮү]/g, (c) => LOOK[c] ?? c)
+  })
+}
 export function check(text, ignore = [], opts = {}) {
+  const look = fixLook(text)
+  if (look !== text) {
+    const r = check(look, ignore, opts).map((i) => ({ ...i, word: text.slice(i.start, i.end) })), ig = new Set(ignore.map((w) => w.toLowerCase()))
+    for (const m of text.matchAll(LOOK_RE)) {
+      const start = m.index, end = start + m[0].length, to = look.slice(start, end)
+      if (to !== m[0] && !ig.has(m[0].toLowerCase()) && !r.some((i) => i.start < end && i.end > start)) r.push({ start, end, word: m[0], type: 'spelling', message: 'Ө, ү-тэй адилхан харагддаг өөр үсэг орсон', suggestions: [to] })
+    }
+    return r.sort((a, b) => a.start - b.start)
+  }
   if (/[иеИЕоОuU][\u0306\u0308]/.test(text)) { // macOS-оос хуулсан и + ̆ → й: нэгтгэж шалгаад байрлалыг буцаана
     const at = []
     let t = ''
@@ -2967,11 +2987,17 @@ export function check(text, ignore = [], opts = {}) {
     if (parts.length > 1 && parts[0].length <= 3) continue
 
     const atStart = AFTER_SENT_END.test(text.slice(Math.max(0, start - 4), start))
+    // М онгол, Б аатар: эхний том үсэг зайгаар салсан
+    if (k > 0 && word === lower && lower.length >= 3 && parts.length === 1 && /^[А-ЯӨҮЁ]$/.test(toks[k - 1][0]) && text.slice(toks[k - 1].index + 1, start) === ' ') {
+      const j = toks[k - 1][0] + lower, f = FREQ.get(j.toLowerCase()) ?? 0
+      if (f >= 100 && f >= 20 * (FREQ.get(lower) ?? 0) && (spell(j) || spell(j.toLowerCase()))) { issues.push({ start: toks[k - 1].index, end, word: text.slice(toks[k - 1].index, end), type: 'spelling', message: 'Үгийн дунд илүү зай орсон байж магадгүй', suggestions: [j] }); continue }
+    }
     if (spell(word)) {
       if (OWN && KNOWN.has(word)) continue // текстэд тогтсон үг: гадны
       // Толь зөвшөөрдөг ч бодит хэрэглээнд гардаггүй, маш түгээмэл үгтэй ойрхон үг: агарын→агаарын
       const alt = !SURE.has(lower) && parts.length === 1 && (word[0] === lower[0] || (atStart && word.slice(1) === lower.slice(1))) && !impEnd(lower, text.slice(end)) && suspicious(lower)
-      if (alt && !(realInflection(lower) && !HUMAN_SLIP(lower, alt))) { issues.push({ start, end, word, type: 'suspect', message: `“${matchCase(word, alt)}” гэж бичих үү?`, suggestions: [matchCase(word, alt)] }); continue }
+      const quoted = word !== lower && /["«“„]$/.test(text.slice(0, start)) && /^["»”“]\s+(?:гэдэг|гэх|нэртэй|нэрт|хэмээх)/.test(text.slice(end, end + 12)) // "Ходон" гэдэг газар
+      if (alt && !quoted && !(realInflection(lower) && !HUMAN_SLIP(lower, alt))) { issues.push({ start, end, word, type: 'suspect', message: `“${matchCase(word, alt)}” гэж бичих үү?`, suggestions: [matchCase(word, alt)] }); continue }
       // орос гарын горимд: хун→хүн, бух→бүх, шуу→шүү (хувилбар нь хамаагүй түгээмэл бол)
       if (ruMode && parts.length === 1 && /[оу]/.test(lower)) {
         const own = FREQ.get(lower) ?? 0
@@ -2999,7 +3025,12 @@ export function check(text, ignore = [], opts = {}) {
         const c = gp && gn && !pairOk(lower, a?.[0].toLowerCase() ?? '', b?.[0].toLowerCase() ?? '') && gramAlt(lower, gp, gn, pickScores(lower, text, start, end), k > 1 && /^\s+$/.test(text.slice(toks[k - 2].index + toks[k - 2][0].length, a.index)) ? toks[k - 2][0].toLowerCase() : null)
         // Хажууд нь нэр, тоо, хаалт байвал (Улаанбаатар хотны, «…» эгж) нөгөө талаар нь, эсвэл зөвхөн үгээр нь шийднэ
         const c2 = c || (gp && gn) ? c : loneSlip(lower, gp || '?', gn || '?', () => pickScores(lower, text, start, end))
-        if (c2 && !caseTwin(lower, c2)) issues.push({ start, end, word, type: 'suspect', message: `Энд “${c2}” гэх үү?`, suggestions: [c2] })
+        if (c2 && !caseTwin(lower, c2) && !(c2.startsWith(lower) && /^\s*(?:\.{2,}|…)/.test(text.slice(end, end + 6)))) { // "төмөр за ...": таслагдсан гарчиг
+          // ажиллаа. → ажиллалаа: -л- үндэстэй үйл үгийн өнгөрсөн цаг
+          const pa = /[аэоө]{2}$/.test(lower) && c2 === lower.slice(0, -1) + 'н' + lower.at(-1) ? lower.slice(0, -1) + 'л' + lower.slice(-2) : null
+          const sg = pa && spell(pa) ? [pa, c2] : [c2]
+          issues.push({ start, end, word, type: 'suspect', message: `Энд “${sg[0]}” гэх үү?`, suggestions: sg })
+        }
       }
       continue
     }
@@ -3272,7 +3303,7 @@ export { suggest, spell, wdist }
 // Монгол бичиг ↔ кирилл. Буцаах чиглэлд үгийн давтамжаар зөв хэлбэрийг сонгоно (газрын/газарын)
 import { toMongolScript as _toMS, fromMongolScript as _fromMS, _hyphNames, LOANS, LOAN_NAMES, _internal as _ms } from './mongol-bichig.js'
 // Өгүүлбэрийн эхэнд ч нэрийг (Дональд, Мадуро) нэрээр нь буулгана
-export function toMongolScript(text, opts = {}) { return _toMS(text, { isName: (w) => loadCaps().has(w) && !spell(w), ...opts }) }
+export function toMongolScript(text, opts = {}) { return _toMS(fixLook(String(text)), { isName: (w) => loadCaps().has(w) && !spell(w), ...opts }) }
 // Хүн, газрын нэрийг толь (Hunspell) дээр том үсгээр байвал том үсгээр бичнэ: улаанбаатар → Улаанбаатар
 const CASE_END = /^(.{4,}?)(ын|ийн|ы|ий|ыг|ийг|т|д|ад|эд|од|өд|аас|ээс|оос|өөс|аар|ээр|оор|өөр|тай|тэй|той)$/
 const capName = (w) => {
