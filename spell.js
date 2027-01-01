@@ -161,6 +161,43 @@ function pairScore(x, p, n) {
 export const confusable = (w) => [...gramAlts(w).keys()]
 const VSWAP = { э: 'и', и: 'э', у: 'о', о: 'у', ү: 'ө', ө: 'ү' } // эрсэн → ирсэн, унд → онд, түр → төр
 const gramAltCache = new Map()
+// FREQ-д байж болох мөр мөн эсэхийг мөр үүсгэхгүйгээр шалгах шүүлтүүр (Bloom): олон мянган хувилбарын ихэнхийг шууд хаяна
+const HB = 16777619, HPOW = new Int32Array(64)
+HPOW[0] = 1
+for (let i = 1; i < 64; i++) HPOW[i] = Math.imul(HPOW[i - 1], HB)
+let BLOOM = null
+const bloomAt = (h) => { h = Math.imul(h ^ (h >>> 15), 2246822507); return (h ^ (h >>> 13)) >>> 10 } // 22 бит
+function strHash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (Math.imul(h, HB) + s.charCodeAt(i)) | 0; return h }
+function loadBloom() {
+  BLOOM = new Uint8Array(1 << 19)
+  for (const w of FREQ.keys()) { const k = bloomAt(strHash(w)); BLOOM[k >> 3] |= 1 << (k & 7) }
+}
+// w-гийн i байрлалд m үсэг хасаад c-г (0 бол юу ч биш) оруулсан мөр FREQ-д байж болох уу. P: угтварын hash
+function prefHash(w) { const P = new Int32Array(w.length + 1); for (let i = 0; i < w.length; i++) P[i + 1] = (Math.imul(P[i], HB) + w.charCodeAt(i)) | 0; return P }
+function mayHave(P, n, i, m, c) {
+  if (n > 60) return true
+  let h = P[i]
+  if (c) h = (Math.imul(h, HB) + c) | 0
+  const r = n - i - m
+  h = (Math.imul(h, HPOW[r]) + P[n] - Math.imul(P[i + m], HPOW[r])) | 0
+  const k = bloomAt(h)
+  return (BLOOM[k >> 3] >> (k & 7)) & 1
+}
+// cheapEdits-ийн адил дараалал, зөвхөн FREQ-д байгаа үгс
+function cheapKnown(w, add) {
+  if (!BLOOM) loadBloom()
+  const P = prefHash(w), n = w.length
+  const go = (i, m, c) => { if (mayHave(P, n, i, m, c ? c.charCodeAt(0) : 0)) { const x = w.slice(0, i) + (c || '') + w.slice(i + m); if (x !== w && FREQ.has(x)) add(x) } }
+  for (let i = 0; i <= n; i++) {
+    if (i < n) {
+      const c = w[i]
+      if (VOWELS.has(c) || c === 'ь' || c === 'й' || c === w[i - 1] || c === w[i + 1]) go(i, 1, '')
+      for (const d of CONF[c] ?? []) go(i, 1, d)
+      go(i, 0, c)
+    }
+    for (const c of CHEAP_INS) go(i, 0, c)
+  }
+}
 function gramAlts(w) {
   let o = gramAltCache.get(w)
   if (o) return o
@@ -178,12 +215,15 @@ function gramAlts(w) {
   if (/[оу]/.test(w)) for (const x of [w.replace(/о/g, 'ө').replace(/у/g, 'ү'), w.replace(/у/g, 'ү'), w.replace(/о/g, 'ө')]) add(x, 'ө')
   if (w.length >= 3) for (const x of consonantSwaps(w)) add(x, /[дт]$/.test(w) && x.slice(0, -1) === w.slice(0, -1) ? 'т' : 'г') // -д/-т төгсгөл хоёулаа зөв нөхцөл
   if (w.length >= 3) for (let i = 0; i < w.length; i++) if (VSWAP[w[i]] && w[i + 1] !== w[i] && w[i - 1] !== w[i]) for (const c of VSWAP[w[i]]) add(w.slice(0, i) + c + w.slice(i + 1), 'э')
+  if (!BLOOM) loadBloom()
+  const P = prefHash(w), n = w.length
   if (w.length >= 2) for (let i = 0; i <= w.length; i++) for (const c of 'бвгджзлмнрстхцчшй') {
+    if (!mayHave(P, n, i, 0, c.charCodeAt(0))) continue
     const x = w.slice(0, i) + c + w.slice(i)
     add(x, c === 'с' && /[^с]с[аэоө]н$/.test(x) && /[аэоө]н$/.test(w) ? 'с' : i && w.length > 2 ? 'д' : 'н') // ас → нас, од → онд; с: аван, байгуулагдан зөв нөхцөл
   }
   if (w.length >= 3) {
-    for (let i = 1; i <= w.length; i++) for (const c of 'аэиоөуүый') if (c !== w[i] && c !== w[i - 1]) add(w.slice(0, i) + c + w.slice(i), i === w.length ? 'ы' : 'и') // байн → байна, оны → он; үнийг → үүнийг
+    for (let i = 1; i <= w.length; i++) for (const c of 'аэиоөуүый') if (c !== w[i] && c !== w[i - 1] && mayHave(P, n, i, 0, c.charCodeAt(0))) add(w.slice(0, i) + c + w.slice(i), i === w.length ? 'ы' : 'и') // байн → байна, оны → он; үнийг → үүнийг
     if (/[ыи]й?[гн]$/.test(w)) add(w.slice(0, -1) + (w.endsWith('г') ? 'н' : 'г'), 'й') // аймгийг ↔ аймгийн
     for (let i = 0; i < w.length; i++) if (w[i] === 'с' || w[i] === 'ш') add(w.slice(0, i) + (w[i] === 'с' ? 'ш' : 'с') + w.slice(i + 1), 'ш')
   }
@@ -240,15 +280,32 @@ export function pickFeats(T, i) {
 }
 // Нэг үсэг солигдож өөр зөв үг болсон байж болох түгээмэл үгс (тоол → хоол, зайн → сайн): хөрш товч бол 3, бусад нь 30 дахин түгээмэл
 const subCache = new Map()
+// Түгээмэл (≥100) үгсийн индекс: нэг байрлалын үсэг нь ялгаатай үгсийг 33 үсгээр туршихгүйгээр шууд олно
+let WILD = null
+function wildcard(w, i) {
+  if (!WILD) {
+    WILD = new Map()
+    const AB = 'абвгдеёжзийклмнопөрстуүфхцчшыьэюя', L = [...FREQ].filter(([x, v]) => v >= 100 && x.length >= 3 && x.length <= 12).map((e) => e[0])
+    for (const x of L) for (let j = 0; j < x.length; j++) if (AB.includes(x[j])) { const k = wildKey(x, j), o = WILD.get(k); if (o === undefined) WILD.set(k, x); else if (typeof o === 'string') WILD.set(k, [o, x]); else o.push(x) }
+    for (const [k, o] of WILD) if (typeof o !== 'string') o.sort((a, b) => { let j = 0; while (a[j] === b[j]) j++; return AB.indexOf(a[j]) - AB.indexOf(b[j]) })
+  }
+  const o = WILD.get(wildKey(w, i))
+  return o === undefined ? [] : typeof o === 'string' ? [o] : o
+}
+// мөр залгахгүй тоон түлхүүр; давхцвал subAlts-д дахин шалгана
+function wildKey(w, i) {
+  let h = 17 + w.length * 31 + i
+  for (let j = 0; j < w.length; j++) h = Math.imul(h ^ (j === i ? 1 : w.charCodeAt(j)), 16777619)
+  return h
+}
 export function subAlts(w) {
   let o = subCache.get(w)
   if (o) return o
   o = []
   const f = FREQ.get(w) ?? 0, g = gramAlts(w)
-  if (w.length >= 3 && w.length <= 12) for (let i = 0; i < w.length; i++) for (const c of 'абвгдеёжзийклмнопөрстуүфхцчшыьэюя') {
-    if (c === w[i]) continue
-    const x = w.slice(0, i) + c + w.slice(i + 1), v = FREQ.get(x) ?? 0
-    if (v >= 100 && v >= f * (KEY_NEAR.has(w[i] + c) ? 3 : 30) && !g.has(x) && spell(x)) o.push(x)
+  if (w.length >= 3 && w.length <= 12) for (let i = 0; i < w.length; i++) for (const x of wildcard(w, i)) {
+    const v = FREQ.get(x)
+    if (x !== w && x.length === w.length && x.slice(0, i) === w.slice(0, i) && x.slice(i + 1) === w.slice(i + 1) && v >= f * (KEY_NEAR.has(w[i] + x[i]) ? 3 : 30) && !g.has(x) && spell(x)) o.push(x)
   }
   if (subCache.size > 20000) subCache.clear()
   subCache.set(w, o)
@@ -336,7 +393,7 @@ const SL_F = 60, SL_T = 1.5, SL_KIND = ['near', 'far', 'dup', 'del', 'swap', 'v'
 const SL_W = [-2.324, -0.997, 2.487, 0.845, -0.041, 0.566, 0.215, 0.182, 0.252, -1.699, 0.02, 0.193, 0.302, 0.482, 0.372, 0.459, -0.208, 0.057, 0.03, -0.35, -1.54, 0.941, 0.332, -1.194, -0.016, 0.115, 0.046, -0.381, 0.017, 0.011, 0.049, -0.016, 0.405, -0.663, 1.394, 0.174, 0.189, -1.533, 0.041, -2.295, 0.287, 0.302, -0.564, -0.729, -1.797, -0.361, -0.696, -1.418, 0.361, 0.107, 0.011, 0.398, 0.272, 1.354, -1.892, -0.861]
 export const slipTrace = { f: null, g: null, r: null }
 // Түгээмэл үг өөр түгээмэл үг болсон уу (бага → баг, олон → олно): ижил онцлог, өөр жин
-const CM_R = 0.2, CM_T = 2.3
+const CM_R = 0.1, CM_T = 2.3
 // data/slipnet.json.br: нэг далд давхаргатай жижиг сүлжээ (scripts/build-slip.mjs COMMON=1 → scripts/fit-net.mjs)
 let NET
 function loadNet() {
@@ -364,6 +421,8 @@ function slipCands(w) {
     add(w.slice(0, i) + w.slice(i + 1), w[i] === w[i - 1] || w[i] === w[i + 1] ? 'dup' : 'del')
     if (i) add(w.slice(0, i - 1) + w[i] + w[i - 1] + w.slice(i + 1), 'swap')
   }
+  for (const c of 'аэоөуүияеё') add(c + w, 'и') // асуудал → суудал, удаа → даа: эхний эгшиг унасан
+  for (let i = 0; i <= w.length; i++) for (const c of 'кпфяеё') add(w.slice(0, i) + c + w.slice(i), 'д')
   if (slipCache.size > 20000) slipCache.clear()
   slipCache.set(w, o)
   return o
@@ -400,7 +459,7 @@ function loneSlip(w, p, n, pick) {
   return slip(w, p, n, pick(), RARE_OK.test(w) || SL_OK.test(w) ? SL_H : SL_L)
 }
 // өгүүлбэр бүрд таарч болох богино, зөв үгс
-const CM_OK = /^(?:ай(?:х|сан|ж|даг|н|на)|ахин|ядах|дар(?:ах|ж|сан)|автах|хүүр.*|лүн|зайнд|тусл(?:ав|ах)|лам(?:ыг|ын|д)|нээгдэх|бүртгэгдэн|зээл(?:сэн|ж|эх)|ханы)$/
+const CM_OK = /^(?:ид(?:сэн|эж|эх)|боо(?:ж|х|сон)|ай(?:х|сан|ж|даг|н|на)|ахин|ядах|дар(?:ах|ж|сан)|автах|хүүр.*|лүн|зайнд|тусл(?:ав|ах)|лам(?:ыг|ын|д)|нээгдэх|бүртгэгдэн|зээл(?:сэн|ж|эх)|ханы)$/
 function commonSlip(w, p, n, pick) {
   if (w.length < 2 || CM_OK.test(w) || LOAN.has(w)) return null
   if (NET === undefined) loadNet()
@@ -671,6 +730,8 @@ const VOWELS = new Set('аэиоөуүеёюяы')
 const CONFUSE_PAIRS = ['оө', 'уү', 'её', 'иы', 'ий', 'йы', 'ьъ', 'эе', 'шщ', 'кх', 'дт', 'жч']
 const confuse = new Set()
 for (const [a, b] of CONFUSE_PAIRS) { confuse.add(a + b); confuse.add(b + a) }
+const CONF = {} // үсэг → андуурагддаг үсгүүд
+for (const p of confuse) (CONF[p[0]] ??= []).push(p[1])
 
 // Монгол гарын байрлал (MNS 4330)
 const ROWS = ['фцужэнгшүзкъ', 'йыбөахролдп', 'ячёсмитьвю']
@@ -1009,7 +1070,7 @@ function edits1(w) {
 // Андуурдаг үсгийг 3 хүртэл солих
 function confusionVariants(w) {
   const pos = []
-  for (let i = 0; i < w.length; i++) for (const p of confuse) if (p[0] === w[i]) pos.push([i, p[1]])
+  for (let i = 0; i < w.length; i++) for (const c of CONF[w[i]] ?? []) pos.push([i, c])
   const res = new Set()
   const rec = (k, s, depth) => {
     if (depth > 0) res.add(s)
@@ -1032,7 +1093,7 @@ function cheapEdits(w) {
     const L = w.slice(0, i), R = w.slice(i)
     if (R) {
       if (VOWELS.has(R[0]) || R[0] === 'ь' || R[0] === 'й' || R[0] === L.slice(-1) || R[0] === R[1]) out.add(L + R.slice(1))
-      for (const p of confuse) if (p[0] === R[0]) out.add(L + p[1] + R.slice(1))
+      for (const c of CONF[R[0]] ?? []) out.add(L + c + R.slice(1))
       out.add(L + R[0] + R)
     }
     for (const c of CHEAP_INS) out.add(L + c + R)
@@ -1706,7 +1767,7 @@ function suggest(word, fast = false) {
   if (best() > 0.6 && lower.length >= 5) for (const v of paradigmRepairs(lower)) add(v, -0.3)
   // Хоёр алхмын засвар: зөвхөн монгол хэлэнд түгээмэл хямд алхмуудаар
   if (best() > 0.7 && lower.length >= 4) {
-    for (const v of cheapEdits(lower)) for (const v2 of cheapEdits(v)) if (FREQ.has(v2)) add(v2)
+    for (const v of cheapEdits(lower)) cheapKnown(v, add)
   }
   // Урт дагавартай хэлбэр (коронавигустэй, зорчхигүй) давтамжийн жагсаалтад байдаггүй тул
   // ойрын санал олдоогүй үед л бүх нэг алхмын засварыг Hunspell-ээр шалгана (удаан тул ховор)
@@ -3403,6 +3464,7 @@ export function fromMongolScript(text, opts = {}) {
       const i = r.text.indexOf(w.to, at)
       if (i < 0) return w
       let to = w.to, res = w
+      if (/^бэлэгд[эл]/i.test(to)) { to = to.replace(/^(б)элэгд/i, '$1элгэд'); res = { ...w, to } } // бэлгэдэл: адил бичлэгтэй ч арав дахин түгээмэл
       if (/^(guess|rule)$/.test(w.source) && /^[а-яөүё]{3,}$/i.test(to) && !/^гараг/i.test(to) && !FREQ.has(to.toLowerCase()) && !KNOWN.has(to.toLowerCase())) {
         const known = okWord(to.toLowerCase())
         let c = msLookup(w.word).slice(0, 4)
