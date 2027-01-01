@@ -171,7 +171,7 @@ function gramAlts(w) {
     if (/[ыи]й?[гн]$/.test(w)) add(w.slice(0, -1) + (w.endsWith('г') ? 'н' : 'г'), 'й') // аймгийг ↔ аймгийн
     for (let i = 0; i < w.length; i++) if (w[i] === 'с' || w[i] === 'ш') add(w.slice(0, i) + (w[i] === 'с' ? 'ш' : 'с') + w.slice(i + 1), 'ш')
   }
-  if (gramAltCache.size > 20000) gramAltCache.clear()
+  if (gramAltCache.size > 40000) gramAltCache.clear()
   gramAltCache.set(w, o)
   return o
 }
@@ -222,6 +222,24 @@ export function pickFeats(T, i) {
   for (let j = Math.max(0, i - 7); j < Math.min(T.length, i + 8); j++) if (j !== i && st(T[j])) t.add('t' + st(T[j]))
   return [...o, ...t]
 }
+// Нэг үсэг солигдож өөр зөв үг болсон байж болох түгээмэл үгс (тоол → хоол, зайн → сайн): хөрш товч бол 3, бусад нь 30 дахин түгээмэл
+const subCache = new Map()
+export function subAlts(w) {
+  let o = subCache.get(w)
+  if (o) return o
+  o = []
+  const f = FREQ.get(w) ?? 0, g = gramAlts(w)
+  if (w.length >= 3 && w.length <= 12) for (let i = 0; i < w.length; i++) for (const c of 'абвгдеёжзийклмнопөрстуүфхцчшыьэюя') {
+    if (c === w[i]) continue
+    const x = w.slice(0, i) + c + w.slice(i + 1), v = FREQ.get(x) ?? 0
+    if (v >= 100 && v >= f * (KEY_NEAR.has(w[i] + c) ? 3 : 30) && !g.has(x) && spell(x)) o.push(x)
+  }
+  if (subCache.size > 20000) subCache.clear()
+  subCache.set(w, o)
+  return o
+}
+const KEY_NEAR = new Set()
+;['фцужэнгшүзкъ', 'йыбөахролдп', 'ячёсмитьвю'].forEach((r, y, R) => [...r].forEach((c, x) => { for (const [dy, dx] of [[0, 1], [1, 0], [1, -1]]) { const d = R[y + dy]?.[x + dx]; if (d) KEY_NEAR.add(c + d).add(d + c) } }))
 function loadPick() {
   PICK = { w: new Map(), f: new Map() }
   const f = new URL('./data/pick.bin.br', import.meta.url)
@@ -248,18 +266,20 @@ function pickScores(w, text, start, end) {
   if (!c.length) return null
   const BR = /[.!?;:()"«»“”\n]+/, L = pickSents(text.slice(Math.max(0, start - 160), start).split(BR).pop())[0], R = pickSents(text.slice(end, end + 160).split(BR)[0])[0]
   if (L.length + R.length < 2) return null
-  const F = new Set(pickFeats([...L, w, ...R], L.length).map((f) => PICK.f.get(f))), o = new Map()
+  const o = new Map(), F = PICK.m ??= new Uint8Array(65536), on = []
+  for (const f of pickFeats([...L, w, ...R], L.length)) { const i = PICK.f.get(f); if (i !== undefined) { F[i] = 1; on.push(i) } }
   for (const { x, s, d, m } of c) {
     let z = m.b
-    for (let j = m.at; j < m.to; j++) if (F.has(PICK.i[j])) z += (PICK.v[j] - 128) / 8
+    for (let j = m.at; j < m.to; j++) if (F[PICK.i[j]]) z += (PICK.v[j] - 128) / 8
     o.set(x, z * s - d)
   }
+  for (const i of on) F[i] = 0
   return o
 }
 const PK_A = 0.5, PK_C = 4
 // Дангаараа шийдэх босго: дүйсэн үсэг найдвартай, дутуу/илүү үсэг (олон, олонх) хоёулаа зөв нөхцөл байх нь элбэг
-const PK_T = 3, PK_D = 6, PK_H = 7, PK_J = 4, PK_V = 6.5
-const RT_F = 60, RT_R = 100, RT_C = 12
+const PK_T = 3, PK_D = 6, PK_H = 7, PK_J = 4, PK_V = 6.5, PK_S = 7
+const RT_F = 60, RT_R = 100, RT_C = 12, RT_Z = 1, RT_I = 10, RT_L = 4, RT_M = 8
 // гар- ↔ хар-: юмыг хардаг, юмнаас гардаг. Жинхэнэ бичвэрт «-ийг гар-» 18, «-ийг хар-» 855 удаа тааралдсан
 const GH_V = /^([гх])(ар(?:аад|сан|на|лаа|ав|ах|ч|даг|саар|чээ|аарай|саны|санд|мааргүй|маар|ахгүй|аагүй|дагүй|вал|ахад|чихсан|чихлаа))$/
 const GAR_P = new Set('ургац нар шийдвэр худалдаанд төрөн тэтгэвэрт тэтгэвэртээ дэлгэцнээ эрхэнд хэвлэгдэн нэрд урган бослого өөрчлөлт тохиолдол орхин хувьсгал зугтан дүрвэн дэвшил зардал осол замд үүдэн ахиц тодрон тууралт гадагш аялалд маргаан оргилд түймэр хүндрэл дайран тойрон замдаа гэмтэл аянд халдлага цус'.split(' '))
@@ -273,24 +293,28 @@ function garHar(w, p) {
 function gramAlt(w, p, n, pick, p2) {
   const gh = garHar(w, p2 && /^(?:сайн|их|маш|муу|сайхан|арай|одоо|хурдан|чимээгүй|эрт|дөнгөж)$/.test(p) ? p2 : p) // ургац сайн харсан
   if (gh) return gh
+  if (p === 'таслан' && /^зогсо[хж]/.test(w)) return w.replace('зогсо', 'зогсоо') // таслан зогсох → зогсоох
 
   if (!PAIR_H) loadPairs()
   const c = gramAlt0(w, p, n, pick)
   if (c || RARE_OK.test(w) || /^(?:бий|руу|зорчоогүй|дур)$/.test(w) || /^(?:чухалд үз|хад(?:а|уул))/.test(w + ' ' + n)) return c // чухалд үзэх
   let b = null, bs = 0
   for (const [x, z0] of pick ?? []) {
+    if (z0 <= PK_T) continue
     const k = gramAlts(w).get(x) ?? '-', r = gramAlts(x).get(w)
     if (k === 'й' && w.endsWith('н')) continue // газрын хэрэгжүүлж байгаа: өгүүлэгдэхүүн нь -ын авдаг
     if (k === 'д' && w === 'байна') continue
     // хоёулаа зөв хэлбэр байх нь элбэг хос (арга/аргаа, зогсох/зогсоох), харь үгэнд маш итгэлтэй үед л
     const hard = k === 'V' || r === 'V' || LOAN.has(w) || voiceTwin(w, x) || (pairCount(p + ' ' + w) > 3 && pairCount(w + ' ' + n) > 3)
-    const z = z0 - (hard ? PK_V : k === 'й' ? PK_J : k === 'н' || r === 'н' ? PK_H : k === 'д' || k === '-' ? PK_D : PK_T)
+    const z = z0 - (k === '-' && !r ? Math.max(PK_S, hard ? PK_V : 0) : hard ? PK_V : k === 'й' ? PK_J : k === 'н' || r === 'н' ? PK_H : k === 'д' || k === '-' ? PK_D : PK_T)
     if (z > bs && spell(x)) { bs = z; b = x }
   }
-  return b ?? rareTwin(w, p, n)
+  return b ?? rareTwin(w, p, n, pick)
 }
 // Ховор үг нь хэдэн зуу дахин түгээмэл үгийн яг дүр (болог → болох), түгээмэл нь энэ хөршүүдтэйгээ олон таардаг, ховор нь огт үгүй
-function rareTwin(w, p, n) {
+// ховор ч жинхэнэ үгс: хайх, миль, тас шувуу, өвчих, цолд хүрэх
+const SUB_OK = /^(?:хай[хжгсн]|мил(?:ь|ий)|тас$|өвч|сүйд|майд$|зан(?:г|тай)|цол|үрд$|золг|ядах|хая[хнжс]|хони|эдгэ|санан$|ичс|гийс|босох|жарга|ханга|гол(?:оод|но$|дог)|шанаа|товло|цайс|хэсд|хэссэн|ачуул|ширд|дайх|дайд|там(?:ыг|ын)|даар|жир|жиг$|хараах|элг|бэлхий|тэсээд|зууг|цамаан|ахуйч|үгсс|орныхон|яар|согт|боро|шургал|мэтээ|занах|товлол|сүх|нэрэн$)/
+function rareTwin(w, p, n, pick) {
   const f = FREQ.get(w) ?? 0
   if (w.length < 3 || f > RT_F || LOAN.has(w) || GRAM_SKIP.has(w)) return null
   if (!PAIR_H) loadPairs()
@@ -298,11 +322,15 @@ function rareTwin(w, p, n) {
   if (!P && !N) return null
   const c = (x) => [P ? pairCount(P + ' ' + x) : 0, N ? pairCount(x + ' ' + N) : 0], o = c(w)
   if (o[0] || o[1]) return null
-  let b = null, bs = RT_C
-  for (const [x, k] of gramAlts(w)) {
-    if (!'гэтөьvшж'.includes(k) || (FREQ.get(x) ?? 0) < Math.max(500, f * RT_R) || voiceTwin(w, x)) continue
-    const [i, j] = c(x), t = i + j + (i && j ? RT_C : 0)
-    if (t >= bs) { bs = t; b = x }
+  let b = null, bs = 0
+  for (const [x, k] of [...gramAlts(w), ...subAlts(w).map((x) => [x, 'з'])]) {
+    if (!'гэтөьvшжз'.includes(k) || (FREQ.get(x) ?? 0) < Math.max(500, f * RT_R) || voiceTwin(w, x)) continue
+    const [i, j] = c(x), t = i + j + (i && j ? RT_C : 0), z = pick?.get(x)
+    // хол үсэг солигдсон бол (хайхгүй, байхгүй) загвар нь дэмжих, эсвэл хөршөөрөө маш олон таарах ёстой
+    if (k === 'з' && (SUB_OK.test(w) || (z !== undefined ? z < RT_Z : t < (FREQ.get(x) >= 1000 * Math.max(f, 1) ? RT_L : f <= 30 ? RT_M : RT_C) * (realInflection(w) ? RT_I : 1)))) continue
+    // тайна (4) → байна (128 мянга): зөрүү хэт их бол цөөн нотолгоо ч хангалттай
+    const rt = FREQ.get(x) / Math.max(f, 1), need = rt >= 1000 ? RT_L : f <= 30 ? RT_M : RT_C
+    if (t >= need && t / need > bs) { bs = t / need; b = x }
   }
   return b
 }

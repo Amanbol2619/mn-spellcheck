@@ -4,7 +4,7 @@
 // Нэмэлт файлууд (Википедиа биш, орчин үеийн бичвэр) хоёр дахин жинтэй
 import fs from 'node:fs'
 import zlib from 'node:zlib'
-import { pickFeats, pickSents, caseSwap, gramAlts, FREQ } from '../spell.js'
+import { pickFeats, pickSents, caseSwap, subAlts, gramAlts, FREQ, spell } from '../spell.js'
 const KINDS = 'vVьөгтэшждн', MINC = +(process.env.MINC || 40), KEEP = +(process.env.KEEP || 60)
 const [mode, ...av] = process.argv.slice(2)
 if (mode === 'train') {
@@ -13,6 +13,8 @@ if (mode === 'train') {
   const h = (s) => { let x = 7; for (const c of s) x = Math.imul(x, 31) + c.charCodeAt(0) | 0; return x >>> 5 }
   const pairs = [], occ = new Map(), seen = new Map(), ids = new Map()
   for (const [w, n] of uni) if (n >= MINC && w.length > 1 && (FREQ.get(w) ?? 0) >= 10) for (const [x, k] of gramAlts(w)) if (KINDS.includes(k) && w < x && (uni.get(x) ?? 0) >= MINC && h(w + x) % ns === sh) { pairs.push([w, x]); occ.set(w, []); occ.set(x, []) }
+  const near = new Set(pairs.map((p) => p.join(' ')))
+  for (const [w, n] of uni) if (n >= 15 && w.length > 2 && FREQ.has(w) && spell(w)) for (const x of subAlts(w)) if (uni.get(x) >= 200 && h(w < x ? w + x : x + w) % ns === sh && !near.has(w + ' ' + x) && !near.has(x + ' ' + w)) { near.add(w + ' ' + x); pairs.push([w, x, 1]); occ.has(w) || occ.set(w, []); occ.has(x) || occ.set(x, []) } // үсэг солигдсон
   if (!sh) { pairs.push(['-г', '-н']); occ.set('-г', []); occ.set('-н', []) } // -ийг/-ийн: бүх үгэнд нэг загвар
   const id = (f) => { let i = ids.get(f); if (i === undefined) ids.set(f, i = ids.size); return i }
   let sd = 12345
@@ -44,19 +46,19 @@ if (mode === 'train') {
     return [b, used]
   }
   const part = (X, dev) => X.filter((_, i) => (i % 4 === 0) === dev)
-  for (const [a, x] of pairs) {
+  for (const [a, x, sub] of pairs) {
     const A = occ.get(a), B = occ.get(x), cn = new Map()
     let [b, used] = train(A, B)
     for (const X of [A, B]) for (const o of X) for (const f of o.f) cn.set(f, (cn.get(f) ?? 0) + 1 / X.length)
     // олон таардаг, хүчтэй онцлогийг үлдээгээд дахин сургана
-    const val = (f) => Math.abs(W[f]) * Math.sqrt(cn.get(f)), keep = new Set([...used].map((f) => [f, val(f)]).sort((p, q) => q[1] - p[1]).slice(0, a[0] === '-' ? 2500 : KEEP).map((e) => e[0]))
+    const val = (f) => Math.abs(W[f]) * Math.sqrt(cn.get(f)), keep = new Set([...used].map((f) => [f, val(f)]).sort((p, q) => q[1] - p[1]).slice(0, a[0] === '-' ? 2500 : sub ? KEEP * .6 : KEEP).map((e) => e[0]))
     const cut = (X) => X.map((o) => ({ f: o.f.filter((f) => keep.has(f)), k: o.k })), A1 = cut(A), B1 = cut(B)
     ;[b] = train(part(A1, false), part(B1, false))
     // Сургаагүй хэсэг дээр: зөв үгийн 1% нь давдаг оноо
     const q99 = (X, s) => { const z = part(X, true).map((o) => s * score(o, b)).sort((p, q) => q - p); return Math.max(0, z[Math.floor(z.length * .01)] ?? 3) }
     const rec = (X, s, m) => { const z = part(X, true).map((o) => s * score(o, b)); return z.filter((v) => v - m * .5 > 3).length / (z.length || 1) }
     const qa = q99(A1, 1), qx = q99(B1, -1)
-    if (Math.max(rec(B1, 1, qa), rec(A1, -1, qx)) < +(process.env.MINREC || .1)) continue // ялгаж чадахгүй хос
+    if ((sub ? rec(B1, 1, qa) - .15 : Math.max(rec(B1, 1, qa), rec(A1, -1, qx))) < +(process.env.MINREC || .1)) continue // ялгаж чадахгүй хос
     ;[b, used] = train(A1, B1)
     res.push([a, x, b, qa, qx, [...used].map((f) => [inv[f], W[f]])])
   }
