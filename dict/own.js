@@ -1,4 +1,4 @@
-// Өөрийн толь: шалгагчид dictionary-mn-ийн оронд залгах хувилбар (OWN_DICT=1)
+// Өөрийн толь: шалгагчид dictionary-mn-ийн оронд залгах хувилбар (OWN_DICT=0 бол хуучнаар)
 import fs from 'node:fs'
 import zlib from 'node:zlib'
 import { has as has1 } from './dawg.mjs'
@@ -38,7 +38,7 @@ const under = (p, h, t) => {
 // q: дараа нь залгах хэв (г гд, ц лц, д лд, у уул/лга, с схий, а цгаа); V-д «үндэс + ъ + q» байвал тэр хэвийг авдаггүй
 const full = (f, d, q) => {
   if (f.length < 2 || d > 7) return false
-  if (has1(V, f + 'х')) return !q || !has1(V, f + 'ъ' + q)
+  if (has1(V, f + 'х')) return !q || (q === 'а' && /[дтжчш][аэоөи]$/.test(f)) || !has1(V, f + 'ъ' + q)
   const c = MEM.get(f)
   if (c !== undefined) return c
   const r = link(f, d) || (/[^аэоөуүийяеё][аэоө]$/.test(f) && f.at(-1) === har(f.slice(0, -1)) && link(f.slice(0, -1), d, 1))
@@ -96,7 +96,25 @@ const TAIL = /^(?:(?:ууд|үүд)?(?:ын|ийн|ий|ны|ний|гийн|ы�
 const MORE = new Set('монакийн балгармаа чесапик либкнехт дэмчог өндөрхангай манхан'.split(' '))
 // нэрийн дагавар эгшиг зохицох: Монголын, Кларкийн, Берлинээс; холимог эгшигтэй гадаад нэрт шалгахгүй
 const agree = (b, e) => { const h = har(b); return !h || !(BACK(h) ? /[эө]/.test(e) || (/^ий/.test(e) && !/[гжчшькийяеё]$/.test(b)) : /[аоы]/.test(e)) }
-const named = (w) => { const l = w.toLowerCase(); if (has(P, l) || MORE.has(l)) return true; if (/[аэоуүө]йн$/.test(l) && (has(P, l.slice(0, -1)) || MORE.has(l.slice(0, -1)))) return true; for (let i = l.length - 1; i > 2; i--) if (SUF.test(l.slice(i)) && agree(l.slice(0, i), l.slice(i)) && (has(P, l.slice(0, i)) || MORE.has(l.slice(0, i)))) return true; return false }
+// Энгийн үгтэй ижил бичигддэг нэр: нэр болохдоо эгшиг гээхгүй (Дархан-аас, Булган-аар)
+const PROPER = new Set('ховд увс дорнод налайх баянхонгор баянгол зуунмод сайншанд даланзадгад улаангом парис мадрид дархан орхон идэр онон завхан хөвсгөл булган эрдэнэт мөрөн сайхан мандал алтай өлгий хархорин хэнтий чингэлтэй сэлэнгэ туул дорноговь өмнөговь дундговь мандалговь говь лондон халимаг цэцэг төгөлдөр хулан чулуун очир баатар амар сүх төмөр алтан мөнгөн найдан гомбо базар цогт бүрэн чимэг марал тулга гантулга туяа багануур швейцар'.split(' '))
+const isName = (b) => has(P, b) || PROPER.has(b) || MORE.has(b)
+const CASE = /^(?:[дт]|([аэоө])\1(?:[ср](?:\1\1)?)?|(?:ын|ийн)(?:х(?:[аэоө]{2}|ан|эн|он|өн|ны?|ний|ныг|нийг|т[аэо]й)?)?|ыг|ийг|г?үй|т[аэо]й(?:г[аэоө]{2}[ср]?)?|гүй)$/
+const inflected = (l) => {
+  for (let i = l.length - 1; i > 2; i--) {
+    const b = l.slice(0, i), e = l.slice(i)
+    if (/^г([аэоө])\1[ср]?$/.test(e) && /(?:([аэоөуү])\1|й)$/.test(b) && har(b) === e[1] && isName(b)) return true // Хэнтий-гээс, Дулмаа-гаас
+    if (!CASE.test(e) || !agree(b, e)) continue
+    if (/^([аэоө])\1/.test(e) && har(b) !== e[0]) continue
+    if (/[^аэоөуүийяеёь]$/.test(b) && !(/^ы/.test(e) && /[гжчшк]$/.test(b)) && isName(b)) return true
+    if (/^[тгд]/.test(e) && isName(b)) return true
+    if (/^[аэоөыи]/.test(e) && /[^аэоөуүийяеёь]$/.test(b) && isName(b + har(b)) && !(/^ы/.test(e) && /[гжчшк]$/.test(b))) return true // Сэлэнгэ → Сэлэнгээс
+    if (/^([аэоө])[ср]?/.test(e) && /и$/.test(b) && isName(b.slice(0, -1) + 'ь')) return true
+  }
+  const m = /^(.+и)([аоэө])([ср]?)$/.exec(l) // Дорноговь → Дорноговиос
+  return !!m && isName(m[1].slice(0, -1) + 'ь') && har(m[1]) === m[2]
+}
+const named = (w) => { const l = w.toLowerCase(); if (isName(l) || inflected(l)) return true; if (/[аэоуүө]йн$/.test(l) && (has(P, l.slice(0, -1)) || MORE.has(l.slice(0, -1)))) return true; for (let i = l.length - 1; i > 2; i--) if (SUF.test(l.slice(i)) && !(/[ьаэоөуүи]$/.test(l.slice(0, i)) && /^[аэоөыи]/.test(l.slice(i))) && agree(l.slice(0, i), l.slice(i)) && (has(P, l.slice(0, i)) || MORE.has(l.slice(0, i)))) return true; return false }
 const hyphen = (w) => {
   const m = /^([^-]+)-([^-]+)$/.exec(w)
   if (!m) return false
@@ -105,12 +123,19 @@ const hyphen = (w) => {
   if (hb && w.length > hb.length && SUF.test(w.slice(hb.length)) && agree(hb.split('-')[1].toLowerCase(), w.slice(hb.length))) return true // Замын-Үүдийн
   return /^[А-ЯӨҮЁ][а-яөүё]{2,}$/.test(m[1]) && /^[А-ЯӨҮЁ][а-яөүё]{2,}$/.test(m[2]) && [m[1], m[2]].every((x) => named(x) || has(G, x.toLowerCase()))
 }
+// Зөвхөн нэр болдог үг: жижиг үсгээр бичвэл алдаа
+const PLACE = /^(?:улаанбаатар|москва?|хэнтий|сэлэнгэ?|шанхай|сөүл|хөвсгөл|сүхбаатар|александр|петр|зүүнхараа?|арвайхээр|лондон|чингис)(?=$|г|д|т|ы|ий|[аэоө]{2}|чууд|чүүд|нх|н$)/
 export function spell(w) {
   if (/^(?:кВ|кВт|МВт|ГВт|МВ|дм|кПа|МПа|кДж|МГц|ГГц|кГц)$/.test(w)) return true
   if (w.includes('-') && hyphen(w)) return true
   const l = w.toLowerCase()
   if (/([аэоөуүиы])\1\1/.test(l)) return false
-  if (/^хүнт$|^олимпд|^аудитр[уы]|^зовлоно|^тэрбумтнуудо|^клубо[ор]|^монголий|^хойт$/.test(l)) return false // клубаас, клубээр; Монголын; хойд
+  if (w === l && PLACE.test(l)) return false
+  const til = /^(.{2,})тл([аэоө])\2$/.exec(l)
+  const cg = /^(.+[дтжчш][аэоөи])цг([аэоө])\2[яеё]$/.exec(l)
+  if (cg && has(G, cg[1] + 'х')) return true // чадацгаая
+  if (til && has(G, til[1] + 'т' + til[2] + 'л')) return true // хүлээтэл → хүлээтлээ
+  if (/^хүнт$|^олимпд|^аудитр[уы]|^зовлоно|^тэрбумтнуудо|^клубо[ор]|^монголий|^хойт$|^байгал$/.test(l)) return false // клубаас, клубээр; Монголын; хойд
   if (/^(?:нохой|хоолой|царай|дугуй|байцай|ханцуй|малгай|туурай|давирхай|батарей|батерей|архей)ны/.test(l)) return false // нохойн
   if (l.length < 8 && has1(B, l)) return false
   if (has(G, l)) return true

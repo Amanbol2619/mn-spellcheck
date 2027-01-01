@@ -1,5 +1,4 @@
 // Hunspell (WASM) + монгол хэлний алдааны онцлогт тохирсон санал эрэмбэлэлт
-import { loadHunspell } from './vendor/hunspell.mjs'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
 import { readData, eachRow } from './store.js'
@@ -12,11 +11,12 @@ function loadTsv(name) {
 }
 // Толинд байгаа үгсийн давтамж (санал эрэмбэлэхэд)
 const FREQ = loadTsv('freq')
-// OWN_DICT=1: өөрийн толь (dict/), үгүй бол dictionary-mn
-const OWN = process.env.OWN_DICT ? await import('./dict/own.js') : null
+// Өөрийн толь (dict/). OWN_DICT=0: харьцуулахад dictionary-mn
+const OWN = process.env.OWN_DICT === '0' ? null : await import('./dict/own.js')
 if (OWN) for (const [w, n] of OWN.freqAdd()) if (!FREQ.has(w)) FREQ.set(w, n)
 // Толинд байхгүй ч Википедиад 15+ удаа гарсан үгс (нэр, толинд орж амжаагүй хэлбэр)
 const KNOWN = loadTsv('known')
+if (OWN) for (const w of ['гадны', 'эрсдлийн', 'ажилчиддаа', 'банкнуудын', 'процессийн', 'махбодийн', 'богемийн', 'византийн', 'михаэль']) if (KNOWN.has(w)) FREQ.set(w, Math.max(FREQ.get(w) ?? 0, KNOWN.get(w))) // монгол бичгээс буцаахад түгээмэл хэлбэрийг сонгоно
 // Вэб бичвэрт давтагддаг ч илт алдаатай хэлбэр: зөв гэж үзэхгүй
 const KNOWN_TYPO = new Set('банкин ажилгаа ажилсан ажилдаг ажилдаггүй ноогдох нэрэнд оношлогоо субьект байгуулага дурьдатгал тэмдэгээр ургамалууд процес медал компъютер комьпютер компютер овъёос жинэхэн биенд стилиэр нэрнээс нэрний хүснэгтэнд дэлгэцэнд шашинг сонинг орчинг хуулинд хуулиндаа монго жижи аши лоик болс оронг хиех мүн тизм дасин бариж орчон ангила думд ацил цахи мапай байгуула өзгөн хүчинг шинжлэ боломтой хүмүү хүртэ тамирчи болтон машсн шинэн зура үнэнг оролсон сэдэ нейт үнб абшиг номтын шинжэлгээ нунц бареа тависан боаж тоонын тэнцээний мүнь бүртэгдсэн яридаг зөвлөлгөө зөвлөлгөөн дэвсэрт хэрэгслэл тоглолтон тэргүүнэй сургуулии номон явдлы соронзын таниж дууриан үргэлжүүлэн үргэлжүүлж экспор чөлгөөний чөлгөөг тэдээс цугуулж тэлэ эрдэмтийн тэйдээ одвогийн хийнд тухн суугчын нуудыг шөвгөрө үлэй хойхно хуулии өргөжинө заса өнөөдө клу баатууд нэвтр хувии нилээд нилээн шижээ'.split(' '))
 const FREQ_W = +(process.env.FREQ_W ?? 0.15)
@@ -661,6 +661,7 @@ function contextAlt(w, p, n) {
 
 const dict = OWN ? null : (await import('dictionary-mn')).default
 const hs = OWN ?? (await (async () => {
+  const { loadHunspell } = await import('./vendor/hunspell.mjs')
   const f = await loadHunspell()
   return f.create(f.mountBuffer(dict.aff, 'mn.aff'), f.mountBuffer(dict.dic, 'mn.dic'))
 })())
@@ -3166,7 +3167,7 @@ export function check(text, ignore = [], opts = {}) {
     const pool = poolCache.get(i.word.toLowerCase())
     if (!pool || pool.length < 2) return
     const p = near(k - 1, k), n = near(k + 1, k)
-    if ((p === '<s>' && n === '</s>') || i.suggestions[0].includes(' ') || TYPO_TOP[i.word.toLowerCase()]) return // ганц үг, тусад нь мэддэг алдаа
+    if ((p === '<s>' && n === '</s>') || !i.suggestions[0] || i.suggestions[0].includes(' ') || TYPO_TOP[i.word.toLowerCase()]) return // ганц үг, тусад нь мэддэг алдаа
     // хөршийн тоо нь одоогийн эхний саналд ч байгаа үед л харьцуулна
     const mark = (j, w) => {
       const a = toks[Math.min(j, k)], b = toks[Math.max(j, k)]

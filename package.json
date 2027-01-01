@@ -1,6 +1,6 @@
 {
   "name": "mongolian-spellcheck",
-  "version": "1.17.1",
+  "version": "1.18.0",
   "description": "Mongolian spell checker, Latin→Cyrillic and Cyrillic↔traditional Mongolian script (Mongol bichig) converter. Монгол зөв бичгийн шалгагч, хөрвүүлэгч",
   "type": "module",
   "main": "./spell.js",
@@ -19,12 +19,11 @@
     "dict/own.js",
     "dict/dawg.mjs",
     "dict/words.dawg.br",
+    "dict/grown.dawg.br",
+    "dict/verbs.dawg.br",
+    "dict/ban.dawg.br",
     "dict/names.dawg.br",
     "dict/freq.tsv.br",
-    "vendor/hunspell.mjs",
-    "vendor/hunspell.cjs",
-    "vendor/hunspell.wasm.br",
-    "vendor/LICENSE-hunspell-asm",
     "data/freq.tsv.br",
     "data/known.tsv.br",
     "data/context.tsv.br",
@@ -66,7 +65,6 @@
     "mongolia",
     "mongol",
     "khalkha",
-    "hunspell",
     "nlp",
     "mn",
     "монгол",
@@ -91,7 +89,7 @@
     "url": "https://github.com/Amanbol2619/mn-spellcheck/issues",
     "email": "amanbolamo@gmail.com"
   },
-  "dependencies": {
+  "devDependencies": {
     "dictionary-mn": "^3.0.0"
   },
   "engines": {
