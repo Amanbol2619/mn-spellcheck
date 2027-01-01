@@ -474,6 +474,35 @@ function commonSlip(w, p, n, pick) {
   for (const [x, k] of c) { if (!ev(x)) continue; const z = netScore(commonFeats(w, x, k, p, n, pick)); if (z > bs && !slipForm(w, x, k)) { bs = z; b = x } }
   return b
 }
+const KA_T = +(process.env.KA_T ?? 1), KA_MIN = +(process.env.KA_MIN ?? 100), AS_D = +(process.env.AS_D ?? 4)
+function knownAlt(w, p, n) {
+  if (NET === undefined) loadNet()
+  if (!NET || LOAN.has(w)) return null
+  if (!PAIR_H) loadPairs()
+  if (!GRAM) loadGram()
+  if (!SL_PRE) loadSlip()
+  const pc = (a, b) => /^[а-яөүё]/.test(a) && /^[а-яөүё]/.test(b) ? pairCount(a + ' ' + b) : 0
+  if (pc(p, w) || pc(w, n)) return null
+  const o = []
+  for (const [x, k] of slipCands(w)) {
+    if ((FREQ.get(x) ?? 0) < KA_MIN || (!pc(p, x) && !pc(x, n) && !stemScore('L', p, x) && !stemScore('R', n, x))) continue
+    const z = netScore(commonFeats(w, x, k, p, n, null))
+    if (z > KA_T - 3) o.push([x, z])
+  }
+  o.sort((a, b) => b[1] - a[1])
+  return o.length && o[0][1] > KA_T ? o.slice(0, 3).map(([x]) => x) : null
+}
+// Зөв үгийн алдаанд (ойх → ойн) хоёр, гурав дахь боломж: хөршөөрөө нотлогддог, эхнийхээс нэг их муугүй
+function moreSlips(w, best, p, n, pick) {
+  if (NET === undefined) loadNet()
+  if (!NET) return []
+  if (!GRAM) loadGram()
+  if (!SL_PRE) loadSlip()
+  const c = slipCands(w), o = [], pc = (a, b) => (/^[а-яөүё]/.test(a) && /^[а-яөүё]/.test(b) ? pairCount(a + ' ' + b) : 0)
+  for (const [x, k] of c) if (x === best || pc(p, x) || pc(x, n) || stemScore('L', p, x) || stemScore('R', n, x)) o.push([x, netScore(commonFeats(w, x, k, p, n, pick))])
+  const top = Math.max(...o.map((x) => x[1]), -99)
+  return o.filter(([x, z]) => x !== best && top - z <= AS_D).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([x]) => x)
+}
 function commonFeats(w, x, k, p, n, pick) {
   const q = slipFeats(w, x, k, p, n, pick), P = /^[а-яөүё]/.test(p), N = /^[а-яөүё]/.test(n), cp = P ? pairCount(p) : 0, cn = N ? pairCount(n) : 0, h = gaFeats(w, p, n, cp, cn), g = gaFeats(x, p, n, cp, cn), lg = Math.log1p, z = pick?.get(x) ?? 0
   const a = lg(h[5]), b = lg(h[6]), c = lg(g[5]), d = lg(g[6])
@@ -1201,7 +1230,65 @@ const NEAR = process.env.NEAR === '1'
 const E_GEN = 0.9, E_TAI = 0.6
 const E_TAIL = 0.3, E_VOL = 0.5, CP_SHOW = 0.5
 const poolCache = new Map() // үг → [[санал, оноо]]: хөрш үгээр дахин эрэмбэлэхэд
-const CP_MAX = 2, CP_L = 0.1, CP_F = 0.2, CP_V = 0.3, CP_D = 0.3, CP_G = 0.2, CP_P = 0.1, CP_C = 6
+const RK_SHOW = +(process.env.RK_SHOW ?? 4)
+const CP_MAX = +(process.env.CP_MAX ?? 2), CP_L = 0.1, CP_F = 0.2, CP_V = 0.3, CP_D = 0.3, CP_G = 0.2, CP_P = 0.1, CP_C = 6
+// Саналын эрэмбийг суралцсан жингээр (data/rank.json, scripts/fit-rank.mjs): үсгийн зөрүүний төрөл, давтамж, хөрш үг
+export const rankTrace = { f: null }
+const bareForm = (x) => x.toLowerCase().replace(/(.)\1/g, '$1').replace(/ь/g, '').replace(/ч$/, 'ж')
+const ruForm = (x) => x.replace(/ө/g, 'о').replace(/ү/g, 'у') // орос гар: төлөө, толоо
+function editKind(a, b) { // a бичсэн, b санал
+  const n = a.length, m = b.length, o = new Array(13).fill(0)
+  let i = 0, j = 0
+  while (i < n && i < m && a[i] === b[i]) i++
+  while (j < n - i && j < m - i && a[n - 1 - j] === b[m - 1 - j]) j++
+  const x = a.slice(i, n - j), y = b.slice(i, m - j)
+  if (x.length === 1 && y.length === 1) o[confuse.has(x + y) ? 0 : KEY_NEAR.has(x + y) ? 1 : VOWELS.has(x) && VOWELS.has(y) ? 2 : VOWELS.has(x) === VOWELS.has(y) ? 3 : 4] = 1
+  else if (x.length === 2 && y.length === 2 && x[0] === y[1] && x[1] === y[0]) o[5] = 1
+  else if (!x && y.length === 1) o[y === b[i - 1] || y === b[i + 1] ? 6 : VOWELS.has(y) || y === 'ь' || y === 'й' ? 7 : 8] = 1
+  else if (!y && x.length === 1) o[x === a[i - 1] || x === a[i + 1] ? 9 : KEY_NEAR.has(x + a[i - 1]) || KEY_NEAR.has(x + a[i + 1]) ? 10 : 11] = 1
+  else o[12] = 1
+  return [...o, i === 0 ? 1 : 0, j === 0 ? 1 : 0]
+}
+function rankFeats(pool, lower, cur, p, n, gp, gn) {
+  const lg = Math.log1p, fr = pool.map(([w]) => FREQ.get(w.toLowerCase()) ?? 0), mf = lg(Math.max(...fr)), ms = Math.min(...pool.map((x) => x[1])), P = /^[а-яөүё]/.test(gp), N = /^[а-яөүё]/.test(gn), l3 = lower.length <= 3 ? 1 : 0
+  if (!STEM_H) stemScore('L', '', '')
+  return pool.map(([w, s], i) => {
+    const x = w.toLowerCase(), sp = x.includes(' ') ? 1 : 0, f = lg(fr[i]), st = sp ? [0, 0, 0, 0] : [stemScore('L', gp, x), stemScore('R', gn, x), stemScore('K', NB2[0], x), stemScore('M', NB2[1], x)]
+    const pr = sp ? 0 : pairScore(x, gp, gn), a = P && !sp ? lg(pairCount(gp + ' ' + x)) : 0, b = N && !sp ? lg(pairCount(x + ' ' + gn)) : 0
+    return [s - ms, s, w === cur ? 1 : 0, i === 0 ? 1 : 0, f, mf - f, fr[i] < 20 ? 1 : 0, sp, sp ? lg(pairCount(x)) : 0, sp && !pairCount(x) ? 1 : 0, ctxPmi(x, p, n), verbCtx(x, p, n), sp ? 0 : gramScore(gp, x, gn), Math.max(-6, Math.min(6, pr)), a, b, ...st, st[0] + st[1] + st[2] + st[3] ? 0 : 1, !a && !b ? 1 : 0, bareForm(x) === bareForm(lower) ? 1 : 0, x.length - lower.length, l3 * f, l3 * (s - ms), lower.length, strictDist(lower, x), ruForm(x) === ruForm(lower) ? 1 : 0, ruForm(x) === ruForm(lower) && !/[өү]/.test(lower) ? 1 : 0, lower.length <= x.length && x.replace(/([аэоөүу])\1/g, '$1') === lower ? 1 : 0, wdist(lower, x), ...editKind(lower, x)]
+  })
+}
+// Хоёр алдаатай үг (вана → байна, улцдаг → уулздаг): хоёр алхам зайтай түгээмэл үгсийг саналын санд нэмнэ
+const widePools = new Map(), WP_MIN = 50, WP_N = 15
+function widePool(word) {
+  const lower = word.toLowerCase(), p = poolCache.get(lower)
+  if (!p || lower.length < 4 || lower.length > 20 || !/^[а-яёөү]+$/.test(lower)) return p
+  let w = widePools.get(lower)
+  if (!w) {
+    const has = new Set(p.map(([x]) => x.toLowerCase())), o = []
+    for (const v of farWords(lower)) {
+      const f = FREQ.get(v)
+      if (f < WP_MIN || has.has(v)) continue
+      o.push([v, wdist(lower, v) + (v[0] === lower[0] ? 0 : NEAR_C.has(v[0] + lower[0]) ? NF : 0.3) - FREQ_W * Math.log10(1 + f)])
+    }
+    w = o.sort((a, b) => a[1] - b[1]).slice(0, WP_N * 2).filter(([v]) => spell(v)).slice(0, WP_N)
+    if (widePools.size > 5000) widePools.clear()
+    widePools.set(lower, w)
+  }
+  return w.length ? [...p, ...w.map(([v, z]) => [matchCase(word, v), z])] : p
+}
+let RANK
+function loadRank() {
+  const f = new URL('./data/rank.json', import.meta.url)
+  RANK = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null
+}
+const rankScore = (q) => {
+  const { m, H, mu, sd, W } = RANK, F = q.map((v, j) => Math.max(-6, Math.min(6, (v - mu[j]) / sd[j]))), oB = m * H, oV = oB + H, oS = oV + H
+  let z = 0
+  for (let j = 0; j < m; j++) z += W[oS + j] * F[j]
+  for (let h = 0; h < H; h++) { let v = W[oB + h]; for (let j = 0; j < m; j++) v += W[h * m + j] * F[j]; if (v > 0) z += v * W[oV + h] }
+  return z
+}
 function pickSuggestions(cands, lower) {
   const sorted = [...cands.entries()].sort((a, b) => a[1] - b[1])
   if (!sorted.length) return []
@@ -1218,7 +1305,7 @@ function pickSuggestions(cands, lower) {
   const top = pool[0]
   const topFreq = freqOf(top[0])
   if (poolCache.size > 20000) poolCache.clear()
-  poolCache.set(lower, pool.filter(([w, s]) => s <= top[1] + CP_MAX && freqOf(w) >= 1).slice(0, 25))
+  poolCache.set(lower, pool.filter(([w, s]) => s <= top[1] + CP_MAX && freqOf(w) >= 1).slice(0, 40))
   // эгшиг давхарлах мэт маш ойрын засвар нь түгээмэл үг бол (гэжэ → гэж, гэжээ) хоёуланг нь харуулна
   const cheap = (w) => freqOf(w) >= CHEAP_MIN && wdist(lower, w.toLowerCase()) <= 0.3
   return pool
@@ -1634,7 +1721,7 @@ function farWords(w) {
   if (!FAR) {
     FAR = new Map()
     for (const [x, f] of FREQ) {
-      if (f < FAR_MIN || x.length < 5) continue
+      if (f < FAR_MIN || x.length < 4) continue
       let g = FAR.get(x.length)
       if (!g) FAR.set(x.length, g = { w: [], a: [], b: [] })
       const [a, b] = letterMask(x)
@@ -1649,6 +1736,8 @@ function farWords(w) {
   return out
 }
 const spellSure = (w) => spell(w) && (!OWN || OWN.sure(w) || KNOWN.has(w))
+// явай, уулзай → явъя, уулзъя
+const yaFix = (w) => { const m = w.match(/^(.+[^аэиоөуүыйь])[аоэ]й$/); return m && ['ъя', 'ъё', 'ье'].map((v) => m[1] + v).find((v) => (FREQ.get(v) ?? 0) >= 5) }
 function suggest(word, fast = false) {
   const spell = spellSure
   if (word.length > MAX_WORD) return []
@@ -1722,6 +1811,8 @@ function suggest(word, fast = false) {
   const sd = lower.match(/^(.{3,}?)(шд|шдэ|шдээ|шүүдээ|биздэ|биздээ)$/)
   if (sd && spell(sd[1]) && (FREQ.get(sd[1]) ?? 0) >= 20) add(sd[1] + (sd[2][0] === 'ш' ? ' шүү дээ' : ' биз дээ'), -1.8)
   if (/[^аэиоөуүыйь]ий$/.test(lower)) for (const v of ['ъя', 'ъё', 'ье']) if ((FREQ.get(lower.slice(0, -2) + v) ?? 0) >= 5) add(lower.slice(0, -2) + v, -0.9)
+  const ya = yaFix(lower)
+  if (ya) add(ya, -1)
   if (/[^аэиоөуүыйь]и(с[аэо]н|ж$|д[аэо]г)/.test(lower)) { const c = lower.replace(/и(?=с[аэо]н|ж$|д[аэо]г)/, 'ь'); if ((FREQ.get(c) ?? 0) >= 20) add(c, -1.5) }
   // ажилийн → ажлын, ажилтаны → ажилтны, гуталнууд → гутлууд, ажилцгаая → ажиллацгаая
   const dv = lower.match(/^(.+[^аэиоөуүыйь])[аэоөи]([бвглмнрс])(ийн|ын|ийг|ыг|ы|ий)$/)
@@ -2245,7 +2336,7 @@ function stemKnown(w) {
 function ruleKnown(w) {
   if (LOAN_RE.test(w)) return RULE_OK
   // үг + -ууд: хэлүүдийн, хөрсүүдээс (хаадууд биш)
-  const pl = /^(.{2,}[бвгжзклмнпрстфхцчш])((?:ууд|үүд).*)$/.exec(w)
+  const pl = /^(.{2,}[бвгжзклмнпрстфхцчш])((?:ууд|үүд)(?:ын|ийн|ыг|ийг|[аэ]д|[аэ]{2}[ср]|т[аэ]й|гүй|ынх|ийнх|[аэ]{2})?(?:[аэ]{2}|х[аэ]{2})?)$/.exec(w)
   if (pl && (FREQ.get(pl[1]) ?? 0) >= 200 && spell(pl[1]) && sufFits(pl[1], pl[2]) && !dropsVowel(pl[1], pl[2]) && !/(?:чин|сан|сэн|сон|сөн|даг|дэг|дог|дөг)$/.test(pl[1])) return RULE_OK
   // инфляцид, корпорациуд, операцийн: -ц, -ци хоёр хэлбэр зэрэг хэрэглэгддэг
   const ci = /^(.{3,}ц)и(уд.*|.*)$/.exec(w)
@@ -2506,6 +2597,14 @@ export function check(text, ignore = [], opts = {}) {
   const nb = (k) => {
     const t = toks[k]
     return t && CYRW.test(t[0]) ? t[0].toLowerCase() : null
+  }
+  // Википедиад тааралдсан (бо, хэ, хюн) ч хөршүүд нь өөр үг рүү хүчтэй заавал алдаа: энэ бо вакцины → энэ бол
+  const knownSlip = (k, lower, start, end) => {
+    const a = toks[k - 1], b = toks[k + 1], gap = (x, y) => text.slice(x.index + x[0].length, y.index), num = (t) => (/^\d/.test(t[0]) ? '0' : null)
+    const gp = a ? gapMark(gap(a, toks[k]), '<s>', nb(k - 1) ?? num(a)) : '<s>', gn = b ? gapMark(gap(toks[k], b), '</s>', nb(k + 1) ?? num(b)) : /^\s*[.!?\n]/.test(text.slice(end)) ? '</s>' : '?'
+    if (!gp || !gn || /^(?:хэмээ|гэдэг|гэх|гэгч|нэрт|овог)/.test(gn) || /^\s*(?:\.{2,}|…)/.test(text.slice(end, end + 6)) || (gp === '<s>' && /^(?:<\/s>|\?)$/.test(gn))) return null
+    NB2 = [k > 1 && /^\s+$/.test(gap(toks[k - 2], a)) ? toks[k - 2][0].toLowerCase() : '', k + 2 < toks.length && /^\s+$/.test(gap(b, toks[k + 2])) ? toks[k + 2][0].toLowerCase() : '']
+    return knownAlt(lower, gp, gn)
   }
   // Орос гараар бичсэн текст: ө/ү огт байхгүй, мөн у/о-г ү/ө болговол л зөв болох үг олон байна
   // Латинаар бичсэн монгол текст: латин үгсийн ихэнх нь түгээмэл монгол үг болж хөрвөх ёстой (англи текстийг хөндөхгүй)
@@ -3033,7 +3132,7 @@ export function check(text, ignore = [], opts = {}) {
         if (c2 && !caseTwin(lower, c2) && !(c2.startsWith(lower) && /^\s*(?:\.{2,}|…)/.test(text.slice(end, end + 6)))) { // "төмөр за ...": таслагдсан гарчиг
           // ажиллаа. → ажиллалаа: -л- үндэстэй үйл үгийн өнгөрсөн цаг
           const pa = /[аэоө]{2}$/.test(lower) && c2 === lower.slice(0, -1) + 'н' + lower.at(-1) ? lower.slice(0, -1) + 'л' + lower.slice(-2) : null
-          const sg = pa && spell(pa) ? [pa, c2] : [c2]
+          const sg = pa && spell(pa) ? [pa, c2] : [c2, ...moreSlips(lower, c2, gp || '?', gn || '?', pickScores(lower, text, start, end))]
           issues.push({ start, end, word, type: 'suspect', message: `Энд “${sg[0]}” гэх үү?`, suggestions: sg })
         }
       }
@@ -3091,7 +3190,7 @@ export function check(text, ignore = [], opts = {}) {
     if (ef) { issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: [matchCase(word, ef)] }); continue }
     if (/.{3}м[уү]й$/.test(lower) && [...'аэоө'].some((v) => spell(lower.slice(0, -3) + v + 'х') || spell(lower.slice(0, -3) + 'х'))) continue // хуучин бичгийн хэлбэр: дэлдмүй
     let sugs = suggest(word, level()).filter((x) => !/мгүй$/.test(x) || (FREQ.get(x.toLowerCase()) ?? 0) >= 50)
-    const hf = parts.length === 1 && harmFix(lower), sf = parts.length === 1 && /и[дт]$/.test(lower) && lower.slice(0, -2) + 'ь' + lower.slice(-1)
+    const hf = parts.length === 1 && (harmFix(lower) || yaFix(lower)), sf = parts.length === 1 && /и[дт]$/.test(lower) && lower.slice(0, -2) + 'ь' + lower.slice(-1)
     if (hf || (sf && (FREQ.get(sf) ?? 0) >= 50 && spell(sf))) pinned.add(start)
     if (hf) sugs = [matchCase(word, hf), ...sugs.filter((x) => x.toLowerCase() !== hf && !x.includes(' '))]
     else if (sf && (FREQ.get(sf) ?? 0) >= 50 && spell(sf)) sugs = [matchCase(word, sf), ...sugs.filter((x) => x.toLowerCase() !== sf)]
@@ -3112,6 +3211,8 @@ export function check(text, ignore = [], opts = {}) {
       }
     }
     if (!isCap && /^[.:]/.test(text.slice(end)) && LANG_ABBR.test(lower)) continue // (англ. George Orwell)
+    const kc = known && word === lower && parts.length === 1 && !ruMode && knownSlip(k, lower, start, end)
+    if (kc) { issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: [...new Set([...kc, ...sugs])].slice(0, 5) }); continue }
     if (known === RULE_OK) continue
     if (known) {
       // Цөөн удаа гарсан ч илт алдаа: байгууллагийн→байгууллагын, сурж→сурч
@@ -3165,10 +3266,10 @@ export function check(text, ignore = [], opts = {}) {
   toks.forEach((t, k) => {
     const i = byStart.get(t.index)
     if (!i || pinned.has(i.start) || i.type !== 'spelling' || i.word !== t[0] || !i.message.startsWith('Үсгийн алдаатай') || spell(i.word)) return
-    const pool = poolCache.get(i.word.toLowerCase())
+    const pool = widePool(i.word)
     if (!pool || pool.length < 2) return
     const p = near(k - 1, k), n = near(k + 1, k)
-    if ((p === '<s>' && n === '</s>') || !i.suggestions[0] || i.suggestions[0].includes(' ') || TYPO_TOP[i.word.toLowerCase()]) return // ганц үг, тусад нь мэддэг алдаа
+    if ((p === '<s>' && n === '</s>') || !i.suggestions[0] || TYPO_TOP[i.word.toLowerCase()]) return // ганц үг, тусад нь мэддэг алдаа
     // хөршийн тоо нь одоогийн эхний саналд ч байгаа үед л харьцуулна
     const mark = (j, w) => {
       const a = toks[Math.min(j, k)], b = toks[Math.max(j, k)]
@@ -3177,6 +3278,18 @@ export function check(text, ignore = [], opts = {}) {
       return /\d/.test(g) ? '0' : g.includes(',') ? ',' : /[;:()"«»“”]/.test(g) ? (j < k ? '<s>' : '</s>') : w
     }
     const gp = mark(k - 1, p), gn = mark(k + 1, n)
+    const two = (j) => { const a = toks[Math.min(j, k)], b = toks[Math.max(j, k)], c = toks[(j + k) / 2]; return a && b && /^\s+$/.test(text.slice(a.index + a[0].length, c.index)) && /^\s+$/.test(text.slice(c.index + c[0].length, b.index)) ? b === t ? a[0].toLowerCase() : b[0].toLowerCase() : '' }
+    NB2 = [k > 1 ? two(k - 2) : '', k + 2 < toks.length ? two(k + 2) : '']
+    if (RANK === undefined) loadRank()
+    if (rankTrace.f) rankTrace.f(t.index, pool, rankFeats(pool, i.word.toLowerCase(), i.suggestions[0], p, n, gp, gn))
+    if (RANK && process.env.RANK !== '0') {
+      const q = rankFeats(pool, i.word.toLowerCase(), i.suggestions[0], p, n, gp, gn).map(rankScore)
+      const o = pool.map(([w], j) => [w, q[j]]).sort((a, b) => b[1] - a[1]), zs = new Map(o)
+      if (!zs.has(i.suggestions[0])) return
+      const keep = new Set([...i.suggestions, ...o.slice(0, 5).filter(([w, z]) => o[0][1] - z <= RK_SHOW && (FREQ.get(w.toLowerCase()) ?? 0) >= 5).map(([w]) => w)])
+      i.suggestions = [o[0][0], ...[...keep].filter((w) => w !== o[0][0]).sort((a, b) => (zs.get(b) ?? -99) - (zs.get(a) ?? -99))].slice(0, 5)
+      return
+    }
     const both = CTX.has('U ' + i.suggestions[0].toLowerCase())
     const sc = pool.map(([w, s]) => [w, w.includes(' ') ? s : s - (both ? CP_L * ctxPmi(w.toLowerCase(), p, n) : 0) - (w.includes(' ') ? 0 : CP_V * verbCtx(w.toLowerCase(), p, n) + CP_G * gramScore(gp, w.toLowerCase(), gn) + CP_P * Math.max(-CP_C, Math.min(CP_C, pairScore(w.toLowerCase(), gp, gn)))) - CP_F * Math.log10(1 + (FREQ.get(w.toLowerCase()) ?? 0))]).sort((a, b) => a[1] - b[1])
     const cur = sc.find(([w]) => w === i.suggestions[0])
