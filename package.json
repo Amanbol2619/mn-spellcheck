@@ -1,6 +1,6 @@
 {
   "name": "mongolian-spellcheck",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "description": "Mongolian spell checker, Latin→Cyrillic and Cyrillic↔traditional Mongolian script (Mongol bichig) converter. Монгол зөв бичгийн шалгагч, хөрвүүлэгч",
   "type": "module",
   "main": "./spell.js",
@@ -38,6 +38,7 @@
     "data/pick.bin.br",
     "data/stems.bin.br",
     "data/slipnet.json.br",
+    "data/rarenet.json.br",
     "mongol-bichig.js",
     "data/mongol-codec.js",
     "data/mongol-lexicon.js",

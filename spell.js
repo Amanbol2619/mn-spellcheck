@@ -393,16 +393,16 @@ const SL_F = 60, SL_T = 1.5, SL_KIND = ['near', 'far', 'dup', 'del', 'swap', 'v'
 const SL_W = [-2.324, -0.997, 2.487, 0.845, -0.041, 0.566, 0.215, 0.182, 0.252, -1.699, 0.02, 0.193, 0.302, 0.482, 0.372, 0.459, -0.208, 0.057, 0.03, -0.35, -1.54, 0.941, 0.332, -1.194, -0.016, 0.115, 0.046, -0.381, 0.017, 0.011, 0.049, -0.016, 0.405, -0.663, 1.394, 0.174, 0.189, -1.533, 0.041, -2.295, 0.287, 0.302, -0.564, -0.729, -1.797, -0.361, -0.696, -1.418, 0.361, 0.107, 0.011, 0.398, 0.272, 1.354, -1.892, -0.861]
 export const slipTrace = { f: null, g: null, r: null }
 // Түгээмэл үг өөр түгээмэл үг болсон уу (бага → баг, олон → олно): ижил онцлог, өөр жин
-const CM_R = 0.1, CM_T = 1.9
+const CM_R = 0.1, CM_T = +(process.env.CM_T ?? 3.9)
 // data/slipnet.json.br: нэг далд давхаргатай жижиг сүлжээ (scripts/build-slip.mjs COMMON=1 → scripts/fit-net.mjs)
 let NET
 function loadNet() {
   const f = new URL('./data/slipnet.json.br', import.meta.url)
-  NET = fs.existsSync(f) ? JSON.parse(zlib.brotliDecompressSync(fs.readFileSync(f))) : null
-  if (NET) for (const k of ['mu', 'sd', 'W']) NET[k] = Float64Array.from(NET[k])
+  const rd = (f) => { const o = fs.existsSync(f) ? JSON.parse(zlib.brotliDecompressSync(fs.readFileSync(f))) : null; if (o) for (const k of ['mu', 'sd', 'W']) o[k] = Float64Array.from(o[k]); return o }
+  NET = rd(f); RNET = rd(new URL('./data/rarenet.json.br', import.meta.url))
 }
-function netScore(q) {
-  const { m, H, mu, sd, W } = NET, F = (NET.x ??= new Float64Array(m)), oB = m * H, oV = oB + H, oS = oV + H
+function netScore(q, net = NET) {
+  const { m, H, mu, sd, W } = net, F = (net.x ??= new Float64Array(m)), oB = m * H, oV = oB + H, oS = oV + H
   let z = W[oS + m]
   for (let j = 0; j < m; j++) { const v = (q[j] - mu[j]) / sd[j]; F[j] = v > 6 ? 6 : v < -6 ? -6 : v; z += W[oS + j] * F[j] }
   for (let h = 0; h < H; h++) { let v = W[oB + h]; const o = h * m; for (let j = 0; j < m; j++) v += W[o + j] * F[j]; if (v > 0) z += v * W[oV + h] }
@@ -427,6 +427,41 @@ function slipCands(w) {
   slipCache.set(w, o)
   return o
 }
+// Ховор үг (уухилж, очуулбал) болчихсон алдаанд: нэг үсгийн бүх хувилбар, зөв үг нь өөрөө ховор байж болно (уучилж 48)
+const rareCache = new Map(), RC_MIN = 5, RC_R = 4, WC = process.env.WC !== '0', WC_R = +(process.env.WC_R ?? 0.05)
+function rareCands(w) {
+  let o = rareCache.get(w)
+  if (o) return o
+  o = new Map()
+  const f0 = FREQ.get(w) ?? 0, min = f0 > SL_F ? Math.max(50, f0 * WC_R) : Math.max(RC_MIN, f0 * RC_R), n = w.length, AB = 'абвгдеёжзийклмнопөрстуүфхцчшыьэюя', G = gramAlts(w)
+  const add = (x, k) => { if (x !== w && !o.has(x) && (FREQ.get(x) ?? 0) >= min && spell(x)) o.set(x, k) }
+  for (const [x, k] of G) add(x, k)
+  const P = prefHash(w)
+  for (let i = 0; i <= n; i++) {
+    if (i < n) {
+      if (mayHave(P, n, i, 1, 0)) add(w.slice(0, i) + w.slice(i + 1), w[i] === w[i - 1] || w[i] === w[i + 1] ? 'dup' : 'del')
+      if (i) add(w.slice(0, i - 1) + w[i] + w[i - 1] + w.slice(i + 1), 'swap')
+    }
+    for (const c of AB) {
+      const q = c.charCodeAt(0)
+      if (i < n && c !== w[i] && mayHave(P, n, i, 1, q)) add(w.slice(0, i) + c + w.slice(i + 1), KEY_NEAR.has(w[i] + c) ? 'near' : 'far')
+      if (mayHave(P, n, i, 0, q)) add(w.slice(0, i) + c + w.slice(i), VOWELS.has(c) ? (i === n ? 'ы' : 'и') : i ? 'д' : 'н')
+    }
+  }
+  if (rareCache.size > 20000) rareCache.clear()
+  rareCache.set(w, o)
+  return o
+}
+const RN_T = +(process.env.RN_T ?? 3.2), RN_H = +(process.env.RN_H ?? 4)
+let RNET
+function rareSlip(w, p, n, pick, hard) {
+  const c = rareCands(w)
+  if (!c.size) return null
+  if (slipTrace.r) { slipTrace.r(w, [...c].map(([x, k]) => [x, commonFeats(w, x, k, p, n, pick)])); return null }
+  let b = null, bs = hard ? RN_H : RN_T
+  for (const [x, k] of c) { const z = netScore(commonFeats(w, x, k, p, n, pick), RNET); if (z > bs && !slipForm(w, x, k)) { bs = z; b = x } }
+  return b
+}
 // Үгийн эхлэл (хэдэн удаа тааралддаг) ба гурван үсгийн дараалал хэр элбэг вэ
 let SL_PRE, SL_TRI
 function loadSlip() {
@@ -449,7 +484,7 @@ export function slipFeats(w, x, k, p, n, pick) {
 }
 // жинхэнэ ховор үгс: гэзэг, хүрз, сэлэх, илэх, самбар, гадар, эвлэх, халат, баавгай…
 // хөршөөсөө үл хамааран зөв байдаг ховор үгс
-const SL_NO = /^(?:будлаа|гоц|лайгаа|сахр[а-яөү]*|мордох|тос|судалтай|гажд[а-яөү]*|төөр(?:сөн|үүлсэн|өх)|зорчоогүй|үхүүл[а-яөү]*|нөөх|тэвд|түрх|гардах|найрлуул[а-яөү]*|хүндэр|эшлэлд|адалт|мана(?:х|ж|сан|даг)|түмтн.*|хадуун|тулаант|ойц.*|тамтай|осгон|үдсэн|хэлтн.*|алдарч|салаар|зарсны|соч(?:ин|иж|их|ив|сон)|туш(?:иж|их|сан)|зэл|байцааг?|шишээ|амтад|хүнийх|хаз(?:ах|аж|ахад|сан)|барсын|борго.*|хүлэх.*|ороон|хүдэн|дага|амьсгалан|арчин|адгуу|олс|дун|ээмэг.*|хөсг.*|тун(?:д|г|даа)|бэр(?:ийн|ийг|тэй|ээс|д|ээ|үүд)|дэл(?:ийг|тэй|ээ|нь)?|хөв|майд|давна|зангилан|ингээг|нөл|ололц.*|болио|тоногч|гатла.*|үд(?:лэх|эх|эхэд|ээд)|нөөж|иог.*|ухаанч|залхан|засвал|лайм.*|амтаар|бүт|эрэгтээ|бүүр.*|ойролцуул.*|ор(?:ом|мын|мыг)|өвр(?:ийн|ийг)|өврийг|тамхин|зайлан|аал(?:ь|ийг|тай)|хатга.*|тарснаас|улн(?:аас|ын)|шинжиллээ|тааснаас|өгсс.*|цайх.*|адлах|тамла.*|гам|шарвал|логт|цэгц.*|амуу.*|явцаа|хүргэд|тооч.*|урван|шуугина|багачуул.*|сугал.*|урла|дээлийн|мэндэл|чий|яаш|боосон|тарваг.*|түүхэд|асахаас)$/
+const SL_NO = /^(?:зовоох|шүт|ижлийн|залгалт|алах|сурга|маргадаг|автономт|байг|хэв|цуг|дасгаж|боож|оргох|үхүүлэх|танигдан|авс|мэтгэдэг|будлаа|гоц|лайгаа|сахр[а-яөү]*|мордох|тос|судалтай|гажд[а-яөү]*|төөр(?:сөн|үүлсэн|өх)|зорчоогүй|үхүүл[а-яөү]*|нөөх|тэвд|түрх|гардах|найрлуул[а-яөү]*|хүндэр|эшлэлд|адалт|мана(?:х|ж|сан|даг)|түмтн.*|хадуун|тулаант|ойц.*|тамтай|осгон|үдсэн|хэлтн.*|алдарч|салаар|зарсны|соч(?:ин|иж|их|ив|сон)|туш(?:иж|их|сан)|зэл|байцааг?|шишээ|амтад|хүнийх|хаз(?:ах|аж|ахад|сан)|барсын|борго.*|хүлэх.*|ороон|хүдэн|дага|амьсгалан|арчин|адгуу|олс|дун|ээмэг.*|хөсг.*|тун(?:д|г|даа)|бэр(?:ийн|ийг|тэй|ээс|д|ээ|үүд)|дэл(?:ийг|тэй|ээ|нь)?|хөв|майд|давна|зангилан|ингээг|нөл|ололц.*|болио|тоногч|гатла.*|үд(?:лэх|эх|эхэд|ээд)|нөөж|иог.*|ухаанч|залхан|засвал|лайм.*|амтаар|бүт|эрэгтээ|бүүр.*|ойролцуул.*|ор(?:ом|мын|мыг)|өвр(?:ийн|ийг)|өврийг|тамхин|зайлан|аал(?:ь|ийг|тай)|хатга.*|тарснаас|улн(?:аас|ын)|шинжиллээ|тааснаас|өгсс.*|цайх.*|адлах|тамла.*|гам|шарвал|логт|цэгц.*|амуу.*|явцаа|хүргэд|тооч.*|урван|шуугина|багачуул.*|сугал.*|урла|дээлийн|мэндэл|чий|яаш|боосон|тарваг.*|түүхэд|асахаас)$/
 const SL_OK = /^(?:гэзг|хүрз|ил(?:ж|эх|сэн)|сэл(?:ж|эх|сэн|дэг|э)|самбар|гад(?:ар|р)|ай[хсж]|отоод|умс|арва$|замт$|дагаа$|эвлэ|есөө$|халат|баавгай|босн|холбоо|алс|сөө[хжгс]|баз[нжах]|цорой|давна|аралт|ганг$|өрц|ингээг|ингэ|өрлөө|насаж|хивн|цараа|шатад$|хөнгөн|асг|чадамг|мээтэй|зэрэглэ|хуйл|урьд|шанд|урс|заал|лад|осго|нийг|сахар|сахр|хийсн|үдсэн|үдэж|алдарч|уулс|хэц|хяр|жив|хосы|хосу|тууль|туули|элд|дарла|эхлэлд|тайлаар|тараанг|гэсг|дэмбээ|цуваг|овон|гөлөр|зүсв|шилл|шилэх|хасг|сумт|мөрөг|эвээр|илээ|сараал|үлээ|ихс|мандл|христиан|цугийн|лус|жиш|суллаач|уушин|бодлогч|охинынх|тослогч|таримал|нарий|булг|тахь|тахи|хулан|шавах|чанах|уралц|үнсэ|орцн|мянгын|базс|тавим|оноот|муудс|нээхээ|эгүүл)/
 // тавигдан ↔ тавигдсан, засгийнх ↔ засгийн, консулыг ↔ консулын: хоёулаа зөв хэлбэр
 const slipForm = (w, x, k) => k === 'й' || x === caseSwap(w) || (/[ын]х$/.test(w) && w.slice(0, -1) === x) || (/[аэоөи]н$/.test(w) && x.startsWith(w.slice(0, -2)) && /(?:с[аэоө]н|х|ж|ч|в|н[аэоө])$/.test(x))
@@ -459,14 +494,14 @@ function loneSlip(w, p, n, pick) {
   return slip(w, p, n, pick(), RARE_OK.test(w) || SL_OK.test(w) ? SL_H : SL_L)
 }
 // өгүүлбэр бүрд таарч болох богино, зөв үгс
-const CM_OK = /^(?:будлаа|гоц|лайгаа|сахр[а-яөү]*|мордох|тос|судалтай|гажд[а-яөү]*|төөр(?:сөн|үүлсэн|өх)|зорчоогүй|үхүүл[а-яөү]*|нөөх|тэвд|түрх|гардах|найрлуул[а-яөү]*|хүндэр|эшлэлд|ид(?:сэн|эж|эх)|боо(?:ж|х|сон)|ай(?:х|сан|ж|даг|н|на)|ахин|ядах|дар(?:ах|ж|сан)|автах|хүүр.*|лүн|зайнд|тусл(?:ав|ах)|лам(?:ыг|ын|д)|нээгдэх|бүртгэгдэн|зээл(?:сэн|ж|эх)|ханы)$/
+const CM_OK = /^(?:будлаа|гоц|лайгаа|сахр[а-яөү]*|мордох|тос|судалтай|гажд[а-яөү]*|төөр(?:сөн|үүлсэн|өх)|зорчоогүй|үхүүл[а-яөү]*|нөөх|тэвд|түрх|гардах|найрлуул[а-яөү]*|хүндэр|эшлэлд|ид(?:сэн|эж|эх)|боо(?:ж|х|сон)|ай(?:х|сан|ж|даг|н|на)|ахин|ядах|дар(?:ах|ж|сан)|бөөр|гараа|энд|эм|хэв|цуг|алах|сурга|маргадаг|өнгийн|боож|ээж|залгалт|ижлийн|шүт|зовоох|хянаж|авс|явагч|автах|хүүр.*|лүн|зайнд|тусл(?:ав|ах)|лам(?:ыг|ын|д)|нээгдэх|бүртгэгдэн|зээл(?:сэн|ж|эх)|ханы)$/
 function commonSlip(w, p, n, pick) {
   if (w.length < 2 || CM_OK.test(w) || LOAN.has(w)) return null
   if (NET === undefined) loadNet()
   if (!NET && !slipTrace.g) return null
   if (!GRAM) loadGram()
   if (!SL_PRE) loadSlip()
-  const c = slipCands(w)
+  const c = WC ? rareCands(w) : slipCands(w)
   if (!c.size) return null
   if (slipTrace.g) { slipTrace.g(w, [...c].map(([x, k]) => [x, commonFeats(w, x, k, p, n, pick)])); return null }
   let b = null, bs = CM_T
@@ -516,9 +551,10 @@ function slip(w, p, n, pick, T = SL_T) {
   if (GRAM_SKIP.has(w) || SUB_OK.test(w)) T = Math.max(T, SL_H)
   if (!GRAM) loadGram()
   if (!SL_PRE) loadSlip()
+  if (NET === undefined) loadNet()
+  if (RNET || slipTrace.r) return rareSlip(w, p, n, pick, T >= SL_H)
   const c = slipCands(w)
   if (!c.size) return null
-  if (slipTrace.r) { slipTrace.r(w, [...c].map(([x, k]) => [x, commonFeats(w, x, k, p, n, pick)])); return null }
   if (slipTrace.f) slipTrace.f(w, [...c].map(([x, k]) => [x, slipFeats(w, x, k, p, n, pick)]))
   let b = null, bs = T
   if (SL_W.length) for (const [x, k] of c) { const q = slipFeats(w, x, k, p, n, pick); let z = 0; for (let i = 0; i < q.length; i++) z += q[i] * SL_W[i]; if (z > bs && !slipForm(w, x, k)) { bs = z; b = x } }
@@ -1249,33 +1285,60 @@ function editKind(a, b) { // a бичсэн, b санал
   else o[12] = 1
   return [...o, i === 0 ? 1 : 0, j === 0 ? 1 : 0]
 }
+const shapeFeats = (lower, x) => [strictDist(lower, x), ruForm(x) === ruForm(lower) ? 1 : 0, ruForm(x) === ruForm(lower) && !/[өү]/.test(lower) ? 1 : 0, lower.length <= x.length && x.replace(/([аэоөүу])\1/g, '$1') === lower ? 1 : 0, wdist(lower, x), ...editKind(lower, x)]
 function rankFeats(pool, lower, cur, p, n, gp, gn) {
   const lg = Math.log1p, fr = pool.map(([w]) => FREQ.get(w.toLowerCase()) ?? 0), mf = lg(Math.max(...fr)), ms = Math.min(...pool.map((x) => x[1])), P = /^[а-яөүё]/.test(gp), N = /^[а-яөүё]/.test(gn), l3 = lower.length <= 3 ? 1 : 0
   if (!STEM_H) stemScore('L', '', '')
-  return pool.map(([w, s], i) => {
-    const x = w.toLowerCase(), sp = x.includes(' ') ? 1 : 0, f = lg(fr[i]), st = sp ? [0, 0, 0, 0] : [stemScore('L', gp, x), stemScore('R', gn, x), stemScore('K', NB2[0], x), stemScore('M', NB2[1], x)]
-    const pr = sp ? 0 : pairScore(x, gp, gn), a = P && !sp ? lg(pairCount(gp + ' ' + x)) : 0, b = N && !sp ? lg(pairCount(x + ' ' + gn)) : 0
-    return [s - ms, s, w === cur ? 1 : 0, i === 0 ? 1 : 0, f, mf - f, fr[i] < 20 ? 1 : 0, sp, sp ? lg(pairCount(x)) : 0, sp && !pairCount(x) ? 1 : 0, ctxPmi(x, p, n), verbCtx(x, p, n), sp ? 0 : gramScore(gp, x, gn), Math.max(-6, Math.min(6, pr)), a, b, ...st, st[0] + st[1] + st[2] + st[3] ? 0 : 1, !a && !b ? 1 : 0, bareForm(x) === bareForm(lower) ? 1 : 0, x.length - lower.length, l3 * f, l3 * (s - ms), lower.length, strictDist(lower, x), ruForm(x) === ruForm(lower) ? 1 : 0, ruForm(x) === ruForm(lower) && !/[өү]/.test(lower) ? 1 : 0, lower.length <= x.length && x.replace(/([аэоөүу])\1/g, '$1') === lower ? 1 : 0, wdist(lower, x), ...editKind(lower, x)]
+  return pool.map((e, i) => {
+    const [w, s] = e, x = w.toLowerCase(), sp = x.includes(' ') ? 1 : 0, f = lg(fr[i]), st = sp ? [0, 0, 0, 0] : [stemScore('L', gp, x), stemScore('R', gn, x), stemScore('K', NB2[0], x), stemScore('M', NB2[1], x)]
+    const pr = sp ? 0 : pairScore(x, gp, gn), [xa, xb] = sp ? [x.slice(0, x.indexOf(' ')), x.slice(x.lastIndexOf(' ') + 1)] : [x, x], a = P ? lg(pairCount(gp + ' ' + xa)) : 0, b = N ? lg(pairCount(xb + ' ' + gn)) : 0
+    return [s - ms, s, w === cur ? 1 : 0, i === 0 ? 1 : 0, f, mf - f, fr[i] < 20 ? 1 : 0, sp, sp ? lg(pairCount(x)) : 0, sp && !pairCount(x) ? 1 : 0, sp ? lg(Math.min(FREQ.get(xa) ?? 0, FREQ.get(xb) ?? 0)) : 0, sp ? Math.min(xa.length, xb.length) : 0, ctxPmi(x, p, n), verbCtx(x, p, n), sp ? 0 : gramScore(gp, x, gn), Math.max(-6, Math.min(6, pr)), a, b, ...st, st[0] + st[1] + st[2] + st[3] ? 0 : 1, !a && !b ? 1 : 0, bareForm(x) === bareForm(lower) ? 1 : 0, x.length - lower.length, l3 * f, l3 * (s - ms), lower.length, ...(e[2] ??= shapeFeats(lower, x))]
   })
 }
 // Хоёр алдаатай үг (вана → байна, улцдаг → уулздаг): хоёр алхам зайтай түгээмэл үгсийг саналын санд нэмнэ
-const widePools = new Map(), WP_MIN = 50, WP_N = 15
+const wideOut = new Map(), widePools = new Map(), WP_MIN = 50, WP_N = 15
 function widePool(word) {
-  const lower = word.toLowerCase(), p = poolCache.get(lower)
+  const lower = word.toLowerCase(), p = poolCache.get(lower), wk = wideOut.get(word)
+  if (wk && wk.p === p) return wk.o
   if (!p || lower.length < 4 || lower.length > 20 || !/^[а-яёөү]+$/.test(lower)) return p
   let w = widePools.get(lower)
   if (!w) {
-    const has = new Set(p.map(([x]) => x.toLowerCase())), o = []
+    const has = new Set(p.map(([x]) => x.toLowerCase())), o = [], sp = splitCands(lower).filter(([x]) => !has.has(x))
     for (const v of farWords(lower)) {
       const f = FREQ.get(v)
       if (f < WP_MIN || has.has(v)) continue
       o.push([v, wdist(lower, v) + (v[0] === lower[0] ? 0 : NEAR_C.has(v[0] + lower[0]) ? NF : 0.3) - FREQ_W * Math.log10(1 + f)])
     }
-    w = o.sort((a, b) => a[1] - b[1]).slice(0, WP_N * 2).filter(([v]) => spell(v)).slice(0, WP_N)
+    w = o.sort((a, b) => a[1] - b[1]).slice(0, WP_N * 2).filter(([v]) => spell(v)).slice(0, WP_N).concat(sp)
     if (widePools.size > 5000) widePools.clear()
     widePools.set(lower, w)
   }
-  return w.length ? [...p, ...w.map(([v, z]) => [matchCase(word, v), z])] : p
+  const o = [...p.map(([v, z]) => [v, z]), ...w.map(([v, z]) => [matchCase(word, v), z])]
+  if (wideOut.size > 5000) wideOut.clear()
+  wideOut.set(word, { p, o })
+  return o
+}
+// танкнаас → танкаас, тоглолтандаа → тоглолтдаа: байхгүй далд «н»
+function nFix(w) {
+  const m = w.match(/^(.{2,}[бвгджзклмпрстфхцчш])(?:н([аэоө]{2}с)|[аэоө]н(д[аэоө]{2}))$/)
+  const x = m && m[1] + (m[2] ?? m[3])
+  return x && !spell(w) && spell(m[1]) && spell(x) ? x : null
+}
+const splitKnown = (w, k) => { if (/^(?:хэд|ийм|тийм|нэг|хоёр)/.test(w)) return null; const [x] = splitCands(w)[0] ?? []; return x && x.split(' ').every((q) => q.length > 2) && pairCount(x) >= Math.max(60, 3 * Math.min(k, 1e6)) ? x : null }
+// Наалдсан үг (ньолон → нь олон, гэрбүл → гэр бүл): хоёр хэсэг нь хоёулаа үг, хослол нь бичвэрт гардаг
+function splitCands(lower) {
+  const o = []
+  if (lower.length < 4 || lower.length > 30) return o
+  if (!PAIR_H) loadPairs()
+  for (let i = 2; i <= lower.length - 2; i++) {
+    const a = lower.slice(0, i), b = lower.slice(i), x = a + ' ' + b
+    if (SUFFIX_WORDS.has(b) || LOOSE_SUF.has(b) || SUFFIX_WORDS.has(a)) continue
+    const f = Math.min(FREQ.get(a) ?? 0, FREQ.get(b) ?? 0), c = pairCount(x)
+    if (f < 3 && !(spell(a) && spell(b) && a.length > 3 && b.length > 3)) continue
+    if ((a.length === 2 || b.length === 2) && Math.min(a.length === 2 ? FREQ.get(a) ?? 0 : 1e9, b.length === 2 ? FREQ.get(b) ?? 0 : 1e9) < 1000) continue
+    o.push([x, 1.6 - 0.15 * Math.log10(1 + f) - 0.25 * Math.log10(1 + c)])
+  }
+  return o.sort((a, b) => a[1] - b[1]).slice(0, 4)
 }
 let RANK
 function loadRank() {
@@ -1596,6 +1659,8 @@ const TYPO_TOP = Object.assign(Object.create(null), { идэе: 'идье', ма
 const GLUED_FIX = Object.assign(Object.create(null), { ямарч: 'ямар ч', одооч: 'одоо ч', хэзээч: 'хэзээ ч', юмаа: 'юм аа', юмдаа: 'юм даа', юмшүү: 'юм шүү', сайнбайнауу: 'сайн байна уу', сайнбайнаа: 'сайн байна аа', баярлалаашүү: 'баярлалаа шүү' })
 function gluedFix(w) {
   if (GLUED_FIX[w]) return GLUED_FIX[w]
+  const rg = w.match(/^(.{3,}?)[рл]([уү])\2?г(?:аа?|ээ?)$/) // сургуульругаа → сургууль руугаа
+  if (rg && (FREQ.get(rg[1]) ?? 0) >= 200 && spell(rg[1]) && !spell(w)) return rg[1] + (/р$/.test(rg[1]) ? ' л' : ' р') + ((harmony(rg[1]) ?? 'front') === 'back' ? 'уугаа' : 'үүгээ')
   const m = w.match(/^(.{2,}?)(руу|рүү|луу|лүү|[вб]э|уу|үү|юу|юү|нь|шүү|даа|дээ|доо|дөө)$/)
   if (!m || m[1].length < (m[2] === 'нь' ? 3 : 2)) return null
   let [, st, t] = m
@@ -1621,9 +1686,9 @@ const JOIN_R = 500
 // Хөрш үгээрээ зөв нь илэрхий: бичихээ боль, оруулахаа больж, тэр үеэ бодвол, зүүн шуу хэсэгт
 const caseTwin = (w, c) => (/[ыи]й?г$/.test(w) && c === w.slice(0, -1) + 'н') || (/(аа|ээ|оо|өө)$/.test(w) && c === w + 'р') // спортыг/спортын, даргаа/даргаар: хоёулаа зөв байх нь олон
 // "Дөрвөн үгийг бүлэглэ.", "тохиргоонд тавь:" — захирах хэлбэр өгүүлбэрийн төгсгөлд
-const impEnd = (w, rest) => /^\s*(?:[.!:,–—]|$)/.test(rest) && w.length >= 3 && (/[аэоөь]$/.test(w) ? w.length >= 4 && (FREQ.get(w.replace(/ь$/, 'и') + 'х') ?? 0) >= 5 : /[лрсдтг]$/.test(w) && w !== 'бол' && ['ах', 'эх', 'ох', 'өх'].some((v) => (FREQ.get(w + v) ?? 0) >= 20 || (/[аэоө][лрнв]$/.test(w) && w.length > 5 && (FREQ.get(w.slice(0, -2) + w.at(-1) + v) ?? 0) >= 20)))
+const impEnd = (w, rest) => /^\s*(?:[.!:,–—»”]|$)/.test(rest) && w.length >= 3 && (/[аэоөь]$/.test(w) ? w.length >= 4 && (FREQ.get(w.replace(/ь$/, 'и') + 'х') ?? 0) >= 5 : /[лрсдтг]$/.test(w) && w !== 'бол' && ['ах', 'эх', 'ох', 'өх'].some((v) => (FREQ.get(w + v) ?? 0) >= 20 || (/[аэоө][лрнв]$/.test(w) && w.length > 5 && (FREQ.get(w.slice(0, -2) + w.at(-1) + v) ?? 0) >= 20)))
 // Зөв хэрнээ ховор тул түгээмэл үгтэй андуурагддаг: ханад (хана), дусах, далан, экватор
-const SURE = new Set('ханад дусах дусаж дусна гарз гарзыг гарзын ханалт ханалтын мэдрүүлэг спор спорын спороор экватор экваторын далан далангийн бархан хийлэх хийлж өөрчлөл шин шинийг хурдац болтухай болорын болорыг уургийг уургийн уургаас уургаар өлгөх өлгөхөөр өлгөж тэвэр уриал'.split(' '))
+const SURE = new Set('сатан ханад дусах дусаж дусна гарз гарзыг гарзын ханалт ханалтын мэдрүүлэг спор спорын спороор экватор экваторын далан далангийн бархан хийлэх хийлж өөрчлөл шин шинийг хурдац болтухай болорын болорыг уургийг уургийн уургаас уургаар өлгөх өлгөхөөр өлгөж тэвэр уриал'.split(' '))
 function pairOk(w, p, n) {
   if (SURE.has(w) || (p === 'битгий' && isImp(w))) return true
   if (/^харь(сан|саны|санд|лаа)$/.test(w) && /^(гэр|нутаг|нутг|орон|буц|эрт|хот|[рл][уү]{2})/.test(p)) return true // гэртээ харьсан, цонхоор харсан
@@ -1677,23 +1742,27 @@ function letterMask(w) {
   return [a, b]
 }
 const bits = (x) => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24 }
+const EW = [new Uint8Array(80), new Uint8Array(80), new Uint8Array(80)]
 function editsWithin2(a, b) {
   const n = a.length, m = b.length
-  let p2 = null, p1 = new Array(m + 1), cur
-  for (let j = 0; j <= m; j++) p1[j] = j
+  if (n > 70 || m > 70) return false
+  let [p2, p1, cur] = EW
+  for (let j = 0; j <= m + 1; j++) { p1[j] = j; p2[j] = 9 }
   for (let i = 1; i <= n; i++) {
-    cur = new Array(m + 1).fill(9); cur[0] = i
+    const lo = Math.max(1, i - 2), hi = Math.min(m, i + 2), x = a.charCodeAt(i - 1), px = i > 1 ? a.charCodeAt(i - 2) : 0
+    cur[lo - 1] = lo === 1 ? i : 9
     let low = i
-    for (let j = Math.max(1, i - 2); j <= Math.min(m, i + 2); j++) {
-      let v = Math.min((p1[j] ?? 9) + 1, cur[j - 1] + 1, p1[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1)
+    for (let j = lo; j <= hi; j++) {
+      const y = b.charCodeAt(j - 1), up = j === i + 2 ? 9 : p1[j]
+      let v = Math.min(up + 1, cur[j - 1] + 1, p1[j - 1] + (x === y ? 0 : 1))
+      if (i > 1 && j > 1 && x === b.charCodeAt(j - 2) && px === y) v = Math.min(v, p2[j - 2] + 1)
       cur[j] = v
       if (v < low) low = v
     }
     if (low > 2) return false
-    p2 = p1; p1 = cur
+    const t = p2; p2 = p1; p1 = cur; cur = t
   }
-  return p1[m] <= 2
+  return Math.abs(n - m) <= 2 && p1[m] <= 2
 }
 // Хоёр үгийн үсгийн бүрэлдэхүүний зөрүү
 function letterDiff(a, b) {
@@ -3190,7 +3259,8 @@ export function check(text, ignore = [], opts = {}) {
     if (ef) { issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: [matchCase(word, ef)] }); continue }
     if (/.{3}м[уү]й$/.test(lower) && [...'аэоө'].some((v) => spell(lower.slice(0, -3) + v + 'х') || spell(lower.slice(0, -3) + 'х'))) continue // хуучин бичгийн хэлбэр: дэлдмүй
     let sugs = suggest(word, level()).filter((x) => !/мгүй$/.test(x) || (FREQ.get(x.toLowerCase()) ?? 0) >= 50)
-    const hf = parts.length === 1 && (harmFix(lower) || yaFix(lower)), sf = parts.length === 1 && /и[дт]$/.test(lower) && lower.slice(0, -2) + 'ь' + lower.slice(-1)
+    const hf0 = parts.length === 1 && harmFix(lower), rv0 = hf0 && /[оу]/.test(lower) ? [...ruVariants(lower)].filter((v) => spell(v)).sort((a, b) => (FREQ.get(b) ?? 0) - (FREQ.get(a) ?? 0))[0] : null
+    const hf = parts.length === 1 && (rv0 && (FREQ.get(rv0) ?? 0) >= (FREQ.get(hf0) ?? 0) ? rv0 : hf0 || nFix(lower) || yaFix(lower)), sf = parts.length === 1 && /и[дт]$/.test(lower) && lower.slice(0, -2) + 'ь' + lower.slice(-1)
     if (hf || (sf && (FREQ.get(sf) ?? 0) >= 50 && spell(sf))) pinned.add(start)
     if (hf) sugs = [matchCase(word, hf), ...sugs.filter((x) => x.toLowerCase() !== hf && !x.includes(' '))]
     else if (sf && (FREQ.get(sf) ?? 0) >= 50 && spell(sf)) sugs = [matchCase(word, sf), ...sugs.filter((x) => x.toLowerCase() !== sf)]
@@ -3211,6 +3281,9 @@ export function check(text, ignore = [], opts = {}) {
       }
     }
     if (!isCap && /^[.:]/.test(text.slice(end)) && LANG_ABBR.test(lower)) continue // (англ. George Orwell)
+    // гэрбүл, улстөрийн: Википедиад наалдуулж бичсэн ч салангид нь хамаагүй элбэг
+    const js = known && word === lower && parts.length === 1 && splitKnown(lower, known)
+    if (js) { issues.push({ start, end, word, type: 'spelling', message: 'Хоёр үг наалдсан', suggestions: [js, ...sugs.filter((x) => x !== js)].slice(0, 4) }); continue }
     const kc = known && word === lower && parts.length === 1 && !ruMode && knownSlip(k, lower, start, end)
     if (kc) { issues.push({ start, end, word, type: 'spelling', message: 'Үсгийн алдаатай байж магадгүй', suggestions: [...new Set([...kc, ...sugs])].slice(0, 5) }); continue }
     if (known === RULE_OK) continue
@@ -3246,6 +3319,7 @@ export function check(text, ignore = [], opts = {}) {
       issues.push({ start, end, word, type: 'name', message: 'Нэрийг ингэж бичдэг үү?', suggestions: sugs.filter((s) => !s.includes(' ')) })
       continue
     }
+    if (!sugs.length && !isCap && parts.length === 1) sugs = splitCands(lower).filter(([x]) => { const [a, b] = x.split(' '); return a.length > 1 && b.length > 1 && spell(a) && spell(b) && (pairCount(x) || Math.min(FREQ.get(a) ?? 0, FREQ.get(b) ?? 0) >= 20) }).slice(0, 2).map(([x]) => x)
     if (!sugs.length && (!isCap || atStart) && parts.length === 1) sugs = farSuggest(lower, /[фкщп]/.test(lower)).map((x) => matchCase(word, x))
     // Санал олдоогүй харь нэр томьёо (фитопланктон, кофермент): алдаа гэхгүй, толинд байхгүй гэж л тэмдэглэнэ
     if (!sugs.length && lower.length >= 5 && /[фкщпв]|изм|аци|логи|ист|[бвгдзклмнпрстф]{3}|ё|[еи][оа]/.test(lower) && /[аэиоөуүяёеюы]/.test(lower)) {
